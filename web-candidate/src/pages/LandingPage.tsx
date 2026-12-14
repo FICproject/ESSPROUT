@@ -17,8 +17,9 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
 
 export default function LandingPage() {
   const [locations, setLocations] = useState<string[]>([]);
-  const [hotJobs, setHotJobs] = useState<JobSummary[]>([]);
   const [latestJobs, setLatestJobs] = useState<JobSummary[]>([]);
+  const [jobsLoading, setJobsLoading] = useState(true);
+  const [jobsError, setJobsError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [selectedLocation, setSelectedLocation] = useState('');
 
@@ -30,19 +31,13 @@ export default function LandingPage() {
       })
       .catch(() => {});
 
-    fetch(`${API_URL}/jobs?classification=hot&limit=4`)
-      .then((r) => r.json())
-      .then((res) => {
-        if (res?.success && Array.isArray(res.data)) setHotJobs(res.data);
-      })
-      .catch(() => {});
-
     fetch(`${API_URL}/jobs?limit=6`)
       .then((r) => r.json())
       .then((res) => {
         if (res?.success && Array.isArray(res.data)) setLatestJobs(res.data);
       })
-      .catch(() => {});
+      .catch(() => setJobsError('Unable to load live jobs'))
+      .finally(() => setJobsLoading(false));
   }, []);
 
   return (
@@ -180,24 +175,33 @@ export default function LandingPage() {
                   <p className="text-xs font-semibold text-[#151515]">Showing Live Opportunities</p>
                   <span className="text-xs text-[#5C6460]">Newest First</span>
                 </div>
-                {(latestJobs.length > 0 ? latestJobs.slice(0, 3) : [
-                  { _id: '1', title: 'Senior Full-Stack Engineer', location: 'Bengaluru', jobType: 'Full-Time', category: 'IT & Software', classification: 'hot' },
-                  { _id: '2', title: 'Product Designer', location: 'Mumbai', jobType: 'Hybrid', category: 'Marketing', classification: 'normal' },
-                  { _id: '3', title: 'Talent Acquisition Lead', location: 'Hyderabad', jobType: 'Full-Time', category: 'Human Resources', classification: 'normal' },
-                ]).map((job) => (
-                  <div
-                    key={job._id}
-                    className="flex items-center justify-between rounded-xl border border-[#E2E6E3] bg-[#F7F8F6]/60 p-3.5"
-                  >
-                    <div>
-                      <p className="text-sm font-semibold text-[#151515]">{job.title}</p>
-                      <p className="text-xs text-[#5C6460]">{job.location} • {job.jobType}</p>
-                    </div>
-                    <span className="rounded-full bg-[#E6F5ED] px-3 py-1 text-xs font-semibold text-[#056B3C]">
-                      {job.classification === 'hot' ? 'Hot Job' : 'Apply'}
-                    </span>
-                  </div>
-                ))}
+                {jobsLoading ? (
+                  <p className="py-6 text-center text-xs text-[#5C6460]">Loading live opportunities...</p>
+                ) : jobsError ? (
+                  <p className="py-6 text-center text-xs text-red-600">{jobsError}</p>
+                ) : latestJobs.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-[#5C6460]">
+                    No published jobs available yet. Check back soon!
+                  </p>
+                ) : (
+                  latestJobs.slice(0, 3).map((job) => (
+                    <Link
+                      key={job._id}
+                      to="/jobs"
+                      className="flex items-center justify-between rounded-xl border border-[#E2E6E3] bg-[#F7F8F6]/60 p-3.5 transition hover:border-[#079B55]"
+                    >
+                      <div>
+                        <p className="text-sm font-semibold text-[#151515]">{job.title}</p>
+                        <p className="text-xs text-[#5C6460]">
+                          {job.location} • {job.jobType}
+                        </p>
+                      </div>
+                      <span className="rounded-full bg-[#E6F5ED] px-3 py-1 text-xs font-semibold text-[#056B3C]">
+                        {job.classification === 'hot' ? 'Hot Job' : 'Apply'}
+                      </span>
+                    </Link>
+                  ))
+                )}
               </div>
             </div>
           </div>

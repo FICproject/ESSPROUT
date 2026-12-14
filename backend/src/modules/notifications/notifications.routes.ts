@@ -1,0 +1,191 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { PERMISSIONS } from '@essprout/permissions';
+import { NotificationModel, SupportTicketModel } from '../../database/models/CandidateExtras.js';
+import { UserModel } from '../../database/models/User.js';
+import {
+  DeliveryLogModel,
+  NotificationPreferenceModel,
+  NotificationTemplateModel,
+} from '../../database/models/Notifications.js';
+import {
+  authenticate,
+  requirePermission,
+  type AuthenticatedRequest,
+} from '../../middleware/auth.middleware.js';
+import type { RequestWithId } from '../../middleware/requestId.middleware.js';
+import { recordAuditLog } from '../../services/audit.service.js';
+
+export const notificationsRouter = Router();
+
+notificationsRouter.use(authenticate);
+
+notificationsRouter.get('/me', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const page = Math.max(1, Number(req.query.page ?? 1));
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit ?? 20)));
+
+    const [items, total, unreadCount] = await Promise.all([
+      NotificationModel.find({ userId: req.user!.id })
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      NotificationModel.countDocuments({ userId: req.user!.id }),
+      NotificationModel.countDocuments({ userId: req.user!.id, isRead: false }),
+    ]);
+
+    res.json({
+      success: true,
+      message: 'Notifications fetched',
+      data: { items, unreadCount },
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+notificationsRouter.patch('/:id/read', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const item = await NotificationModel.findOneAndUpdate(
+      { _id: req.params.id, userId: req.user!.id },
+      { isRead: true },
+      { new: true }
+    );
+    res.json({ success: true, message: 'Notification marked read', data: item });
+  } catch (err) {
+    next(err);
+  }
+});
+
+notificationsRouter.patch('/read-all', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    await NotificationModel.updateMany({ userId: req.user!.id, isRead: false }, { isRead: true });
+    res.json({ success: true, message: 'All notifications marked read' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+notificationsRouter.get('/preferences', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const prefs =
+      (await NotificationPreferenceModel.findOne({ userId: req.user!.id }).lean()) ??
+      (await NotificationPreferenceModel.create({ userId: req.user!.id })).toObject();
+    res.json({ success: true, message: 'Notification preferences fetched', data: prefs });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const prefsSchema = z.object({
+  inApp: z.boolean(),
+  email: z.boolean(),
+  sms: z.boolean(),
+  push: z.boolean(),
+  whatsappConsent: z.boolean(),
+  language: z.string().min(2).max(10).default('en'),
+});
+
+notificationsRouter.put('/preferences', async (req: AuthenticatedRequest & RequestWithId, res, next) => {
+  try {
+    const parsed = prefsSchema.parse(req.body);
+    const prefs = await NotificationPreferenceModel.findOneAndUpdate(
+      { userId: req.user!.id },
+      parsed,
+      { new: true, upsert: true }
+    );
+    await recordAuditLog({
+      actorId: req.user!.id,
+      action: 'NOTIFICATION_PREFERENCES_UPDATED',
+      targetType: 'NotificationPreference',
+      targetId: prefs.id,
+      requestId: req.requestId,
+      afterSummary: parsed,
+    });
+    res.json({ success: true, message: 'Preferences updated', data: prefs });
+  } catch (err) {
+    next(err);
+  }
+});
+
+notificationsRouter.get(
+  '/templates',
+  requirePermission(PERMISSIONS.MANAGE_PLATFORM),
+  async (_req, res, next) => {
+    try {
+      const templates = await NotificationTemplateModel.find().sort({ eventKey: 1 }).lean();
+      res.json({ success: true, message: 'Templates fetched', data: templates });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+notificationsRouter.get(
+  '/delivery-logs',
+  requirePermission(PERMISSIONS.VIEW_AUDIT_LOGS),
+  async (req, res, next) => {
+    try {
+      const filter: Record<string, unknown> = {};
+      if (req.query.eventKey) filter.eventKey = String(req.query.eventKey);
+      if (req.query.channel) filter.channel = String(req.query.channel);
+      const logs = await DeliveryLogModel.find(filter).sort({ createdAt: -1 }).limit(100).lean();
+      res.json({ success: true, message: 'Delivery logs fetched', data: logs });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+notificationsRouter.get('/support-tickets', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const isAdmin = ['super_admin', 'admin'].includes(req.user!.role);
+    const filter = isAdmin ? {} : { userId: req.user!.id };
+    const tickets = await SupportTicketModel.find(filter).sort({ createdAt: -1 }).lean();
+    res.json({ success: true, message: 'Support tickets fetched', data: tickets });
+  } catch (err) {
+    next(err);
+  }
+});
+
+notificationsRouter.post('/support-tickets', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const parsed = z
+      .object({
+        subject: z.string().min(3),
+        category: z.enum(['profile', 'application', 'technical', 'billing', 'other']).default('other'),
+        message: z.string().min(5),
+      })
+      .parse(req.body);
+    const ticket = await SupportTicketModel.create({ userId: req.user!.id, ...parsed });
+    res.status(201).json({ success: true, message: 'Support ticket created', data: ticket });
+  } catch (err) {
+    next(err);
+  }
+});
+
+notificationsRouter.post('/push-token', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const parsed = z
+      .object({
+        token: z.string().min(10),
+        platform: z.enum(['android', 'ios', 'web']).default('android'),
+      })
+      .parse(req.body);
+
+    await UserModel.findByIdAndUpdate(req.user!.id, {
+      $pull: { pushTokens: { token: parsed.token } },
+    });
+    await UserModel.findByIdAndUpdate(req.user!.id, {
+      $push: {
+        pushTokens: { token: parsed.token, platform: parsed.platform, registeredAt: new Date() },
+      },
+    });
+
+    res.status(201).json({ success: true, message: 'Push token registered' });
+  } catch (err) {
+    next(err);
+  }
+});

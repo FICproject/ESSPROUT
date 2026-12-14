@@ -1,45 +1,234 @@
 import { Router } from 'express';
-import { Application } from '../../database/models/Application.js';
-import { authenticate, authorize } from '../../middleware/auth.middleware.js';
+import { applicationCreateSchema, applicationStatusUpdateSchema } from '@essprout/schemas';
+import { APPLICATION_TRANSITIONS } from '@essprout/constants';
+import { PERMISSIONS } from '@essprout/permissions';
+import { ApplicationModel } from '../../database/models/Application.js';
+import { CompanyModel } from '../../database/models/Company.js';
+import { JobModel } from '../../database/models/Job.js';
+import { CandidateProfile } from '../../database/models/CandidateProfile.js';
+import { dispatchNotification } from '../../services/notification.service.js';
+import {
+  authenticate,
+  authorizeRoles,
+  requirePermission,
+  type AuthenticatedRequest,
+} from '../../middleware/auth.middleware.js';
+import { assertValidTransition } from '../../services/transition.service.js';
+import { recordAuditLog } from '../../services/audit.service.js';
 
 export const applicationsRouter = Router();
 
-applicationsRouter.post('/', authenticate, authorize('candidate'), async (req, res, next) => {
-  try {
-    const { jobId, coverNote } = req.body;
-    const application = await Application.create({
-      jobId,
-      candidateId: req.user!.userId,
-      coverNote,
-      status: 'applied',
-    });
-    res.status(201).json({ success: true, message: 'Application submitted', data: application });
-  } catch (err) {
-    next(err);
-  }
-});
+// Candidate job applications are ALWAYS free — never gated by paid career services or premium status.
+applicationsRouter.post(
+  '/',
+  authenticate,
+  requirePermission(PERMISSIONS.APPLY_JOBS),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const parsed = applicationCreateSchema.parse(req.body);
+      if (!parsed.applicationConsent) {
+        res.status(400).json({
+          success: false,
+          message: 'Application consent is required to share your profile with this employer',
+        });
+        return;
+      }
 
-applicationsRouter.get('/me', authenticate, authorize('candidate'), async (req, res, next) => {
-  try {
-    const apps = await Application.find({ candidateId: req.user!.userId })
-      .populate('jobId', 'title location jobType classification')
-      .sort({ createdAt: -1 });
-    res.json({ success: true, message: 'Applications fetched', data: apps });
-  } catch (err) {
-    next(err);
-  }
-});
+      const job = await JobModel.findOne({
+        _id: parsed.jobId,
+        status: 'published',
+        isDeleted: false,
+      });
+      if (!job) {
+        res.status(404).json({ success: false, message: 'Published job not found' });
+        return;
+      }
 
-applicationsRouter.patch('/:id/status', authenticate, authorize('company_owner', 'employer_hr'), async (req, res, next) => {
-  try {
-    const { status, rejectionReason } = req.body;
-    const app = await Application.findByIdAndUpdate(
-      req.params.id,
-      { status, rejectionReason },
-      { new: true }
-    );
-    res.json({ success: true, message: 'Application status updated', data: app });
-  } catch (err) {
-    next(err);
+      // Validate required screening questions if configured on the job
+      const requiredQuestions = (job.screeningQuestions ?? []).filter((q) => q.required);
+      for (const rq of requiredQuestions) {
+        const ans = parsed.questionAnswers?.find((a) => a.questionId === rq.id);
+        if (!ans || !ans.answer.trim()) {
+          res.status(400).json({
+            success: false,
+            message: `Required screening question missing: ${rq.prompt}`,
+          });
+          return;
+        }
+      }
+
+      const existingApp = await ApplicationModel.findOne({
+        jobId: job._id,
+        candidateId: req.user!.id,
+      });
+      if (existingApp) {
+        if (!(job.allowReapplication && existingApp.status === 'rejected')) {
+          res.status(409).json({
+            success: false,
+            message: 'You have already applied to this job',
+          });
+          return;
+        }
+        await ApplicationModel.deleteOne({ _id: existingApp._id });
+      }
+
+      const profile = await CandidateProfile.findOne({ userId: req.user!.id }).lean();
+
+      const application = await ApplicationModel.create({
+        jobId: job._id,
+        candidateId: req.user!.id,
+        companyId: job.companyId,
+        hiringChannel: 'direct',
+        status: 'applied',
+        coverNote: parsed.coverNote,
+        resumeKey: parsed.resumeKey ?? profile?.resumeS3Key,
+        questionAnswers: parsed.questionAnswers,
+        applicationConsent: parsed.applicationConsent,
+        history: [
+          {
+            status: 'applied',
+            changedBy: req.user!.id,
+            changedAt: new Date(),
+            reason: 'Candidate submitted free application',
+          },
+        ],
+      });
+
+      await dispatchNotification({
+        userId: req.user!.id,
+        eventKey: 'APPLICATION_SUBMITTED',
+        title: 'Application Submitted',
+        message: `Your free application for ${job.title} has been submitted.`,
+        type: 'application',
+        link: '/dashboard',
+      });
+
+      await recordAuditLog({
+        actorId: req.user!.id,
+        action: 'APPLICATION_SUBMITTED',
+        targetType: 'Application',
+        targetId: application.id,
+        metadata: { jobId: job.id, companyId: job.companyId.toString() },
+      });
+
+      res.status(201).json({ success: true, message: 'Application submitted', data: application });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
+
+applicationsRouter.get(
+  '/me',
+  authenticate,
+  authorizeRoles('candidate'),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const apps = await ApplicationModel.find({ candidateId: req.user!.id })
+        .populate('jobId', 'title location jobType classification status')
+        .populate('companyId', 'name logoUrl location')
+        .sort({ createdAt: -1 })
+        .lean();
+      res.json({ success: true, message: 'Applications fetched', data: apps });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+applicationsRouter.get(
+  '/company',
+  authenticate,
+  authorizeRoles('company_owner', 'employer_hr'),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      if (!req.user?.companyId) {
+        res.status(400).json({ success: false, message: 'Company context required' });
+        return;
+      }
+      const filter: Record<string, unknown> = { companyId: req.user.companyId };
+      if (req.query.jobId) filter.jobId = String(req.query.jobId);
+      if (req.query.status) filter.status = String(req.query.status);
+
+      const apps = await ApplicationModel.find(filter)
+        .populate('candidateId', 'fullName email phone')
+        .populate('jobId', 'title location jobType')
+        .sort({ createdAt: -1 })
+        .lean();
+      res.json({ success: true, message: 'Company applications fetched', data: apps });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+applicationsRouter.patch(
+  '/:id/status',
+  authenticate,
+  authorizeRoles('company_owner', 'employer_hr', 'super_admin', 'hr_head'),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const parsed = applicationStatusUpdateSchema.parse(req.body);
+      const app = await ApplicationModel.findById(req.params.id);
+      if (!app) {
+        res.status(404).json({ success: false, message: 'Application not found' });
+        return;
+      }
+
+      if (
+        req.user!.role === 'company_owner' ||
+        req.user!.role === 'employer_hr'
+      ) {
+        if (app.companyId.toString() !== req.user!.companyId) {
+          res.status(403).json({
+            success: false,
+            message: 'Forbidden: application belongs to another company',
+          });
+          return;
+        }
+        const company = await CompanyModel.findById(req.user!.companyId).lean();
+        if (!company || company.verificationStatus !== 'approved') {
+          res.status(403).json({
+            success: false,
+            message: 'Unapproved employers cannot perform hiring actions',
+          });
+          return;
+        }
+      }
+
+      assertValidTransition(APPLICATION_TRANSITIONS, app.status, parsed.status, 'application');
+
+      app.status = parsed.status;
+      if (parsed.status === 'rejected' && parsed.reason) {
+        app.rejectionReason = parsed.reason;
+      }
+      app.history.push({
+        status: parsed.status,
+        changedBy: req.user!.id as unknown as typeof app.candidateId,
+        changedAt: new Date(),
+        reason: parsed.reason,
+      });
+      await app.save();
+
+      await recordAuditLog({
+        actorId: req.user!.id,
+        action: `APPLICATION_${parsed.status.toUpperCase()}`,
+        targetType: 'Application',
+        targetId: app.id,
+        reason: parsed.reason,
+      });
+
+      await dispatchNotification({
+        userId: app.candidateId.toString(),
+        eventKey: 'APPLICATION_STATUS_CHANGED',
+        title: 'Application Status Updated',
+        message: `Your application status is now ${parsed.status.replace('_', ' ')}.`,
+        type: 'application',
+      });
+
+      res.json({ success: true, message: 'Application status updated', data: app });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
