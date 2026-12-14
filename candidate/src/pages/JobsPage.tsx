@@ -197,7 +197,7 @@ export default function JobsPage() {
             Candidate registration, search, and applications are always free.
           </p>
 
-          <form onSubmit={handleSearch} className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <form onSubmit={handleSearch} className="mt-5 grid w-full min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="flex items-center gap-2 rounded-lg border border-[#E2E6E3] px-3 py-2">
               <Search className="h-4 w-4 text-[#5C6460]" />
               <input
@@ -251,43 +251,41 @@ export default function JobsPage() {
               ))}
             </select>
 
-            <div className="flex gap-2">
-              <select
-                value={workMode}
-                onChange={(e) => setWorkMode(e.target.value)}
-                className="flex-1 rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm focus:outline-none"
-              >
-                <option value="">All Modes</option>
-                {WORK_MODES.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={classification}
-                onChange={(e) => setClassification(e.target.value)}
-                className="flex-1 rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm focus:outline-none"
-              >
-                <option value="">All Jobs</option>
-                <option value="hot">Hot Jobs</option>
-                <option value="normal">Normal Jobs</option>
-              </select>
-              <button
-                type="submit"
-                className="rounded-lg bg-[#079B55] px-4 py-2 text-sm font-semibold text-white hover:bg-[#056B3C]"
-              >
-                Search
-              </button>
-            </div>
+            <select
+              value={workMode}
+              onChange={(e) => setWorkMode(e.target.value)}
+              className="w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm focus:outline-none"
+            >
+              <option value="">All Modes</option>
+              {WORK_MODES.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+            <select
+              value={classification}
+              onChange={(e) => setClassification(e.target.value)}
+              className="w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm focus:outline-none"
+            >
+              <option value="">All Jobs</option>
+              <option value="hot">Hot Jobs</option>
+              <option value="normal">Normal Jobs</option>
+            </select>
             <input
               type="number"
               min={0}
               value={salaryMin}
               onChange={(e) => setSalaryMin(e.target.value)}
               placeholder="Min Salary (INR / yr)"
-              className="rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm focus:outline-none lg:col-span-2"
+              className="w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm focus:outline-none"
             />
+            <button
+              type="submit"
+              className="w-full rounded-lg bg-[#079B55] px-4 py-2 text-sm font-semibold text-white hover:bg-[#056B3C]"
+            >
+              Search
+            </button>
           </form>
         </div>
 
