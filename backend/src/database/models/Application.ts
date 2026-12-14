@@ -1,24 +1,29 @@
 import mongoose, { Schema, type Document } from 'mongoose';
+import type { ApplicationStatus, HiringChannel } from '@essprout/types';
 
 export interface IApplication extends Document {
   jobId: mongoose.Types.ObjectId;
   candidateId: mongoose.Types.ObjectId;
   companyId: mongoose.Types.ObjectId;
-  status:
-    | 'Applied'
-    | 'Under Review'
-    | 'Shortlisted'
-    | 'Interview Scheduled'
-    | 'Selected'
-    | 'Rejected';
+  hiringChannel: HiringChannel;
+  status: ApplicationStatus;
+  coverNote?: string;
   resumeKey?: string;
+  questionAnswers?: Array<{
+    questionId: string;
+    prompt: string;
+    answer: string;
+  }>;
+  applicationConsent: boolean;
   rejectionReason?: string;
   history: Array<{
-    status: string;
+    status: ApplicationStatus;
     changedBy: mongoose.Types.ObjectId;
     changedAt: Date;
-    note?: string;
+    reason?: string;
   }>;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 const ApplicationSchema = new Schema<IApplication>(
@@ -26,27 +31,45 @@ const ApplicationSchema = new Schema<IApplication>(
     jobId: { type: Schema.Types.ObjectId, ref: 'Job', required: true, index: true },
     candidateId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     companyId: { type: Schema.Types.ObjectId, ref: 'Company', required: true, index: true },
+    hiringChannel: { type: String, enum: ['direct', 'managed'], default: 'direct', index: true },
     status: {
       type: String,
       enum: [
-        'Applied',
-        'Under Review',
-        'Shortlisted',
-        'Interview Scheduled',
-        'Selected',
-        'Rejected',
+        'applied',
+        'under_review',
+        'screening',
+        'shortlisted',
+        'interview_scheduled',
+        'interview_completed',
+        'selected',
+        'offer_released',
+        'offer_accepted',
+        'joined',
+        'rejected',
+        'withdrawn',
+        'on_hold',
+        'not_attended',
       ],
-      default: 'Applied',
+      default: 'applied',
       index: true,
     },
+    coverNote: { type: String },
     resumeKey: { type: String },
+    questionAnswers: [
+      {
+        questionId: { type: String, required: true },
+        prompt: { type: String, required: true },
+        answer: { type: String, required: true },
+      },
+    ],
+    applicationConsent: { type: Boolean, default: true },
     rejectionReason: { type: String },
     history: [
       {
         status: { type: String, required: true },
         changedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
         changedAt: { type: Date, default: Date.now },
-        note: { type: String },
+        reason: { type: String },
       },
     ],
   },

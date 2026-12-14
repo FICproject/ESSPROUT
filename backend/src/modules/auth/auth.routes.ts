@@ -1,57 +1,358 @@
 import { Router } from 'express';
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { loginSchema, registerCandidateSchema } from '@essprout/schemas';
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  otpRequestSchema,
+  otpVerifySchema,
+  refreshTokenSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from '@essprout/schemas';
+import { getRolePermissions } from '@essprout/permissions';
+import { normalizeIndianPhone } from '@essprout/utils';
 import { UserModel } from '../../database/models/User.js';
+import { OtpLogModel, RoleModel, SessionModel, UserRoleModel } from '../../database/models/Identity.js';
+import { CandidateProfile } from '../../database/models/CandidateProfile.js';
 import { env } from '../../config/env.js';
+import { authenticate, type AuthenticatedRequest } from '../../middleware/auth.middleware.js';
+import type { RequestWithId } from '../../middleware/requestId.middleware.js';
+import { recordAuditLog } from '../../services/audit.service.js';
+import { dispatchNotification } from '../../services/notification.service.js';
 
 export const authRouter = Router();
 
-authRouter.post('/register/candidate', async (req, res, next) => {
+function hashToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+function issueTokens(user: {
+  id: string;
+  role: string;
+  companyId?: { toString(): string } | string;
+}) {
+  const accessToken = jwt.sign(
+    { sub: user.id, role: user.role, companyId: user.companyId?.toString() },
+    env.JWT_ACCESS_SECRET,
+    { expiresIn: env.JWT_ACCESS_EXPIRES_IN as jwt.SignOptions['expiresIn'] }
+  );
+  const refreshToken = jwt.sign(
+    { sub: user.id, jti: crypto.randomUUID() },
+    env.JWT_REFRESH_SECRET,
+    { expiresIn: env.JWT_REFRESH_EXPIRES_IN as jwt.SignOptions['expiresIn'] }
+  );
+  return { accessToken, refreshToken };
+}
+
+authRouter.post('/register', async (req: RequestWithId, res, next) => {
   try {
-    const parsed = registerCandidateSchema.parse(req.body);
-    const existing = await UserModel.findOne({ email: parsed.email });
+    const parsed = registerSchema.parse(req.body);
+    if (!parsed.termsAccepted || !parsed.privacyAccepted) {
+      res.status(400).json({
+        success: false,
+        message: 'Terms of Service and Privacy Policy acceptance are required',
+      });
+      return;
+    }
+
+    const existing = await UserModel.findOne({ email: parsed.email.toLowerCase() });
     if (existing) {
       res.status(409).json({ success: false, message: 'Email already registered' });
       return;
     }
+
+    const normalizedPhone = normalizeIndianPhone(parsed.phone);
     const passwordHash = await bcrypt.hash(parsed.password, 12);
+    const otpCode = String(crypto.randomInt(100000, 999999));
+    const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
     const user = await UserModel.create({
       fullName: parsed.fullName,
-      email: parsed.email,
-      phone: parsed.phone,
+      email: parsed.email.toLowerCase(),
+      phone: normalizedPhone,
       passwordHash,
-      role: 'CANDIDATE',
+      role: parsed.role,
       isVerified: false,
+      otpCode: hashToken(otpCode),
+      otpExpiresAt,
+      otpAttempts: 0,
+      consents: {
+        termsAccepted: parsed.termsAccepted,
+        privacyAccepted: parsed.privacyAccepted,
+        communicationConsent: parsed.communicationConsent,
+        acceptedAt: new Date(),
+      },
     });
+
+    const roleDoc = await RoleModel.findOne({ code: parsed.role });
+    if (roleDoc) {
+      await UserRoleModel.create({
+        userId: user._id,
+        roleId: roleDoc._id,
+        roleCode: parsed.role,
+      });
+    }
+
+    await OtpLogModel.create({
+      userId: user._id,
+      email: user.email,
+      phone: user.phone,
+      channel: 'dual',
+      purpose: 'registration',
+      status: 'sent',
+      expiresAt: otpExpiresAt,
+    });
+
+    if (parsed.role === 'candidate') {
+      await CandidateProfile.create({
+        userId: user._id,
+        skills: [],
+        preferredLocations: [],
+      });
+    }
+
+    await recordAuditLog({
+      actorId: user.id,
+      action: 'USER_REGISTERED',
+      targetType: 'User',
+      targetId: user.id,
+      requestId: req.requestId,
+      afterSummary: { role: user.role, termsAccepted: true },
+    });
+
+    await dispatchNotification({
+      userId: user.id,
+      eventKey: 'CANDIDATE_REGISTERED',
+      title: 'Welcome to ESSPROUT',
+      message: `Welcome ${user.fullName}! Your account is registered.`,
+      type: 'system',
+    });
+
     res.status(201).json({
       success: true,
-      message: 'Candidate registered. Please verify OTP.',
-      data: { id: user.id, email: user.email, role: user.role },
+      message: 'Account registered. Please verify your OTP.',
+      data: {
+        id: user.id,
+        fullName: user.fullName,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        isVerified: user.isVerified,
+        ...(env.NODE_ENV === 'test' ? { devOtp: otpCode } : {}),
+      },
     });
   } catch (err) {
     next(err);
   }
 });
 
-authRouter.post('/login', async (req, res, next) => {
+authRouter.post('/register/candidate', async (req, res, next) => {
+  req.body = { ...req.body, role: 'candidate' };
+  const handler = authRouter.stack.find((l) => l.route?.path === '/register')?.route?.stack[0]
+    ?.handle;
+  if (handler) {
+    return handler(req, res, next);
+  }
+  next();
+});
+
+authRouter.post('/otp/request', async (req, res, next) => {
+  try {
+    const parsed = otpRequestSchema.parse(req.body);
+    const user = await UserModel.findOne({ email: parsed.email.toLowerCase(), isDeleted: false });
+    if (!user) {
+      res.status(404).json({ success: false, message: 'Account not found' });
+      return;
+    }
+
+    const otpCode = String(crypto.randomInt(100000, 999999));
+    const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    user.otpCode = hashToken(otpCode);
+    user.otpExpiresAt = otpExpiresAt;
+    user.otpAttempts = 0;
+    await user.save();
+
+    await OtpLogModel.create({
+      userId: user._id,
+      email: user.email,
+      phone: user.phone,
+      channel: 'dual',
+      purpose: 'verification',
+      status: 'sent',
+      expiresAt: otpExpiresAt,
+    });
+
+    res.json({
+      success: true,
+      message: 'OTP sent to registered email and mobile',
+      data: {
+        expiresInSeconds: 600,
+        ...(env.NODE_ENV === 'test' ? { devOtp: otpCode } : {}),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post('/otp/verify', async (req: RequestWithId, res, next) => {
+  try {
+    const parsed = otpVerifySchema.parse(req.body);
+    const user = await UserModel.findOne({ email: parsed.email.toLowerCase(), isDeleted: false });
+    if (!user || !user.otpCode || !user.otpExpiresAt) {
+      res.status(400).json({ success: false, message: 'No active OTP found' });
+      return;
+    }
+    if (user.otpAttempts >= 5) {
+      res.status(429).json({ success: false, message: 'Too many OTP attempts. Request a new OTP.' });
+      return;
+    }
+    if (user.otpExpiresAt.getTime() < Date.now()) {
+      res.status(400).json({ success: false, message: 'OTP has expired' });
+      return;
+    }
+    if (hashToken(parsed.otp) !== user.otpCode) {
+      user.otpAttempts += 1;
+      await user.save();
+      res.status(400).json({ success: false, message: 'Invalid OTP' });
+      return;
+    }
+
+    user.isVerified = true;
+    user.otpCode = undefined;
+    user.otpExpiresAt = undefined;
+    user.otpAttempts = 0;
+    await user.save();
+
+    await OtpLogModel.findOneAndUpdate(
+      { userId: user._id, status: 'sent' },
+      { status: 'verified' },
+      { sort: { createdAt: -1 } }
+    );
+
+    await recordAuditLog({
+      actorId: user.id,
+      action: 'USER_OTP_VERIFIED',
+      targetType: 'User',
+      targetId: user.id,
+      requestId: req.requestId,
+    });
+
+    res.json({
+      success: true,
+      message: 'OTP verified successfully',
+      data: { id: user.id, isVerified: user.isVerified },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post('/forgot-password', async (req, res, next) => {
+  try {
+    const parsed = forgotPasswordSchema.parse(req.body);
+    const user = await UserModel.findOne({ email: parsed.email.toLowerCase(), isDeleted: false });
+    if (!user) {
+      res.json({ success: true, message: 'If an account exists, a recovery OTP has been sent.' });
+      return;
+    }
+
+    const otpCode = String(crypto.randomInt(100000, 999999));
+    const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    user.otpCode = hashToken(otpCode);
+    user.otpExpiresAt = otpExpiresAt;
+    user.otpAttempts = 0;
+    await user.save();
+
+    await OtpLogModel.create({
+      userId: user._id,
+      email: user.email,
+      phone: user.phone,
+      channel: 'email',
+      purpose: 'password_reset',
+      status: 'sent',
+      expiresAt: otpExpiresAt,
+    });
+
+    res.json({
+      success: true,
+      message: 'Password recovery OTP sent.',
+      data: env.NODE_ENV === 'test' ? { devOtp: otpCode } : undefined,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post('/reset-password', async (req: RequestWithId, res, next) => {
+  try {
+    const parsed = resetPasswordSchema.parse(req.body);
+    const user = await UserModel.findOne({ email: parsed.email.toLowerCase(), isDeleted: false });
+    if (!user || !user.otpCode || !user.otpExpiresAt || user.otpExpiresAt.getTime() < Date.now()) {
+      res.status(400).json({ success: false, message: 'Invalid or expired recovery OTP' });
+      return;
+    }
+    if (hashToken(parsed.otp) !== user.otpCode) {
+      user.otpAttempts += 1;
+      await user.save();
+      res.status(400).json({ success: false, message: 'Invalid recovery OTP' });
+      return;
+    }
+
+    user.passwordHash = await bcrypt.hash(parsed.newPassword, 12);
+    user.otpCode = undefined;
+    user.otpExpiresAt = undefined;
+    user.otpAttempts = 0;
+    user.refreshTokenHash = undefined;
+    await user.save();
+
+    await SessionModel.updateMany(
+      { userId: user._id, isRevoked: false },
+      { isRevoked: true, revokedAt: new Date() }
+    );
+
+    await recordAuditLog({
+      actorId: user.id,
+      action: 'USER_PASSWORD_RESET',
+      targetType: 'User',
+      targetId: user.id,
+      requestId: req.requestId,
+    });
+
+    res.json({ success: true, message: 'Password updated. Please sign in with your new password.' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post('/login', async (req: RequestWithId, res, next) => {
   try {
     const parsed = loginSchema.parse(req.body);
-    const user = await UserModel.findOne({ email: parsed.email, isDeleted: false });
-    if (!user || !(await bcrypt.compare(parsed.password, user.passwordHash))) {
+    const user = await UserModel.findOne({ email: parsed.email.toLowerCase(), isDeleted: false });
+    if (!user || !user.isActive || !(await bcrypt.compare(parsed.password, user.passwordHash))) {
       res.status(401).json({ success: false, message: 'Invalid credentials' });
       return;
     }
-    const accessToken = jwt.sign(
-      { sub: user.id, role: user.role, companyId: user.companyId?.toString() },
-      env.JWT_ACCESS_SECRET,
-      { expiresIn: env.JWT_ACCESS_EXPIRES_IN as jwt.SignOptions['expiresIn'] }
-    );
-    const refreshToken = jwt.sign({ sub: user.id }, env.JWT_REFRESH_SECRET, {
-      expiresIn: env.JWT_REFRESH_EXPIRES_IN as jwt.SignOptions['expiresIn'],
+
+    const { accessToken, refreshToken } = issueTokens({
+      id: user.id,
+      role: user.role,
+      companyId: user.companyId,
     });
+    const refreshHash = hashToken(refreshToken);
+    user.refreshTokenHash = refreshHash;
     user.lastLoginAt = new Date();
     await user.save();
+
+    await SessionModel.create({
+      userId: user._id,
+      refreshTokenHash: refreshHash,
+      userAgent: req.headers['user-agent'],
+      ipAddress: req.ip,
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    });
 
     res.json({
       success: true,
@@ -63,9 +364,109 @@ authRouter.post('/login', async (req, res, next) => {
           id: user.id,
           fullName: user.fullName,
           email: user.email,
+          phone: user.phone,
           role: user.role,
+          permissions: getRolePermissions(user.role),
+          companyId: user.companyId?.toString(),
           isVerified: user.isVerified,
+          isActive: user.isActive,
         },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post('/refresh', async (req, res, next) => {
+  try {
+    const parsed = refreshTokenSchema.parse(req.body);
+    let payload: { sub: string };
+    try {
+      payload = jwt.verify(parsed.refreshToken, env.JWT_REFRESH_SECRET) as { sub: string };
+    } catch {
+      res.status(401).json({ success: false, message: 'Invalid or expired refresh token' });
+      return;
+    }
+
+    const oldHash = hashToken(parsed.refreshToken);
+    const session = await SessionModel.findOne({
+      userId: payload.sub,
+      refreshTokenHash: oldHash,
+      isRevoked: false,
+    });
+    const user = await UserModel.findOne({ _id: payload.sub, isDeleted: false, isActive: true });
+    if (!user || !session || session.expiresAt.getTime() < Date.now()) {
+      res.status(401).json({ success: false, message: 'Refresh token revoked or invalid' });
+      return;
+    }
+
+    const { accessToken, refreshToken } = issueTokens({
+      id: user.id,
+      role: user.role,
+      companyId: user.companyId,
+    });
+    const newHash = hashToken(refreshToken);
+    session.isRevoked = true;
+    session.revokedAt = new Date();
+    await session.save();
+
+    await SessionModel.create({
+      userId: user._id,
+      refreshTokenHash: newHash,
+      userAgent: req.headers['user-agent'],
+      ipAddress: req.ip,
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    });
+
+    user.refreshTokenHash = newHash;
+    await user.save();
+
+    res.json({
+      success: true,
+      message: 'Token refreshed',
+      data: { accessToken, refreshToken },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post('/logout', authenticate, async (req: AuthenticatedRequest, res, next) => {
+  try {
+    await UserModel.findByIdAndUpdate(req.user!.id, { $unset: { refreshTokenHash: 1 } });
+    await SessionModel.updateMany(
+      { userId: req.user!.id, isRevoked: false },
+      { isRevoked: true, revokedAt: new Date() }
+    );
+    res.json({ success: true, message: 'Logged out successfully' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.get('/me', authenticate, async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const user = await UserModel.findOne({ _id: req.user!.id, isDeleted: false })
+      .select('-passwordHash -refreshTokenHash -otpCode')
+      .lean();
+    if (!user) {
+      res.status(404).json({ success: false, message: 'User not found' });
+      return;
+    }
+    res.json({
+      success: true,
+      message: 'Current user fetched',
+      data: {
+        id: user._id.toString(),
+        fullName: user.fullName,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        permissions: getRolePermissions(user.role),
+        companyId: user.companyId?.toString(),
+        isVerified: user.isVerified,
+        isActive: user.isActive,
       },
     });
   } catch (err) {

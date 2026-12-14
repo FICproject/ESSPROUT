@@ -1,4 +1,5 @@
 import mongoose, { Schema, type Document } from 'mongoose';
+import type { CompanyVerificationStatus } from '@essprout/types';
 
 export interface ICompany extends Document {
   name: string;
@@ -9,10 +10,21 @@ export interface ICompany extends Document {
   industry: string;
   size?: string;
   location: string;
+  locationId?: mongoose.Types.ObjectId;
   address?: string;
   ownerId: mongoose.Types.ObjectId;
-  verificationStatus: 'Pending' | 'Approved' | 'Rejected' | 'Suspended' | 'DocsRequested';
+  verificationStatus: CompanyVerificationStatus;
+  verificationReason?: string;
+  verificationHistory: Array<{
+    status: CompanyVerificationStatus;
+    reviewedBy: mongoose.Types.ObjectId;
+    reviewedAt: Date;
+    reason: string;
+  }>;
+  documentKeys: string[];
   isDeleted: boolean;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 const CompanySchema = new Schema<ICompany>(
@@ -25,15 +37,26 @@ const CompanySchema = new Schema<ICompany>(
     industry: { type: String, required: true, index: true },
     size: { type: String },
     location: { type: String, required: true, index: true },
+    locationId: { type: Schema.Types.ObjectId, ref: 'Location', index: true },
     address: { type: String },
     ownerId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     verificationStatus: {
       type: String,
-      enum: ['Pending', 'Approved', 'Rejected', 'Suspended', 'DocsRequested'],
-      default: 'Pending',
+      enum: ['pending', 'approved', 'rejected', 'suspended', 'docs_requested'],
+      default: 'pending',
       index: true,
     },
-    isDeleted: { type: Boolean, default: false },
+    verificationReason: { type: String },
+    verificationHistory: [
+      {
+        status: { type: String, required: true },
+        reviewedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+        reviewedAt: { type: Date, default: Date.now },
+        reason: { type: String, required: true },
+      },
+    ],
+    documentKeys: [{ type: String }],
+    isDeleted: { type: Boolean, default: false, index: true },
   },
   { timestamps: true }
 );

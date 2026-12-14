@@ -46,3 +46,13 @@ export function requirePermission(permission: Permission) {
     next();
   };
 }
+
+export function authorizeRoles(...roles: UserRole[]) {
+  return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      res.status(403).json({ success: false, message: 'Forbidden for your role' });
+      return;
+    }
+    next();
+  };
+}

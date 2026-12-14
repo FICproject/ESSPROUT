@@ -1,15 +1,19 @@
 import mongoose, { Schema, type Document } from 'mongoose';
+import type { CareerServiceType, PaymentPurpose, PaymentStatus } from '@essprout/types';
 
 export interface IPayment extends Document {
   userId: mongoose.Types.ObjectId;
   companyId?: mongoose.Types.ObjectId;
-  purpose: 'candidate_premium' | 'company_subscription' | 'hot_job' | 'featured_job' | 'career_service';
+  purpose: PaymentPurpose;
+  serviceType?: CareerServiceType;
   amountINR: number;
   currency: string;
   razorpayOrderId: string;
   razorpayPaymentId?: string;
   razorpaySignature?: string;
-  status: 'created' | 'paid' | 'failed' | 'refunded';
+  idempotencyKey?: string;
+  status: PaymentStatus;
+  invoiceNumber: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -20,15 +24,32 @@ const paymentSchema = new Schema<IPayment>(
     companyId: { type: Schema.Types.ObjectId, ref: 'Company', index: true },
     purpose: {
       type: String,
-      enum: ['candidate_premium', 'company_subscription', 'hot_job', 'featured_job', 'career_service'],
+      enum: [
+        'candidate_premium',
+        'company_subscription',
+        'hot_job',
+        'featured_job',
+        'career_service',
+      ],
       required: true,
+    },
+    serviceType: {
+      type: String,
+      enum: ['resume_writing', 'mock_interview', 'career_counselling', 'linkedin_optimization'],
     },
     amountINR: { type: Number, required: true },
     currency: { type: String, default: 'INR' },
     razorpayOrderId: { type: String, required: true, unique: true },
     razorpayPaymentId: { type: String },
     razorpaySignature: { type: String },
-    status: { type: String, enum: ['created', 'paid', 'failed', 'refunded'], default: 'created', index: true },
+    idempotencyKey: { type: String, unique: true, sparse: true },
+    status: {
+      type: String,
+      enum: ['created', 'paid', 'failed', 'refunded'],
+      default: 'created',
+      index: true,
+    },
+    invoiceNumber: { type: String, required: true, unique: true },
   },
   { timestamps: true }
 );

@@ -15,6 +15,17 @@ export interface IUser extends Document {
   otpCode?: string;
   otpExpiresAt?: Date;
   otpAttempts: number;
+  consents: {
+    termsAccepted: boolean;
+    privacyAccepted: boolean;
+    communicationConsent: boolean;
+    acceptedAt: Date;
+  };
+  pushTokens: Array<{
+    token: string;
+    platform: 'android' | 'ios' | 'web';
+    registeredAt: Date;
+  }>;
   lastLoginAt?: Date;
 }
 
@@ -33,6 +44,19 @@ const UserSchema = new Schema<IUser>(
     otpCode: { type: String },
     otpExpiresAt: { type: Date },
     otpAttempts: { type: Number, default: 0 },
+    consents: {
+      termsAccepted: { type: Boolean, default: true },
+      privacyAccepted: { type: Boolean, default: true },
+      communicationConsent: { type: Boolean, default: false },
+      acceptedAt: { type: Date, default: Date.now },
+    },
+    pushTokens: [
+      {
+        token: { type: String, required: true },
+        platform: { type: String, enum: ['android', 'ios', 'web'], default: 'android' },
+        registeredAt: { type: Date, default: Date.now },
+      },
+    ],
     lastLoginAt: { type: Date },
   },
   { timestamps: true }
