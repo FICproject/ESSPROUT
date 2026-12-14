@@ -1,0 +1,9 @@
+{
+  "name": "@essprout/ui",
+  "version": "1.0.0",
+  "main": "./src/index.tsx",
+  "types": "./src/index.tsx",
+  "dependencies": {
+    "react": "^19.0.0"
+  }
+}

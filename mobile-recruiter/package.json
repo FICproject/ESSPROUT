@@ -1,0 +1,25 @@
+{
+  "name": "@essprout/mobile-recruiter",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@essprout/api-client": "*",
+    "@essprout/constants": "*",
+    "@essprout/design-tokens": "*",
+    "@essprout/types": "*",
+    "react": "^18.2.0",
+    "react-native": "^0.76.6"
+  },
+  "devDependencies": {
+    "@essprout/config-typescript": "*",
+    "@types/react": "^19.0.1",
+    "typescript": "^5.7.2"
+  }
+}
