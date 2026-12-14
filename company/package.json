@@ -12,6 +12,7 @@
   "dependencies": {
     "@essprout/api-client": "*",
     "@essprout/constants": "*",
+    "@essprout/permissions": "*",
     "@essprout/types": "*",
     "@essprout/ui": "*",
     "lucide-react": "^0.460.0",

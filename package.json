@@ -4,7 +4,9 @@
   "private": true,
   "workspaces": [
     "backend",
-    "web-*",
+    "candidate",
+    "company",
+    "super-admin",
     "mobile-*",
     "packages/*"
   ],

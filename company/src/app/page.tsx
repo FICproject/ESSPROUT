@@ -1,8 +1,7 @@
 import React from 'react';
-import ReactDOM from 'react-dom/client';
-import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 
-function EmployerHome() {
+export default function EmployerHomePage() {
   const modules = [
     { name: 'Company Profile', href: '/dashboard/company-profile' },
     { name: 'HR Management', href: '/dashboard/hr-management' },
@@ -47,13 +46,3 @@ function EmployerHome() {
     </div>
   );
 }
-
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <BrowserRouter>
-      <Routes>
-        <Route path="*" element={<EmployerHome />} />
-      </Routes>
-    </BrowserRouter>
-  </React.StrictMode>
-);

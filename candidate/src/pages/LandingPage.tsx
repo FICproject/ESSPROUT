@@ -15,12 +15,27 @@ import type { JobSummary } from '@essprout/types';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
 
+const HERO_IMAGES = [
+  '/images/hero-1.jpg',
+  '/images/hero-2.jpg',
+  '/images/hero-3.jpg',
+  '/images/hero-4.jpg',
+];
+
 export default function LandingPage() {
   const [locations, setLocations] = useState<string[]>([]);
   const [hotJobs, setHotJobs] = useState<JobSummary[]>([]);
   const [latestJobs, setLatestJobs] = useState<JobSummary[]>([]);
   const [query, setQuery] = useState('');
   const [selectedLocation, setSelectedLocation] = useState('');
+  const [heroIndex, setHeroIndex] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setHeroIndex((prev) => (prev + 1) % HERO_IMAGES.length);
+    }, 4000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     fetch(`${API_URL}/jobs/locations`)
@@ -82,13 +97,28 @@ export default function LandingPage() {
 
       {/* Centered Editorial Hero */}
       <section className="relative overflow-hidden pt-12 pb-20">
+        {/* Rotating Hero Background Images */}
+        <div className="pointer-events-none absolute inset-0 z-0">
+          {HERO_IMAGES.map((src, idx) => (
+            <img
+              key={src}
+              src={src}
+              alt=""
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${
+                idx === heroIndex ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
+          ))}
+          <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px]" />
+        </div>
+
         {/* Soft Emerald Glow */}
         <div
-          className="pointer-events-none absolute top-44 left-1/2 -z-10 h-[420px] w-[760px] -translate-x-1/2 rounded-full opacity-25 blur-3xl"
+          className="pointer-events-none absolute top-44 left-1/2 z-0 h-[420px] w-[760px] -translate-x-1/2 rounded-full opacity-25 blur-3xl"
           style={{ background: 'radial-gradient(circle, #079B55 0%, transparent 70%)' }}
         />
 
-        <div className="mx-auto max-w-5xl px-6 text-center">
+        <div className="relative z-10 mx-auto max-w-5xl px-6 text-center">
           <p className="text-xs font-semibold tracking-wide text-[#5C6460]">
             India-First Recruitment &amp; Career Ecosystem
           </p>
@@ -144,95 +174,6 @@ export default function LandingPage() {
               Search Jobs
             </button>
           </form>
-        </div>
-
-        {/* Centered Dashboard Preview with Floating Cards */}
-        <div className="relative mx-auto mt-16 max-w-5xl px-6">
-          <div className="rounded-2xl border border-[#E2E6E3] bg-white p-6 shadow-[0_20px_60px_rgba(21,21,21,0.08)]">
-            {/* Browser Top Dots */}
-            <div className="mb-5 flex items-center justify-between border-b border-[#E2E6E3] pb-3">
-              <div className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#E2E6E3]" />
-                <span className="h-2.5 w-2.5 rounded-full bg-[#E2E6E3]" />
-                <span className="h-2.5 w-2.5 rounded-full bg-[#E2E6E3]" />
-              </div>
-              <span className="text-xs text-[#5C6460]">essprout.com/jobs</span>
-              <span className="text-xs font-medium text-[#079B55]">Live Portal</span>
-            </div>
-
-            <div className="grid gap-6 md:grid-cols-12">
-              {/* Left Filter Column */}
-              <div className="hidden space-y-3 border-r border-[#E2E6E3] pr-5 md:col-span-3 md:block">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#5C6460]">Job Type</p>
-                {['Full-Time', 'Remote', 'Hybrid', 'Internship'].map((t, i) => (
-                  <div key={t} className="flex items-center justify-between text-xs text-[#151515]">
-                    <span className="flex items-center gap-2">
-                      <span className={`h-3 w-3 rounded border ${i === 0 ? 'border-[#079B55] bg-[#079B55]' : 'border-[#E2E6E3]'}`} />
-                      {t}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Center Job List */}
-              <div className="space-y-3 md:col-span-9">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-[#151515]">Showing Live Opportunities</p>
-                  <span className="text-xs text-[#5C6460]">Newest First</span>
-                </div>
-                {(latestJobs.length > 0 ? latestJobs.slice(0, 3) : [
-                  { _id: '1', title: 'Senior Full-Stack Engineer', location: 'Bengaluru', jobType: 'Full-Time', category: 'IT & Software', classification: 'hot' },
-                  { _id: '2', title: 'Product Designer', location: 'Mumbai', jobType: 'Hybrid', category: 'Marketing', classification: 'normal' },
-                  { _id: '3', title: 'Talent Acquisition Lead', location: 'Hyderabad', jobType: 'Full-Time', category: 'Human Resources', classification: 'normal' },
-                ]).map((job) => (
-                  <div
-                    key={job._id}
-                    className="flex items-center justify-between rounded-xl border border-[#E2E6E3] bg-[#F7F8F6]/60 p-3.5"
-                  >
-                    <div>
-                      <p className="text-sm font-semibold text-[#151515]">{job.title}</p>
-                      <p className="text-xs text-[#5C6460]">{job.location} • {job.jobType}</p>
-                    </div>
-                    <span className="rounded-full bg-[#E6F5ED] px-3 py-1 text-xs font-semibold text-[#056B3C]">
-                      {job.classification === 'hot' ? 'Hot Job' : 'Apply'}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Floating Left Card: Profile */}
-          <div className="mt-6 rounded-2xl border border-[#E2E6E3] bg-white p-4 shadow-[0_14px_34px_rgba(21,21,21,0.10)] lg:absolute lg:-bottom-6 lg:-left-6 lg:mt-0 lg:w-60">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#151515]">Profile</span>
-              <span className="text-xs font-semibold text-[#079B55]">85%</span>
-            </div>
-            <div className="mt-2 h-1.5 w-full rounded-full bg-[#F7F8F6]">
-              <div className="h-1.5 w-4/5 rounded-full bg-[#079B55]" />
-            </div>
-            <div className="mt-3 space-y-1.5 text-xs text-[#5C6460]">
-              <div className="flex items-center gap-1.5 text-[#151515]">
-                <CheckCircle2 className="h-3.5 w-3.5 text-[#079B55]" /> Profile Created
-              </div>
-              <div className="flex items-center gap-1.5 text-[#151515]">
-                <CheckCircle2 className="h-3.5 w-3.5 text-[#079B55]" /> 3-Month Free Trial
-              </div>
-            </div>
-          </div>
-
-          {/* Floating Right Card: Upload CV */}
-          <div className="mt-4 rounded-2xl border border-[#E2E6E3] bg-white p-4 shadow-[0_14px_34px_rgba(21,21,21,0.10)] lg:absolute lg:top-8 lg:-right-6 lg:mt-0 lg:w-56">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#E6F5ED] text-[#079B55]">
-                <Upload className="h-4 w-4" />
-              </span>
-              <div>
-                <p className="text-xs font-semibold text-[#151515]">Upload Resume</p>
-                <p className="text-[11px] text-[#5C6460]">Private S3 Storage</p>
-              </div>
-            </div>
-          </div>
         </div>
       </section>
 
