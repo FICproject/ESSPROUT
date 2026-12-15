@@ -10,6 +10,12 @@ interface CandidateProfileData {
   qualification?: string;
   preferredLocations: string[];
   currentCity?: string;
+  expectedSalaryINR?: number;
+  noticePeriodDays?: number;
+  languages?: string[];
+  certifications?: Array<{ name: string; issuer?: string; year?: number }>;
+  education?: Array<{ degree: string; institution: string; endYear?: number }>;
+  experience?: Array<{ title: string; company: string; startDate: string; isCurrent?: boolean }>;
   resumeS3Key?: string;
   resumes?: Array<{ version: number; fileName: string; s3Key: string; uploadedAt: string }>;
   freeTrialEndsAt?: string;
@@ -35,7 +41,8 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const user = getStoredUser();
 
-  const [tab, setTab] = useState<'profile' | 'applications' | 'saved' | 'interviews' | 'offers' | 'notifications' | 'support' | 'privacy'>('profile');
+  const [tab, setTab] = useState<'profile' | 'recommended' | 'applications' | 'saved' | 'interviews' | 'offers' | 'notifications' | 'support' | 'privacy'>('profile');
+  const [recommendedJobs, setRecommendedJobs] = useState<Array<{ _id: string; title: string; location: string; jobType: string; companyId?: { name: string } }>>([]);
   const [profile, setProfile] = useState<CandidateProfileData | null>(null);
   const [applications, setApplications] = useState<ApplicationItem[]>([]);
   const [savedJobs, setSavedJobs] = useState<Array<{ _id: string; title: string; location: string; jobType: string }>>([]);
@@ -54,6 +61,18 @@ export default function DashboardPage() {
   const [qualification, setQualification] = useState('');
   const [currentCity, setCurrentCity] = useState('');
   const [preferredText, setPreferredText] = useState('');
+  const [expectedSalaryINR, setExpectedSalaryINR] = useState<number | ''>('');
+  const [noticePeriodDays, setNoticePeriodDays] = useState<number>(0);
+  const [languagesText, setLanguagesText] = useState('');
+  const [certName, setCertName] = useState('');
+  const [certIssuer, setCertIssuer] = useState('');
+  const [certifications, setCertifications] = useState<Array<{ name: string; issuer?: string }>>([]);
+  const [eduDegree, setEduDegree] = useState('');
+  const [eduInst, setEduInst] = useState('');
+  const [education, setEducation] = useState<Array<{ degree: string; institution: string }>>([]);
+  const [expTitle, setExpTitle] = useState('');
+  const [expCompany, setExpCompany] = useState('');
+  const [experience, setExperience] = useState<Array<{ title: string; company: string; startDate: string }>>([]);
 
   const [privacy, setPrivacy] = useState<{
     profileVisibility: 'public' | 'employers_only' | 'private';
@@ -72,7 +91,7 @@ export default function DashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const [profRes, appRes, savedRes, intRes, offRes, notifRes, tktRes, prRes] = await Promise.all([
+      const [profRes, appRes, savedRes, intRes, offRes, notifRes, tktRes, prRes, recRes] = await Promise.all([
         candidateApi.get('/candidates/me'),
         candidateApi.get('/applications/me'),
         candidateApi.get('/candidates/me/saved-jobs'),
@@ -81,6 +100,7 @@ export default function DashboardPage() {
         candidateApi.get('/notifications/me'),
         candidateApi.get('/candidates/me/support-tickets'),
         candidateApi.get('/candidates/me/privacy-requests'),
+        candidateApi.get('/candidates/me/recommended-jobs'),
       ]);
       const p = profRes.data?.data as CandidateProfileData;
       if (p) {
@@ -91,8 +111,15 @@ export default function DashboardPage() {
         setQualification(p.qualification || '');
         setCurrentCity(p.currentCity || '');
         setPreferredText((p.preferredLocations || []).join(', '));
+        setExpectedSalaryINR(p.expectedSalaryINR ?? '');
+        setNoticePeriodDays(p.noticePeriodDays ?? 0);
+        setLanguagesText((p.languages || []).join(', '));
+        setCertifications(p.certifications || []);
+        setEducation(p.education || []);
+        setExperience(p.experience || []);
         if (p.privacySettings) setPrivacy(p.privacySettings);
       }
+      setRecommendedJobs(recRes.data?.data ?? []);
       setApplications(appRes.data?.data ?? []);
       setSavedJobs(savedRes.data?.data ?? []);
       setInterviews(intRes.data?.data ?? []);
@@ -126,6 +153,12 @@ export default function DashboardPage() {
         qualification,
         currentCity,
         preferredLocations: preferredText.split(',').map((s) => s.trim()).filter(Boolean),
+        expectedSalaryINR: expectedSalaryINR === '' ? undefined : Number(expectedSalaryINR),
+        noticePeriodDays: Number(noticePeriodDays),
+        languages: languagesText.split(',').map((s) => s.trim()).filter(Boolean),
+        certifications,
+        education,
+        experience,
       });
       if (data.success) {
         setProfile(data.data);
@@ -209,6 +242,28 @@ export default function DashboardPage() {
     }
   }
 
+  async function handleDownloadResume(version: number) {
+    try {
+      const { data } = await candidateApi.get(`/candidates/me/resumes/${version}/download`);
+      if (data?.data?.url) {
+        window.open(data.data.url, '_blank', 'noopener,noreferrer');
+      }
+    } catch {
+      setSaveMsg('Could not generate resume download URL.');
+    }
+  }
+
+  async function handleWithdrawApplication(applicationId: string) {
+    setSaveMsg(null);
+    try {
+      await candidateApi.patch(`/applications/${applicationId}/withdraw`);
+      setSaveMsg('Application withdrawn.');
+      loadAll();
+    } catch {
+      setSaveMsg('Application cannot be withdrawn at this stage.');
+    }
+  }
+
   async function handleLogout() {
     try {
       await candidateApi.post('/auth/logout');
@@ -224,6 +279,7 @@ export default function DashboardPage() {
 
   const tabs = [
     { key: 'profile', label: 'Profile & Resume' },
+    { key: 'recommended', label: `Recommended (${recommendedJobs.length})` },
     { key: 'applications', label: `Applications (${applications.length})` },
     { key: 'saved', label: `Saved (${savedJobs.length})` },
     { key: 'interviews', label: `Interviews (${interviews.length})` },
@@ -244,6 +300,12 @@ export default function DashboardPage() {
             </p>
           </div>
           <div className="flex items-center gap-3">
+            <Link
+              to="/subscriptions"
+              className="rounded-lg border border-[#079B55] px-4 py-2 text-sm font-semibold text-[#079B55] hover:bg-[#E6F5ED]"
+            >
+              Career Services
+            </Link>
             <Link
               to="/jobs"
               className="rounded-lg bg-[#079B55] px-4 py-2 text-sm font-semibold text-white hover:bg-[#056B3C]"
@@ -346,6 +408,54 @@ export default function DashboardPage() {
                     placeholder="Preferred Cities (e.g., Bengaluru, Pune)"
                     className="w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
                   />
+                  <div className="grid grid-cols-3 gap-3">
+                    <input
+                      type="number"
+                      min={0}
+                      value={expectedSalaryINR}
+                      onChange={(e) => setExpectedSalaryINR(e.target.value === '' ? '' : Number(e.target.value))}
+                      placeholder="Expected CTC (INR)"
+                      className="rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      value={noticePeriodDays}
+                      onChange={(e) => setNoticePeriodDays(Number(e.target.value))}
+                      placeholder="Notice Period (days)"
+                      className="rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
+                    />
+                    <input
+                      value={languagesText}
+                      onChange={(e) => setLanguagesText(e.target.value)}
+                      placeholder="Languages (e.g., English, Hindi)"
+                      className="rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div className="space-y-2 border-t border-[#E2E6E3] pt-3">
+                    <p className="text-xs font-semibold">Education ({education.length})</p>
+                    <div className="flex gap-2">
+                      <input value={eduDegree} onChange={(e) => setEduDegree(e.target.value)} placeholder="Degree" className="flex-1 rounded-lg border border-[#E2E6E3] px-2.5 py-1.5 text-xs" />
+                      <input value={eduInst} onChange={(e) => setEduInst(e.target.value)} placeholder="Institution" className="flex-1 rounded-lg border border-[#E2E6E3] px-2.5 py-1.5 text-xs" />
+                      <button type="button" onClick={() => { if (eduDegree && eduInst) { setEducation([...education, { degree: eduDegree, institution: eduInst }]); setEduDegree(''); setEduInst(''); } }} className="rounded-lg border border-[#079B55] px-2.5 py-1 text-xs font-semibold text-[#079B55]">Add</button>
+                    </div>
+                  </div>
+                  <div className="space-y-2 border-t border-[#E2E6E3] pt-3">
+                    <p className="text-xs font-semibold">Work Experience ({experience.length})</p>
+                    <div className="flex gap-2">
+                      <input value={expTitle} onChange={(e) => setExpTitle(e.target.value)} placeholder="Role Title" className="flex-1 rounded-lg border border-[#E2E6E3] px-2.5 py-1.5 text-xs" />
+                      <input value={expCompany} onChange={(e) => setExpCompany(e.target.value)} placeholder="Company" className="flex-1 rounded-lg border border-[#E2E6E3] px-2.5 py-1.5 text-xs" />
+                      <button type="button" onClick={() => { if (expTitle && expCompany) { setExperience([...experience, { title: expTitle, company: expCompany, startDate: new Date().toISOString() }]); setExpTitle(''); setExpCompany(''); } }} className="rounded-lg border border-[#079B55] px-2.5 py-1 text-xs font-semibold text-[#079B55]">Add</button>
+                    </div>
+                  </div>
+                  <div className="space-y-2 border-t border-[#E2E6E3] pt-3">
+                    <p className="text-xs font-semibold">Certifications ({certifications.length})</p>
+                    <div className="flex gap-2">
+                      <input value={certName} onChange={(e) => setCertName(e.target.value)} placeholder="Certification Name" className="flex-1 rounded-lg border border-[#E2E6E3] px-2.5 py-1.5 text-xs" />
+                      <input value={certIssuer} onChange={(e) => setCertIssuer(e.target.value)} placeholder="Issuer" className="flex-1 rounded-lg border border-[#E2E6E3] px-2.5 py-1.5 text-xs" />
+                      <button type="button" onClick={() => { if (certName) { setCertifications([...certifications, { name: certName, issuer: certIssuer || undefined }]); setCertName(''); setCertIssuer(''); } }} className="rounded-lg border border-[#079B55] px-2.5 py-1 text-xs font-semibold text-[#079B55]">Add</button>
+                    </div>
+                  </div>
                   <button
                     type="submit"
                     className="rounded-lg bg-[#079B55] px-5 py-2.5 text-sm font-semibold text-white"
@@ -367,16 +477,53 @@ export default function DashboardPage() {
                   ) : (
                     <div className="space-y-2">
                       {profile?.resumes?.map((r) => (
-                        <div key={r.version} className="rounded-lg border border-[#E2E6E3] p-3 text-xs">
-                          <p className="font-semibold">
-                            v{r.version}: {r.fileName}
-                          </p>
-                          <p className="text-[#5C6460]">{formatDateTimeIST(r.uploadedAt)}</p>
+                        <div key={r.version} className="flex items-center justify-between rounded-lg border border-[#E2E6E3] p-3 text-xs">
+                          <div>
+                            <p className="font-semibold">
+                              v{r.version}: {r.fileName}
+                            </p>
+                            <p className="text-[#5C6460]">{formatDateTimeIST(r.uploadedAt)}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadResume(r.version)}
+                            className="rounded-lg border border-[#079B55] px-2.5 py-1 font-semibold text-[#079B55]"
+                          >
+                            Download
+                          </button>
                         </div>
                       ))}
                     </div>
                   )}
                 </div>
+              </div>
+            )}
+
+            {tab === 'recommended' && (
+              <div className="rounded-2xl border border-[#E2E6E3] bg-white p-6">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-serif text-xl font-bold">Recommended Jobs for You</h2>
+                  <Link to="/jobs" className="text-xs font-semibold text-[#079B55] hover:underline">
+                    View All Jobs →
+                  </Link>
+                </div>
+                {recommendedJobs.length === 0 ? (
+                  <p className="mt-3 text-sm text-[#5C6460]">No recommendations yet. Update your skills and preferred cities.</p>
+                ) : (
+                  <div className="mt-4 space-y-2">
+                    {recommendedJobs.map((j) => (
+                      <div key={j._id} className="flex justify-between rounded-xl border border-[#E2E6E3] p-4 text-sm">
+                        <div>
+                          <p className="font-semibold">{j.title}</p>
+                          <p className="text-xs text-[#5C6460]">{j.companyId?.name || 'Employer'} • {j.location} • {j.jobType}</p>
+                        </div>
+                        <Link to={`/jobs?q=${encodeURIComponent(j.title)}`} className="rounded-lg bg-[#079B55] px-3 py-1.5 text-xs font-semibold text-white">
+                          Apply Free
+                        </Link>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
@@ -396,9 +543,20 @@ export default function DashboardPage() {
                               {a.companyId?.name} • {a.jobId?.location} • Applied {formatDate(a.createdAt)}
                             </p>
                           </div>
-                          <span className="rounded-full bg-[#E6F5ED] px-3 py-1 text-xs font-semibold capitalize text-[#056B3C]">
-                            {a.status.replace('_', ' ')}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="rounded-full bg-[#E6F5ED] px-3 py-1 text-xs font-semibold capitalize text-[#056B3C]">
+                              {a.status.replace('_', ' ')}
+                            </span>
+                            {!['withdrawn', 'rejected', 'joined'].includes(a.status) && (
+                              <button
+                                type="button"
+                                onClick={() => handleWithdrawApplication(a._id)}
+                                className="rounded-lg border border-red-300 px-2.5 py-1 text-xs font-semibold text-red-700"
+                              >
+                                Withdraw
+                              </button>
+                            )}
+                          </div>
                         </div>
                         {a.history && a.history.length > 0 && (
                           <div className="mt-3 flex flex-wrap gap-2 border-t border-[#E2E6E3] pt-2 text-[11px] text-[#5C6460]">

@@ -23,7 +23,9 @@ import {
 } from '../../database/models/ManagedRecruitment.js';
 import { RecruitmentRequestModel } from '../../database/models/RecruitmentRequest.js';
 import { DuplicateFlagModel } from '../../database/models/DuplicateFlag.js';
-import { Employee } from '../../database/models/Hrms.js';
+import { Employee, HrmsTask, TargetModel } from '../../database/models/Hrms.js';
+import { Interview } from '../../database/models/Interview.js';
+import { PlacementModel } from '../../database/models/OfferPlacement.js';
 import { UserModel } from '../../database/models/User.js';
 import {
   authenticate,
@@ -33,15 +35,25 @@ import {
 import type { RequestWithId } from '../../middleware/requestId.middleware.js';
 import { assertValidTransition } from '../../services/transition.service.js';
 import { recordAuditLog } from '../../services/audit.service.js';
+import { getScopedInternalUserIds } from '../../services/rbac.service.js';
 
 export const recruitmentRouter = Router();
 
 recruitmentRouter.use(authenticate, requirePermission(PERMISSIONS.MANAGE_RECRUITMENT_PIPELINE));
 
 // --- Client CRM ---
-recruitmentRouter.get('/clients', async (_req, res, next) => {
+recruitmentRouter.get('/clients', async (req: AuthenticatedRequest, res, next) => {
   try {
-    const clients = await ManagedClient.find()
+    const filter: Record<string, unknown> = {};
+    if (
+      (req.user!.role === 'recruitment_manager' &&
+        (req.user!.employeeScope?.branchId || req.user!.employeeScope?.departmentId)) ||
+      req.user!.role === 'team_leader'
+    ) {
+      const scopedIds = await getScopedInternalUserIds(req.user!);
+      if (scopedIds) filter.accountOwnerId = { $in: scopedIds };
+    }
+    const clients = await ManagedClient.find(filter)
       .populate('accountOwnerId', 'fullName email')
       .sort({ createdAt: -1 })
       .lean();
@@ -114,6 +126,100 @@ recruitmentRouter.post('/clients/:id/agreements', async (req: AuthenticatedReque
     next(err);
   }
 });
+
+recruitmentRouter.patch('/clients/:id', async (req: AuthenticatedRequest & RequestWithId, res, next) => {
+  try {
+    const parsed = managedClientSchema
+      .partial()
+      .extend({
+        accountOwnerId: z.string().optional(),
+        agreementStatus: z.enum(['draft', 'active', 'expired']).optional(),
+      })
+      .parse(req.body);
+    const update: Record<string, unknown> = { ...parsed };
+    if (parsed.contactPhone) update.contactPhone = normalizeIndianPhone(parsed.contactPhone);
+
+    const client = await ManagedClient.findByIdAndUpdate(req.params.id, update, { new: true });
+    if (!client) {
+      res.status(404).json({ success: false, message: 'Client not found' });
+      return;
+    }
+    await recordAuditLog({
+      actorId: req.user!.id,
+      action: 'MANAGED_CLIENT_UPDATED',
+      targetType: 'ManagedClient',
+      targetId: client.id,
+      requestId: req.requestId,
+    });
+    res.json({ success: true, message: 'Managed client updated', data: client });
+  } catch (err) {
+    next(err);
+  }
+});
+
+recruitmentRouter.get('/requests', async (req, res, next) => {
+  try {
+    const filter: Record<string, unknown> = {};
+    if (req.query.status) filter.status = String(req.query.status);
+    const requests = await RecruitmentRequestModel.find(filter)
+      .populate('companyId', 'name location verificationStatus')
+      .populate('requestedBy', 'fullName email')
+      .sort({ createdAt: -1 })
+      .lean();
+    res.json({ success: true, message: 'Managed recruitment requests fetched', data: requests });
+  } catch (err) {
+    next(err);
+  }
+});
+
+recruitmentRouter.patch(
+  '/requests/:id/status',
+  async (req: AuthenticatedRequest & RequestWithId, res, next) => {
+    try {
+      const parsed = z
+        .object({
+          status: z.enum([
+            'review',
+            'commercial_confirmation',
+            'active',
+            'on_hold',
+            'fulfilled',
+            'cancelled',
+          ]),
+          note: z.string().optional(),
+        })
+        .parse(req.body);
+
+      const reqDoc = await RecruitmentRequestModel.findById(req.params.id);
+      if (!reqDoc) {
+        res.status(404).json({ success: false, message: 'Recruitment request not found' });
+        return;
+      }
+
+      reqDoc.status = parsed.status;
+      reqDoc.statusHistory.push({
+        status: parsed.status,
+        changedBy: req.user!.id as unknown as typeof reqDoc.requestedBy,
+        changedAt: new Date(),
+        note: parsed.note,
+      });
+      await reqDoc.save();
+
+      await recordAuditLog({
+        actorId: req.user!.id,
+        action: `RECRUITMENT_REQUEST_${parsed.status.toUpperCase()}`,
+        targetType: 'RecruitmentRequest',
+        targetId: reqDoc.id,
+        requestId: req.requestId,
+        reason: parsed.note,
+      });
+
+      res.json({ success: true, message: `Request updated to ${parsed.status}`, data: reqDoc });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 // --- Request-to-Vacancy Conversion & Assignment ---
 recruitmentRouter.post(
@@ -192,9 +298,21 @@ recruitmentRouter.post(
 recruitmentRouter.get('/requirements', async (req: AuthenticatedRequest, res, next) => {
   try {
     const filter: Record<string, unknown> = {};
-    // Recruiters see their assigned vacancies unless manager/head/admin
+    // Recruiters see their assigned vacancies; team leaders see their team's vacancies
     if (req.user!.role === 'recruiter') {
       filter.assignedRecruiterId = req.user!.id;
+    } else if (req.user!.role === 'team_leader') {
+      const scopedIds = await getScopedInternalUserIds(req.user!);
+      const orClauses: Record<string, unknown>[] = [];
+      if (scopedIds) orClauses.push({ assignedRecruiterId: { $in: scopedIds } });
+      if (req.user!.employeeScope?.team) orClauses.push({ assignedTeam: req.user!.employeeScope.team });
+      if (orClauses.length > 0) filter.$or = orClauses;
+    } else if (
+      req.user!.role === 'recruitment_manager' &&
+      (req.user!.employeeScope?.branchId || req.user!.employeeScope?.departmentId)
+    ) {
+      const scopedIds = await getScopedInternalUserIds(req.user!);
+      if (scopedIds) filter.assignedRecruiterId = { $in: scopedIds };
     }
     const reqs = await ManagedRequirement.find(filter)
       .populate('clientId', 'companyName companyId location')
@@ -261,6 +379,38 @@ recruitmentRouter.patch('/requirements/:id/assign', async (req: AuthenticatedReq
     next(err);
   }
 });
+
+recruitmentRouter.patch(
+  '/requirements/:id/status',
+  async (req: AuthenticatedRequest & RequestWithId, res, next) => {
+    try {
+      if (!['super_admin', 'admin', 'hr_head', 'recruitment_manager'].includes(req.user!.role)) {
+        res.status(403).json({ success: false, message: 'Only HR Managers can update vacancy status' });
+        return;
+      }
+      const parsed = z.object({ status: z.enum(['open', 'on_hold', 'filled', 'cancelled']) }).parse(req.body);
+      const reqDoc = await ManagedRequirement.findByIdAndUpdate(
+        req.params.id,
+        { status: parsed.status },
+        { new: true }
+      );
+      if (!reqDoc) {
+        res.status(404).json({ success: false, message: 'Vacancy not found' });
+        return;
+      }
+      await recordAuditLog({
+        actorId: req.user!.id,
+        action: `VACANCY_STATUS_${parsed.status.toUpperCase()}`,
+        targetType: 'ManagedRequirement',
+        targetId: reqDoc.id,
+        requestId: req.requestId,
+      });
+      res.json({ success: true, message: 'Vacancy status updated', data: reqDoc });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 // --- Sourcing & Duplicate Check ---
 recruitmentRouter.get('/candidates', async (req, res, next) => {
@@ -330,11 +480,18 @@ recruitmentRouter.post('/candidates', async (req: AuthenticatedRequest & Request
   }
 });
 
-recruitmentRouter.get('/submissions', async (req, res, next) => {
+recruitmentRouter.get('/submissions', async (req: AuthenticatedRequest, res, next) => {
   try {
     const filter: Record<string, unknown> = {};
     if (req.query.stage) filter.stage = String(req.query.stage);
     if (req.query.requirementId) filter.requirementId = String(req.query.requirementId);
+
+    if (req.user!.role === 'recruiter') {
+      filter.recruiterId = req.user!.id;
+    } else if (req.user!.role === 'team_leader') {
+      const scopedIds = await getScopedInternalUserIds(req.user!);
+      if (scopedIds) filter.recruiterId = { $in: scopedIds };
+    }
 
     const submissions = await CandidateSubmission.find(filter)
       .populate('requirementId', 'title location')
@@ -355,6 +512,16 @@ recruitmentRouter.post('/submissions', async (req: AuthenticatedRequest, res, ne
     const requirement = await ManagedRequirement.findById(parsed.requirementId);
     if (!requirement) {
       res.status(404).json({ success: false, message: 'Managed requirement not found' });
+      return;
+    }
+    if (
+      req.user!.role === 'recruiter' &&
+      requirement.assignedRecruiterId?.toString() !== req.user!.id
+    ) {
+      res.status(403).json({
+        success: false,
+        message: 'Forbidden: cannot link candidate to an unassigned vacancy',
+      });
       return;
     }
     const client = await ManagedClient.findById(requirement.clientId).lean();
@@ -405,6 +572,20 @@ recruitmentRouter.post('/submissions/:id/activities', async (req: AuthenticatedR
       res.status(404).json({ success: false, message: 'Submission not found' });
       return;
     }
+    if (req.user!.role === 'recruiter' && submission.recruiterId.toString() !== req.user!.id) {
+      res.status(403).json({
+        success: false,
+        message: 'Forbidden: cannot update unassigned candidate submission',
+      });
+      return;
+    }
+    if (req.user!.role === 'recruiter' && submission.recruiterId.toString() !== req.user!.id) {
+      res.status(403).json({
+        success: false,
+        message: 'Forbidden: cannot log activity on unassigned candidate submission',
+      });
+      return;
+    }
 
     submission.contactAttempts += 1;
     submission.lastOutcome = parsed.outcome;
@@ -431,6 +612,20 @@ recruitmentRouter.patch('/submissions/:id/stage', async (req: AuthenticatedReque
     const submission = await CandidateSubmission.findById(req.params.id);
     if (!submission) {
       res.status(404).json({ success: false, message: 'Submission not found' });
+      return;
+    }
+    if (req.user!.role === 'recruiter' && submission.recruiterId.toString() !== req.user!.id) {
+      res.status(403).json({
+        success: false,
+        message: 'Forbidden: cannot update unassigned candidate submission',
+      });
+      return;
+    }
+    if (req.user!.role === 'recruiter' && submission.recruiterId.toString() !== req.user!.id) {
+      res.status(403).json({
+        success: false,
+        message: 'Forbidden: cannot log activity on unassigned candidate submission',
+      });
       return;
     }
 
@@ -555,27 +750,118 @@ recruitmentRouter.post('/screening', async (req: AuthenticatedRequest, res, next
   }
 });
 
+// --- Personal HR Employee Dashboard ---
+recruitmentRouter.get('/my-dashboard', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const now = new Date();
+    const uid = req.user!.id;
+    const [
+      employee,
+      assignedVacancies,
+      assignedSubmissions,
+      overdueFollowUps,
+      counsellingCount,
+      screeningCount,
+      upcomingInterviews,
+      pendingTasks,
+      targets,
+    ] = await Promise.all([
+      Employee.findOne({ userId: uid }).lean(),
+      ManagedRequirement.countDocuments({ assignedRecruiterId: uid, status: 'open' }),
+      CandidateSubmission.countDocuments({ recruiterId: uid }),
+      CandidateSubmission.countDocuments({
+        recruiterId: uid,
+        nextFollowUpAt: { $lt: now },
+        stage: { $nin: ['joined', 'offer', 'selected'] },
+      }),
+      CounsellingSession.countDocuments({ counsellorId: uid }),
+      ScreeningReview.countDocuments({ reviewerId: uid }),
+      Interview.countDocuments({ hiringChannel: 'managed', status: { $in: ['scheduled', 'rescheduled'] } }),
+      HrmsTask.countDocuments({ assignedTo: uid, status: { $ne: 'completed' } }),
+      TargetModel.find({
+        $or: [{ employeeUserId: uid }, { roleCode: req.user!.role }],
+      })
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .lean(),
+    ]);
+
+    res.json({
+      success: true,
+      message: 'HR dashboard fetched',
+      data: {
+        role: req.user!.role,
+        assignedVacancies,
+        assignedSubmissions,
+        overdueFollowUps,
+        counsellingCount,
+        screeningCount,
+        upcomingInterviews,
+        pendingTasks,
+        monthlyTargetPlacements: employee?.monthlyTargetPlacements ?? 2,
+        achievedPlacements: employee?.achievedPlacements ?? 0,
+        targets,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // --- Management Views & Alerts ---
 recruitmentRouter.get('/management/overview', async (req: AuthenticatedRequest, res, next) => {
   try {
     const now = new Date();
     const employee = await Employee.findOne({ userId: req.user!.id }).lean();
+    const scopedIds =
+      req.user!.role === 'hr_head' || req.user!.role === 'super_admin' || req.user!.role === 'admin'
+        ? null
+        : await getScopedInternalUserIds(req.user!);
+
+    const vacancyFilter: Record<string, unknown> = { status: 'open' };
+    const clientFilter: Record<string, unknown> = {};
+    const taskFilter: Record<string, unknown> = {};
+    if (scopedIds) {
+      vacancyFilter.assignedRecruiterId = { $in: scopedIds };
+      clientFilter.accountOwnerId = { $in: scopedIds };
+      taskFilter.assignedTo = { $in: scopedIds };
+    }
 
     const [
+      assignedClientsCount,
+      managedRequestsCount,
       openVacancies,
+      teamMembersCount,
       overdueFollowUps,
+      overdueTasksCount,
+      completedTasksCount,
       pendingDuplicates,
       totalSubmissions,
+      sourcingCount,
+      counsellingCount,
+      screeningCount,
       submittedCount,
+      interviewCount,
+      placementsCount,
     ] = await Promise.all([
-      ManagedRequirement.countDocuments({ status: 'open' }),
+      ManagedClient.countDocuments(clientFilter),
+      RecruitmentRequestModel.countDocuments({ status: { $in: ['submitted', 'review', 'active'] } }),
+      ManagedRequirement.countDocuments(vacancyFilter),
+      scopedIds ? Promise.resolve(scopedIds.length) : Employee.countDocuments({ status: 'active' }),
       CandidateSubmission.countDocuments({
         nextFollowUpAt: { $lt: now },
         stage: { $nin: ['joined', 'offer', 'selected'] },
       }),
+      HrmsTask.countDocuments({ ...taskFilter, status: { $ne: 'completed' }, dueDate: { $lt: now } }),
+      HrmsTask.countDocuments({ ...taskFilter, status: 'completed' }),
       DuplicateFlagModel.countDocuments({ status: 'pending_review' }),
       CandidateSubmission.countDocuments(),
+      CandidateSubmission.countDocuments({ stage: { $in: ['new_candidate', 'contacted'] } }),
+      CandidateSubmission.countDocuments({ stage: 'counselling' }),
+      CandidateSubmission.countDocuments({ stage: 'screening' }),
       CandidateSubmission.countDocuments({ stage: 'submitted' }),
+      CandidateSubmission.countDocuments({ stage: 'interview' }),
+      PlacementModel.countDocuments({ hiringChannel: 'managed' }),
     ]);
 
     res.json({
@@ -585,11 +871,77 @@ recruitmentRouter.get('/management/overview', async (req: AuthenticatedRequest, 
         role: req.user!.role,
         department: employee?.department ?? 'Recruitment',
         team: employee?.team ?? 'All Teams',
+        assignedClientsCount,
+        managedRequestsCount,
         openVacancies,
+        teamMembersCount,
         overdueFollowUps,
+        overdueTasksCount,
+        completedTasksCount,
         pendingDuplicates,
         totalSubmissions,
+        sourcingCount,
+        counsellingCount,
+        screeningCount,
         submittedCount,
+        pendingEmployerFeedback: submittedCount,
+        interviewPipelineCount: interviewCount,
+        placementsCount,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+recruitmentRouter.get('/management/team-report', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const scopedIds =
+      req.user!.role === 'hr_head' || req.user!.role === 'super_admin' || req.user!.role === 'admin'
+        ? null
+        : await getScopedInternalUserIds(req.user!);
+
+    const vacancyFilter: Record<string, unknown> = {};
+    const taskFilter: Record<string, unknown> = {};
+    if (scopedIds) {
+      vacancyFilter.assignedRecruiterId = { $in: scopedIds };
+      taskFilter.assignedTo = { $in: scopedIds };
+    }
+
+    const [
+      openVacancies,
+      filledVacancies,
+      totalTasks,
+      completedTasks,
+      totalSubmissions,
+      submittedToEmployer,
+      interviewsScheduled,
+      placementsClosed,
+    ] = await Promise.all([
+      ManagedRequirement.countDocuments({ ...vacancyFilter, status: 'open' }),
+      ManagedRequirement.countDocuments({ ...vacancyFilter, status: 'filled' }),
+      HrmsTask.countDocuments(taskFilter),
+      HrmsTask.countDocuments({ ...taskFilter, status: 'completed' }),
+      CandidateSubmission.countDocuments(),
+      CandidateSubmission.countDocuments({ stage: { $in: ['submitted', 'interview', 'selected', 'offer', 'joined'] } }),
+      CandidateSubmission.countDocuments({ stage: { $in: ['interview', 'selected', 'offer', 'joined'] } }),
+      PlacementModel.countDocuments({ hiringChannel: 'managed', status: 'closed' }),
+    ]);
+
+    res.json({
+      success: true,
+      message: 'Team report fetched',
+      data: {
+        vacancyProgress: { openVacancies, filledVacancies },
+        followUpCompletion: { totalTasks, completedTasks },
+        sourcingAndConversion: {
+          totalSubmissions,
+          submittedToEmployer,
+          submissionRatePercent: totalSubmissions ? Math.round((submittedToEmployer / totalSubmissions) * 100) : 0,
+          interviewsScheduled,
+          interviewConversionPercent: submittedToEmployer ? Math.round((interviewsScheduled / submittedToEmployer) * 100) : 0,
+          placementsClosed,
+        },
       },
     });
   } catch (err) {

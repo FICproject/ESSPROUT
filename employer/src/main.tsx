@@ -1,0 +1,1175 @@
+import React, { useEffect, useState } from 'react';
+import ReactDOM from 'react-dom/client';
+import { BrowserRouter, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
+import {
+  PERMISSIONS,
+  getDashboardRouteForRole,
+  isEmployerRole,
+  isInternalHrManager,
+  isInternalHrRole,
+  type Permission,
+} from '@essprout/permissions';
+import type { AuthUser, UserRole } from '@essprout/types';
+import {
+  Building2,
+  Users,
+  Briefcase,
+  CheckCircle2,
+  FileText,
+  Calendar,
+  CreditCard,
+  LogOut,
+  Plus,
+  ClipboardList,
+  UserCheck,
+  ShieldCheck,
+  Layers,
+} from 'lucide-react';
+import {
+  API_URL,
+  clearSession,
+  employerApi,
+  getSession,
+  setSession,
+} from './lib/api';
+import {
+  CompanyProfileView,
+  EmployerDashboardView,
+  HrManagementView,
+} from './components/EmployerDashboardViews';
+import {
+  ApplicationsView,
+  InterviewsOutcomesView,
+  JobPostingsView,
+  ManagedRequestsView,
+} from './components/EmployerHiringViews';
+import {
+  HrManagerDashboardView,
+  HrManagerRecruitmentView,
+  HrManagerReportsView,
+  HrManagerTeamTasksView,
+} from './components/HrManagerViews';
+import {
+  AttendanceAndLeavesView,
+  CounsellingAndScreeningView,
+  HrStaffDashboardView,
+  SourcingAndFollowupsView,
+} from './components/HrStaffViews';
+import { HrmsAdminView } from './components/HrmsAdminViews';
+import './index.css';
+
+interface PortalSessionUser extends AuthUser {
+  companyApproved?: boolean;
+  companyName?: string;
+}
+
+function userHasPermission(user: AuthUser, permission: Permission): boolean {
+  return user.permissions?.includes(permission) ?? false;
+}
+
+function isAllowedInCompanyPortal(role: UserRole): boolean {
+  return isEmployerRole(role) || isInternalHrRole(role);
+}
+
+function formatRoleLabel(role: UserRole): string {
+  const labels: Partial<Record<UserRole, string>> = {
+    company_owner: 'Company Owner',
+    employer_hr: 'Employer HR',
+    hr_head: 'HR Head (Internal)',
+    recruitment_manager: 'Recruitment Manager (Internal)',
+    hr_operations_manager: 'HR Operations Manager (Internal)',
+    team_leader: 'Team Leader (Internal)',
+    hr_coordinator: 'HR Coordinator (Internal)',
+    recruiter: 'Recruiter (Internal)',
+    counsellor: 'Counsellor (Internal)',
+    screening_executive: 'Screening Executive (Internal)',
+    interview_coordinator: 'Interview Coordinator (Internal)',
+    placement_executive: 'Placement Executive (Internal)',
+  };
+  return labels[role] ?? role.replace(/_/g, ' ');
+}
+
+function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) {
+  const [mode, setMode] = useState<'login' | 'register' | 'otp' | 'forgot' | 'reset'>('login');
+  const [companyName, setCompanyName] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [otp, setOtp] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const hydrateEmployerApproval = async (baseUser: AuthUser): Promise<PortalSessionUser> => {
+    if (!isEmployerRole(baseUser.role)) {
+      return baseUser;
+    }
+    try {
+      const { data } = await employerApi.get('/companies/me');
+      const status = data?.data?.verificationStatus || data?.data?.status;
+      return {
+        ...baseUser,
+        companyApproved: status === 'approved' || status === 'verified',
+        companyName: data?.data?.name,
+      };
+    } catch {
+      return { ...baseUser, companyApproved: false };
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    setInfo('');
+    try {
+      if (mode === 'login') {
+        const { data } = await employerApi.post('/auth/login', { email, password });
+        if (!data?.success || !data?.data?.accessToken || !data?.data?.user) {
+          setError(data?.message || 'Authentication failed');
+          return;
+        }
+        const loggedUser: AuthUser = data.data.user;
+        if (!isAllowedInCompanyPortal(loggedUser.role)) {
+          setError(
+            'This portal is for Employers (Company Owner / HR) and Essprout Internal HR staff. Candidates and Admins must use their dedicated portals.'
+          );
+          return;
+        }
+        setSession(data.data);
+        const enriched = await hydrateEmployerApproval(loggedUser);
+        onLogin(enriched);
+      } else if (mode === 'register') {
+        const { data } = await employerApi.post('/auth/register', {
+          fullName,
+          email,
+          phone,
+          password,
+          role: 'company_owner',
+          companyName,
+          termsAccepted: true,
+          privacyAccepted: true,
+        });
+        if (!data?.success) {
+          setError(data?.message || 'Registration failed');
+          return;
+        }
+        setInfo(data?.message || 'Company registered. Please verify the 6-digit OTP.');
+        setMode('otp');
+      } else if (mode === 'otp') {
+        const { data } = await employerApi.post('/auth/otp/verify', { email, otp });
+        if (!data?.success) {
+          setError(data?.message || 'OTP verification failed');
+          return;
+        }
+        setInfo('Account verified! Please sign in.');
+        setMode('login');
+      } else if (mode === 'forgot') {
+        const { data } = await employerApi.post('/auth/forgot-password', { email });
+        setInfo(data?.message || 'Recovery OTP sent.');
+        setMode('reset');
+      } else if (mode === 'reset') {
+        const { data } = await employerApi.post('/auth/reset-password', {
+          email,
+          otp,
+          newPassword,
+        });
+        setInfo(data?.message || 'Password reset. Please sign in.');
+        setMode('login');
+      }
+    } catch (err: unknown) {
+      const resp = (err as { response?: { data?: { message?: string; code?: string } } })?.response?.data;
+      if (resp?.code === 'ACCOUNT_UNVERIFIED') {
+        setError(resp.message || 'Account not verified.');
+        try {
+          await employerApi.post('/auth/otp/request', { email });
+          setInfo('A new verification OTP has been sent to your email/mobile.');
+        } catch {
+          // ignore
+        }
+        setMode('otp');
+        return;
+      }
+      setError(resp?.message || 'Unable to reach backend API at ' + API_URL);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#F7F8F6] p-6 text-[#151515]">
+      <div className="w-full max-w-md rounded-3xl border border-[#E2E6E3] bg-white p-8 shadow-[0_20px_60px_rgba(21,21,21,0.08)]">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#079B55] text-sm font-bold text-white">
+            E
+          </span>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#079B55]">
+              ESSPROUT Employer &amp; HR Portal
+            </p>
+            <h1 className="font-serif text-xl font-bold text-[#151515]">
+              {mode === 'login'
+                ? 'Sign In (Employer & Internal HR)'
+                : mode === 'register'
+                ? 'Register Company'
+                : mode === 'otp'
+                ? 'Verify OTP'
+                : mode === 'forgot'
+                ? 'Forgot Password'
+                : 'Reset Password'}
+            </h1>
+          </div>
+        </div>
+
+        {(mode === 'login' || mode === 'register') && (
+          <div className="mt-5 grid grid-cols-2 gap-2 rounded-xl bg-[#F7F8F6] p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setError('');
+                setInfo('');
+              }}
+              className={`rounded-lg py-2 text-xs font-semibold transition ${
+                mode === 'login' ? 'bg-white text-[#079B55] shadow-sm' : 'text-[#5C6460]'
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('register');
+                setError('');
+                setInfo('');
+              }}
+              className={`rounded-lg py-2 text-xs font-semibold transition ${
+                mode === 'register' ? 'bg-white text-[#079B55] shadow-sm' : 'text-[#5C6460]'
+              }`}
+            >
+              Register Company
+            </button>
+          </div>
+        )}
+
+        {error && (
+          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+            {error}
+          </div>
+        )}
+        {info && (
+          <div className="mt-4 rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] px-3.5 py-2.5 text-xs text-[#056B3C]">
+            {info}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          {mode === 'register' && (
+            <>
+              <div>
+                <label className="block text-xs font-semibold text-[#151515]">Company Name</label>
+                <input
+                  type="text"
+                  required
+                  value={companyName}
+                  onChange={(e) => setCompanyName(e.target.value)}
+                  placeholder="Acme Technologies Pvt. Ltd."
+                  className="mt-1.5 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm text-[#151515] focus:border-[#079B55] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#151515]">Owner Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Vikramaditya Rao"
+                  className="mt-1.5 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm text-[#151515] focus:border-[#079B55] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#151515]">Phone</label>
+                <input
+                  type="tel"
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+91 9876543210"
+                  className="mt-1.5 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm text-[#151515] focus:border-[#079B55] focus:outline-none"
+                />
+              </div>
+            </>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold text-[#151515]">Email</label>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@company.com or hr@essprout.com"
+              className="mt-1.5 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm text-[#151515] focus:border-[#079B55] focus:outline-none"
+            />
+          </div>
+
+          {(mode === 'login' || mode === 'register') && (
+            <div>
+              <label className="block text-xs font-semibold text-[#151515]">Password</label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="mt-1.5 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm text-[#151515] focus:border-[#079B55] focus:outline-none"
+              />
+            </div>
+          )}
+
+          {(mode === 'otp' || mode === 'reset') && (
+            <div>
+              <label className="block text-xs font-semibold text-[#151515]">6-Digit OTP</label>
+              <input
+                type="text"
+                required
+                maxLength={6}
+                value={otp}
+                onChange={(e) => setOtp(e.target.value)}
+                placeholder="123456"
+                className="mt-1.5 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm tracking-widest text-[#151515] focus:border-[#079B55] focus:outline-none"
+              />
+            </div>
+          )}
+
+          {mode === 'reset' && (
+            <div>
+              <label className="block text-xs font-semibold text-[#151515]">New Password</label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="••••••••"
+                className="mt-1.5 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm text-[#151515] focus:border-[#079B55] focus:outline-none"
+              />
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-xl bg-[#079B55] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#056B3C] disabled:opacity-50"
+          >
+            {loading
+              ? 'Please wait...'
+              : mode === 'login'
+              ? 'Sign In'
+              : mode === 'register'
+              ? 'Register Company'
+              : mode === 'otp'
+              ? 'Verify OTP'
+              : mode === 'forgot'
+              ? 'Send Recovery OTP'
+              : 'Reset Password'}
+          </button>
+        </form>
+
+        <div className="mt-4 flex items-center justify-between text-xs text-[#5C6460]">
+          <button
+            type="button"
+            onClick={() => {
+              setMode(mode === 'login' ? 'forgot' : 'login');
+              setError('');
+              setInfo('');
+            }}
+            className="font-semibold text-[#079B55] hover:underline"
+          >
+            {mode === 'login' ? 'Forgot password?' : 'Back to Sign In'}
+          </button>
+          <span>External Employer &amp; Internal HR</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface NavItem {
+  name: string;
+  href: string;
+  icon: React.ComponentType<{ className?: string }>;
+  allowed: boolean;
+}
+
+function getNavItems(user: PortalSessionUser): NavItem[] {
+  if (isEmployerRole(user.role)) {
+    return [
+      { name: 'Overview', href: '/employer/dashboard', icon: Building2, allowed: true },
+      { name: 'Company Profile', href: '/employer/company-profile', icon: Building2, allowed: true },
+      {
+        name: 'HR Management',
+        href: '/employer/hr-management',
+        icon: Users,
+        allowed: userHasPermission(user, PERMISSIONS.MANAGE_HR_ACCOUNTS),
+      },
+      {
+        name: 'Job Postings',
+        href: '/employer/job-postings',
+        icon: Briefcase,
+        allowed: userHasPermission(user, PERMISSIONS.CREATE_JOBS),
+      },
+      {
+        name: 'Job Approvals',
+        href: '/employer/job-approvals',
+        icon: CheckCircle2,
+        allowed: userHasPermission(user, PERMISSIONS.APPROVE_JOBS),
+      },
+      {
+        name: 'Applications',
+        href: '/employer/applications',
+        icon: FileText,
+        allowed: true,
+      },
+      {
+        name: 'Interviews & Outcomes',
+        href: '/employer/interviews',
+        icon: Calendar,
+        allowed: true,
+      },
+      {
+        name: 'Managed Requests',
+        href: '/employer/managed-requests',
+        icon: ClipboardList,
+        allowed: true,
+      },
+      {
+        name: 'Subscriptions',
+        href: '/employer/subscriptions',
+        icon: CreditCard,
+        allowed: user.role === 'company_owner',
+      },
+    ].filter((item) => item.allowed);
+  }
+
+  const isManager = isInternalHrManager(user.role);
+  const homePath = isManager ? '/hr-manager/dashboard' : '/hr/dashboard';
+
+  return [
+    { name: 'Overview', href: homePath, icon: Layers, allowed: true },
+    {
+      name: 'Employees & Org',
+      href: '/internal/employees',
+      icon: Users,
+      allowed: isManager || user.role === 'team_leader' || userHasPermission(user, PERMISSIONS.MANAGE_HRMS),
+    },
+    {
+      name: 'Attendance & Leaves',
+      href: '/internal/attendance-leaves',
+      icon: UserCheck,
+      allowed: true,
+    },
+    {
+      name: 'Assigned Tasks',
+      href: '/internal/tasks',
+      icon: ClipboardList,
+      allowed: true,
+    },
+    {
+      name: 'Sourcing & Follow-ups',
+      href: '/internal/sourcing',
+      icon: Users,
+      allowed:
+        !isManager &&
+        ['recruiter', 'team_leader', 'hr_coordinator'].includes(user.role) &&
+        userHasPermission(user, PERMISSIONS.MANAGE_RECRUITMENT_PIPELINE),
+    },
+    {
+      name: 'Counselling & Screening',
+      href: '/internal/counselling',
+      icon: CheckCircle2,
+      allowed:
+        !isManager &&
+        ['recruiter', 'counsellor', 'screening_executive', 'team_leader', 'hr_coordinator'].includes(user.role) &&
+        userHasPermission(user, PERMISSIONS.MANAGE_RECRUITMENT_PIPELINE),
+    },
+    {
+      name: 'Managed Recruitment',
+      href: '/internal/recruitment',
+      icon: Briefcase,
+      allowed: isManager && userHasPermission(user, PERMISSIONS.MANAGE_RECRUITMENT_PIPELINE),
+    },
+    {
+      name: 'Interviews & Outcomes',
+      href: '/internal/interviews',
+      icon: Calendar,
+      allowed: userHasPermission(user, PERMISSIONS.MANAGE_RECRUITMENT_PIPELINE),
+    },
+    {
+      name: 'HRMS & Approvals',
+      href: '/internal/hrms-admin',
+      icon: ShieldCheck,
+      allowed: isManager || userHasPermission(user, PERMISSIONS.MANAGE_HRMS),
+    },
+    {
+      name: 'Team Reports',
+      href: '/internal/reports',
+      icon: FileText,
+      allowed: isManager,
+    },
+  ].filter((item) => item.allowed);
+}
+
+function DashboardLayout({
+  user,
+  onLogout,
+  children,
+}: {
+  user: PortalSessionUser;
+  onLogout: () => void;
+  children: React.ReactNode;
+}) {
+  const location = useLocation();
+  const navItems = getNavItems(user);
+  const isEmployer = isEmployerRole(user.role);
+
+  return (
+    <div className="flex min-h-screen bg-[#F7F8F6] text-[#151515]">
+      <aside className="hidden w-64 shrink-0 flex-col justify-between bg-[#0F262A] p-5 text-white md:flex">
+        <div>
+          <div className="flex items-center gap-2.5 px-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#079B55] text-sm font-bold text-white">
+              E
+            </span>
+            <span className="font-serif text-lg font-bold text-white">Essprout</span>
+          </div>
+
+          <div className="mt-5 rounded-xl bg-white/95 p-3 text-[#151515]">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#5C6460]">
+              {isEmployer ? 'External Company Scope' : 'Essprout Internal Org'}
+            </p>
+            <p className="mt-0.5 truncate text-xs font-bold text-[#151515]">
+              {isEmployer
+                ? user.companyName || user.email.split('@')[1] || 'Company Workspace'
+                : user.employeeScope?.department || 'Essprout HR Operations'}
+            </p>
+            {!isEmployer && user.employeeScope && (
+              <p className="mt-1 truncate text-[11px] text-[#5C6460]">
+                {[
+                  user.employeeScope.branchName && `Branch: ${user.employeeScope.branchName}`,
+                  user.employeeScope.team && `Team: ${user.employeeScope.team}`,
+                ]
+                  .filter(Boolean)
+                  .join(' • ') || user.employeeScope.employeeCode}
+              </p>
+            )}
+          </div>
+
+          <nav className="mt-6 space-y-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = location.pathname === item.href;
+              return (
+                <Link
+                  key={item.name}
+                  to={item.href}
+                  className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+                    active
+                      ? 'bg-[#079B55] text-white'
+                      : 'text-white/75 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {item.name}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="mt-6 border-t border-white/10 pt-4">
+          <div className="flex items-center gap-2.5 px-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#079B55]/25 text-xs font-bold text-[#4ADE80]">
+              {user.role === 'company_owner' ? 'CO' : isEmployer ? 'HR' : 'ES'}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-semibold text-white">
+                {formatRoleLabel(user.role)}
+              </p>
+              <p className="truncate text-[11px] text-white/60">{user.email}</p>
+            </div>
+          </div>
+          <button
+            onClick={onLogout}
+            className="mt-3 flex w-full items-center gap-2.5 rounded-lg border border-white/15 px-3 py-2 text-xs font-medium text-white/80 hover:bg-white/10 hover:text-white"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            Logout
+          </button>
+        </div>
+      </aside>
+
+      <div className="flex flex-1 flex-col">
+        <header className="flex items-center justify-between border-b border-[#E2E6E3] bg-white px-6 py-4">
+          <div>
+            <span className="rounded-full bg-[#E6F5ED] px-2.5 py-1 text-[11px] font-semibold text-[#079B55]">
+              {formatRoleLabel(user.role)}
+            </span>
+            <span className="ml-3 text-xs text-[#5C6460]">{user.email}</span>
+          </div>
+          <div className="flex items-center gap-3">
+            {isEmployer && userHasPermission(user, PERMISSIONS.CREATE_JOBS) && (
+              <Link
+                to="/employer/job-postings"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#079B55] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#056B3C]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Post New Job
+              </Link>
+            )}
+            <button
+              onClick={onLogout}
+              className="rounded-lg border border-[#E2E6E3] px-3 py-2 text-xs font-medium text-[#151515] md:hidden"
+            >
+              Logout
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 p-6 md:p-8">{children}</main>
+      </div>
+    </div>
+  );
+}
+
+function EmployerHome({ user }: { user: PortalSessionUser }) {
+  const stats = [
+    { label: 'Active Jobs', value: '—' },
+    { label: 'Pending Approvals', value: '—' },
+    { label: 'Applications', value: '—' },
+    { label: 'Interviews', value: '—' },
+  ];
+
+  const modules = getNavItems(user).filter((item) => item.href !== '/employer/dashboard');
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      <h1 className="font-serif text-2xl font-bold text-[#151515]">
+        Company Owner &amp; HR Workspace
+      </h1>
+      <p className="mt-1 text-sm text-[#5C6460]">
+        Manage your company hiring, approvals, and candidate pipeline.
+      </p>
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {stats.map((s) => (
+          <div key={s.label} className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
+            <p className="text-xs font-medium text-[#5C6460]">{s.label}</p>
+            <p className="mt-2 font-serif text-2xl font-bold text-[#151515]">{s.value}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {modules.map((m) => (
+          <Link
+            key={m.name}
+            to={m.href}
+            className="rounded-2xl border border-[#E2E6E3] bg-white p-6 transition hover:border-[#079B55]"
+          >
+            <h2 className="text-base font-semibold text-[#151515]">{m.name}</h2>
+            <p className="mt-1 text-xs text-[#5C6460]">Manage {m.name.toLowerCase()} workflows.</p>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function InternalHrHome({ user }: { user: PortalSessionUser }) {
+  const isManager = isInternalHrManager(user.role);
+  const [counts, setCounts] = useState({ employees: 0, tasks: 0, leaves: 0, requirements: 0 });
+
+  useEffect(() => {
+    Promise.allSettled([
+      employerApi.get('/hrms/employees'),
+      employerApi.get('/hrms/tasks'),
+      employerApi.get('/hrms/leaves'),
+      employerApi.get('/recruitment/requirements'),
+    ]).then(([empRes, taskRes, leaveRes, reqRes]) => {
+      setCounts({
+        employees: empRes.status === 'fulfilled' ? empRes.value.data?.data?.length ?? 0 : 0,
+        tasks: taskRes.status === 'fulfilled' ? taskRes.value.data?.data?.length ?? 0 : 0,
+        leaves: leaveRes.status === 'fulfilled' ? leaveRes.value.data?.data?.length ?? 0 : 0,
+        requirements: reqRes.status === 'fulfilled' ? reqRes.value.data?.data?.length ?? 0 : 0,
+      });
+    });
+  }, []);
+
+  const modules = getNavItems(user).filter(
+    (item) => item.href !== '/hr-manager/dashboard' && item.href !== '/hr/dashboard'
+  );
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      <h1 className="font-serif text-2xl font-bold text-[#151515]">
+        {isManager ? 'Internal HR Manager Workspace' : 'Internal HR Workspace'}
+      </h1>
+      <p className="mt-1 text-sm text-[#5C6460]">
+        Essprout internal organisation portal — scoped to your role, branch, department, team, and assigned work.
+      </p>
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
+          <p className="text-xs font-medium text-[#5C6460]">Scoped Employees</p>
+          <p className="mt-2 font-serif text-2xl font-bold text-[#151515]">{counts.employees}</p>
+        </div>
+        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
+          <p className="text-xs font-medium text-[#5C6460]">Scoped Tasks</p>
+          <p className="mt-2 font-serif text-2xl font-bold text-[#151515]">{counts.tasks}</p>
+        </div>
+        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
+          <p className="text-xs font-medium text-[#5C6460]">Leave Requests</p>
+          <p className="mt-2 font-serif text-2xl font-bold text-[#151515]">{counts.leaves}</p>
+        </div>
+        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
+          <p className="text-xs font-medium text-[#5C6460]">Managed Vacancies</p>
+          <p className="mt-2 font-serif text-2xl font-bold text-[#151515]">{counts.requirements}</p>
+        </div>
+      </div>
+
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {modules.map((m) => (
+          <Link
+            key={m.name}
+            to={m.href}
+            className="rounded-2xl border border-[#E2E6E3] bg-white p-6 transition hover:border-[#079B55]"
+          >
+            <h2 className="text-base font-semibold text-[#151515]">{m.name}</h2>
+            <p className="mt-1 text-xs text-[#5C6460]">Open {m.name.toLowerCase()} workflows.</p>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ModulePage({ title, user }: { title: string; user: PortalSessionUser }) {
+  const home = getDashboardRouteForRole(user.role);
+  return (
+    <div className="mx-auto max-w-4xl rounded-2xl border border-[#E2E6E3] bg-white p-8">
+      <Link to={home} className="text-xs font-semibold text-[#079B55] hover:underline">
+        ← Back to Overview
+      </Link>
+      <h1 className="mt-3 font-serif text-2xl font-bold">{title}</h1>
+      <p className="mt-2 text-sm text-[#5C6460]">
+        Signed in as <span className="font-semibold text-[#151515]">{user.email}</span> (
+        {formatRoleLabel(user.role)}).
+      </p>
+    </div>
+  );
+}
+
+function PendingApprovalScreen({
+  user,
+  onRefresh,
+  onLogout,
+}: {
+  user: PortalSessionUser;
+  onRefresh: () => void;
+  onLogout: () => void;
+}) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#F7F8F6] p-6 text-[#151515]">
+      <div className="w-full max-w-lg rounded-3xl border border-[#E2E6E3] bg-white p-8 text-center shadow-sm">
+        <span className="inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+          Pending Admin Approval
+        </span>
+        <h1 className="mt-4 font-serif text-2xl font-bold">
+          Waiting for Super Admin Verification
+        </h1>
+        <p className="mt-2 text-sm text-[#5C6460]">
+          Your company account (<span className="font-semibold text-[#151515]">{user.email}</span>)
+          has been registered. Once the Super Admin approves your company, you can access the full
+          portal.
+        </p>
+        <div className="mt-6 flex items-center justify-center gap-3">
+          <button
+            onClick={onRefresh}
+            className="rounded-xl bg-[#079B55] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#056B3C]"
+          >
+            Refresh Status
+          </button>
+          <button
+            onClick={onLogout}
+            className="rounded-xl border border-[#E2E6E3] px-5 py-2.5 text-sm font-medium text-[#5C6460] hover:border-[#079B55] hover:text-[#151515]"
+          >
+            Logout
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RoleGuard({
+  allowed,
+  fallback,
+  children,
+}: {
+  allowed: boolean;
+  fallback: string;
+  children: React.ReactNode;
+}) {
+  if (!allowed) {
+    return <Navigate to={fallback} replace />;
+  }
+  return <>{children}</>;
+}
+
+function App() {
+  const [user, setUser] = useState<PortalSessionUser | null>(() => {
+    const session = getSession();
+    return session?.accessToken && session.user && isAllowedInCompanyPortal(session.user.role)
+      ? session.user
+      : null;
+  });
+
+  useEffect(() => {
+    const session = getSession();
+    if (!session?.accessToken) return;
+    employerApi
+      .get('/auth/me')
+      .then(async (res) => {
+        const me = res.data?.data as AuthUser | undefined;
+        if (!me || !isAllowedInCompanyPortal(me.role)) {
+          clearSession();
+          setUser(null);
+          return;
+        }
+        if (isEmployerRole(me.role)) {
+          try {
+            const compRes = await employerApi.get('/companies/me');
+            const status = compRes.data?.data?.verificationStatus || compRes.data?.data?.status;
+            setUser({
+              ...me,
+              companyApproved: status === 'approved' || status === 'verified',
+              companyName: compRes.data?.data?.name,
+            });
+            return;
+          } catch {
+            setUser({ ...me, companyApproved: false });
+            return;
+          }
+        }
+        setUser(me);
+      })
+      .catch(() => {
+        clearSession();
+        setUser(null);
+      });
+  }, []);
+
+  const checkApproval = async () => {
+    if (!user) return;
+    try {
+      const res = await employerApi.get('/companies/me');
+      const status = res.data?.data?.verificationStatus || res.data?.data?.status;
+      if (status === 'approved' || status === 'verified') {
+        setUser({ ...user, companyApproved: true, companyName: res.data?.data?.name });
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await employerApi.post('/auth/logout');
+    } catch {
+      // ignore
+    }
+    clearSession();
+    setUser(null);
+  };
+
+  if (!user) {
+    return <LoginPage onLogin={setUser} />;
+  }
+
+  if (isEmployerRole(user.role) && !user.companyApproved) {
+    return (
+      <div className="min-h-screen bg-[#F7F8F6] p-6 text-[#151515]">
+        <div className="mx-auto max-w-4xl space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5">
+            <div>
+              <span className="inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+                Pending Admin Approval
+              </span>
+              <h1 className="mt-2 font-serif text-xl font-bold">
+                Complete Company Verification ({user.email})
+              </h1>
+              <p className="mt-1 text-xs text-[#5C6460]">
+                Hiring operations are restricted until Super Admin / Admin approves your company.
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={checkApproval}
+                className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white hover:bg-[#056B3C]"
+              >
+                Refresh Status
+              </button>
+              <button
+                onClick={handleLogout}
+                className="rounded-xl border border-[#E2E6E3] bg-white px-4 py-2 text-xs font-medium text-[#5C6460]"
+              >
+                Logout
+              </button>
+            </div>
+          </div>
+          <CompanyProfileView
+            isOwner={user.role === 'company_owner'}
+            onStatusUpdated={checkApproval}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const defaultRoute = getDashboardRouteForRole(user.role);
+  const isEmployer = isEmployerRole(user.role);
+  const isManager = isInternalHrManager(user.role);
+  const isInternal = isInternalHrRole(user.role);
+
+  return (
+    <BrowserRouter>
+      <DashboardLayout user={user} onLogout={handleLogout}>
+        <Routes>
+          <Route path="/" element={<Navigate to={defaultRoute} replace />} />
+
+          {/* External Employer Routes */}
+          <Route
+            path="/employer/dashboard"
+            element={
+              <RoleGuard allowed={isEmployer} fallback={defaultRoute}>
+                <EmployerDashboardView />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/employer/company-profile"
+            element={
+              <RoleGuard allowed={isEmployer} fallback={defaultRoute}>
+                <CompanyProfileView
+                  isOwner={user.role === 'company_owner'}
+                  onStatusUpdated={checkApproval}
+                />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/employer/hr-management"
+            element={
+              <RoleGuard
+                allowed={isEmployer && userHasPermission(user, PERMISSIONS.MANAGE_HR_ACCOUNTS)}
+                fallback={defaultRoute}
+              >
+                <HrManagementView />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/employer/job-postings"
+            element={
+              <RoleGuard
+                allowed={isEmployer && userHasPermission(user, PERMISSIONS.CREATE_JOBS)}
+                fallback={defaultRoute}
+              >
+                <JobPostingsView
+                  canApprove={userHasPermission(user, PERMISSIONS.APPROVE_JOBS)}
+                />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/employer/job-approvals"
+            element={
+              <RoleGuard
+                allowed={isEmployer && userHasPermission(user, PERMISSIONS.APPROVE_JOBS)}
+                fallback={defaultRoute}
+              >
+                <JobPostingsView canApprove />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/employer/applications"
+            element={
+              <RoleGuard allowed={isEmployer} fallback={defaultRoute}>
+                <ApplicationsView />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/employer/interviews"
+            element={
+              <RoleGuard allowed={isEmployer} fallback={defaultRoute}>
+                <InterviewsOutcomesView />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/employer/managed-requests"
+            element={
+              <RoleGuard allowed={isEmployer} fallback={defaultRoute}>
+                <ManagedRequestsView />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/employer/subscriptions"
+            element={
+              <RoleGuard allowed={user.role === 'company_owner'} fallback={defaultRoute}>
+                <ModulePage title="Subscriptions & Invoices" user={user} />
+              </RoleGuard>
+            }
+          />
+
+          {/* Internal HR Manager & HR Staff Routes */}
+          <Route
+            path="/hr-manager/dashboard"
+            element={
+              <RoleGuard allowed={isInternal && isManager} fallback={defaultRoute}>
+                <HrManagerDashboardView />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/hr/dashboard"
+            element={
+              <RoleGuard allowed={isInternal && !isManager} fallback={defaultRoute}>
+                <HrStaffDashboardView />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/internal/employees"
+            element={
+              <RoleGuard
+                allowed={
+                  isInternal &&
+                  (isManager ||
+                    user.role === 'team_leader' ||
+                    userHasPermission(user, PERMISSIONS.MANAGE_HRMS))
+                }
+                fallback={defaultRoute}
+              >
+                <HrManagerTeamTasksView />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/internal/attendance-leaves"
+            element={
+              <RoleGuard allowed={isInternal} fallback={defaultRoute}>
+                <AttendanceAndLeavesView />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/internal/sourcing"
+            element={
+              <RoleGuard
+                allowed={
+                  isInternal && userHasPermission(user, PERMISSIONS.MANAGE_RECRUITMENT_PIPELINE)
+                }
+                fallback={defaultRoute}
+              >
+                <SourcingAndFollowupsView />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/internal/counselling"
+            element={
+              <RoleGuard
+                allowed={
+                  isInternal && userHasPermission(user, PERMISSIONS.MANAGE_RECRUITMENT_PIPELINE)
+                }
+                fallback={defaultRoute}
+              >
+                <CounsellingAndScreeningView />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/internal/tasks"
+            element={
+              <RoleGuard allowed={isInternal} fallback={defaultRoute}>
+                <HrManagerTeamTasksView />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/internal/recruitment"
+            element={
+              <RoleGuard
+                allowed={
+                  isInternal && userHasPermission(user, PERMISSIONS.MANAGE_RECRUITMENT_PIPELINE)
+                }
+                fallback={defaultRoute}
+              >
+                <HrManagerRecruitmentView />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/internal/reports"
+            element={
+              <RoleGuard allowed={isInternal && isManager} fallback={defaultRoute}>
+                <HrManagerReportsView />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/internal/interviews"
+            element={
+              <RoleGuard
+                allowed={
+                  isInternal && userHasPermission(user, PERMISSIONS.MANAGE_RECRUITMENT_PIPELINE)
+                }
+                fallback={defaultRoute}
+              >
+                <ModulePage title="Interviews & Outcomes" user={user} />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/internal/hrms-admin"
+            element={
+              <RoleGuard
+                allowed={isInternal && (isManager || userHasPermission(user, PERMISSIONS.MANAGE_HRMS))}
+                fallback={defaultRoute}
+              >
+                <HrmsAdminView />
+              </RoleGuard>
+            }
+          />
+
+          <Route path="*" element={<Navigate to={defaultRoute} replace />} />
+        </Routes>
+      </DashboardLayout>
+    </BrowserRouter>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+);

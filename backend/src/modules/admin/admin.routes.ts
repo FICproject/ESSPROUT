@@ -1,9 +1,13 @@
 import { Router } from 'express';
+import crypto from 'crypto';
+import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { INTERNAL_ROLES, PERMISSIONS } from '@essprout/permissions';
+import { INTERNAL_ROLES, PERMISSIONS, isInternalRole } from '@essprout/permissions';
+import { indianPhoneSchema } from '@essprout/schemas';
+import { normalizeIndianPhone } from '@essprout/utils';
 import type { UserRole } from '@essprout/types';
 import { UserModel } from '../../database/models/User.js';
-import { RoleModel, UserRoleModel } from '../../database/models/Identity.js';
+import { RoleModel, SessionModel, UserRoleModel } from '../../database/models/Identity.js';
 import { CompanyModel } from '../../database/models/Company.js';
 import { CandidateProfile } from '../../database/models/CandidateProfile.js';
 import { DuplicateFlagModel } from '../../database/models/DuplicateFlag.js';
@@ -11,8 +15,16 @@ import { JobModel } from '../../database/models/Job.js';
 import { ApplicationModel } from '../../database/models/Application.js';
 import { Payment } from '../../database/models/Payment.js';
 import { Subscription, SubscriptionPlan } from '../../database/models/Subscription.js';
-import { CandidateSubmission } from '../../database/models/ManagedRecruitment.js';
-import { Employee } from '../../database/models/Hrms.js';
+import {
+  CandidateSubmission,
+  CounsellingSession,
+  ManagedRequirement,
+  ScreeningReview,
+} from '../../database/models/ManagedRecruitment.js';
+import { Employee, HrmsTask } from '../../database/models/Hrms.js';
+import { PlacementModel } from '../../database/models/OfferPlacement.js';
+import { EmployerInvoiceModel } from '../../database/models/Finance.js';
+import { RecruitmentRequestModel } from '../../database/models/RecruitmentRequest.js';
 import { AuditLog } from '../../database/models/AuditLog.js';
 import {
   authenticate,
@@ -29,7 +41,7 @@ adminRouter.use(authenticate, requirePermission(PERMISSIONS.MANAGE_PLATFORM));
 
 adminRouter.get('/overview', async (req, res, next) => {
   try {
-    const { startDate, endDate, location, branchId, clientId } = req.query;
+    const { startDate, endDate, location, branchId, team, clientId } = req.query;
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     const startOfYear = new Date(now.getFullYear(), 0, 1);
@@ -44,6 +56,8 @@ adminRouter.get('/overview', async (req, res, next) => {
     const appFilter: Record<string, unknown> = {};
     const subFilter: Record<string, unknown> = { status: 'active' };
     const submissionFilter: Record<string, unknown> = {};
+    const vacancyFilter: Record<string, unknown> = { status: 'open' };
+    const empFilter: Record<string, unknown> = { status: 'active' };
 
     if (hasDateFilter) {
       companyFilter.createdAt = dateRange;
@@ -55,29 +69,56 @@ adminRouter.get('/overview', async (req, res, next) => {
       const rx = { $regex: String(location), $options: 'i' };
       companyFilter.location = rx;
       jobFilter.location = rx;
+      vacancyFilter.location = rx;
     }
     if (clientId) {
       submissionFilter.clientId = String(clientId);
+      vacancyFilter.clientId = String(clientId);
+    }
+    if (branchId) {
+      empFilter.branchId = String(branchId);
+    }
+    if (team) {
+      empFilter.team = String(team);
+      vacancyFilter.assignedTeam = String(team);
     }
 
-    const branchEmployeesCount = branchId
-      ? await Employee.countDocuments({ branchId: String(branchId) })
-      : null;
+    const scopedEmployees =
+      branchId || team ? await Employee.find(empFilter).select('userId').lean() : null;
+    const scopedUserIds = scopedEmployees?.map((e) => e.userId);
+    const taskFilter: Record<string, unknown> = { status: 'completed' };
+    if (scopedUserIds) {
+      taskFilter.assignedTo = { $in: scopedUserIds };
+    }
 
     const [
       totalCompanies,
+      activeCompanies,
       pendingCompanies,
       totalCandidates,
       totalHRs,
       totalJobs,
+      publishedJobs,
+      pendingJobApprovals,
       hotJobs,
       totalApplications,
+      activeVacancies,
+      pendingRecruitmentRequests,
       managedSubmissions,
+      pipelineByStageAgg,
+      placementsCount,
+      counsellingSessions,
+      screeningReviews,
+      tasksCompleted,
       activeSubscriptions,
       monthlyPayments,
       yearlyPayments,
+      totalPaidPayments,
+      pendingPaymentsCount,
+      invoicesAgg,
     ] = await Promise.all([
       CompanyModel.countDocuments(companyFilter),
+      CompanyModel.countDocuments({ ...companyFilter, verificationStatus: 'approved' }),
       CompanyModel.countDocuments({ ...companyFilter, verificationStatus: 'pending' }),
       UserModel.countDocuments({
         role: 'candidate',
@@ -86,9 +127,20 @@ adminRouter.get('/overview', async (req, res, next) => {
       }),
       UserModel.countDocuments({ role: 'employer_hr', isDeleted: false }),
       JobModel.countDocuments(jobFilter),
+      JobModel.countDocuments({ ...jobFilter, status: 'published' }),
+      JobModel.countDocuments({ ...jobFilter, status: 'pending_approval' }),
       JobModel.countDocuments({ ...jobFilter, classification: 'hot', status: 'published' }),
       ApplicationModel.countDocuments(appFilter),
+      ManagedRequirement.countDocuments(vacancyFilter),
+      RecruitmentRequestModel.countDocuments({ status: { $in: ['submitted', 'review'] } }),
       CandidateSubmission.countDocuments(submissionFilter),
+      CandidateSubmission.aggregate([
+        { $group: { _id: '$stage', count: { $sum: 1 } } },
+      ]),
+      PlacementModel.countDocuments(hasDateFilter ? { createdAt: dateRange } : {}),
+      CounsellingSession.countDocuments(hasDateFilter ? { createdAt: dateRange } : {}),
+      ScreeningReview.countDocuments(hasDateFilter ? { createdAt: dateRange } : {}),
+      HrmsTask.countDocuments(taskFilter),
       Subscription.countDocuments(subFilter),
       Payment.aggregate([
         { $match: { status: 'paid', createdAt: { $gte: startOfMonth } } },
@@ -98,24 +150,64 @@ adminRouter.get('/overview', async (req, res, next) => {
         { $match: { status: 'paid', createdAt: { $gte: startOfYear } } },
         { $group: { _id: null, total: { $sum: '$amountINR' } } },
       ]),
+      Payment.aggregate([
+        { $match: { status: 'paid' } },
+        { $group: { _id: null, total: { $sum: '$amountINR' } } },
+      ]),
+      Payment.countDocuments({ status: 'created' }),
+      EmployerInvoiceModel.aggregate([
+        {
+          $group: {
+            _id: null,
+            invoicedINR: { $sum: '$totalINR' },
+            collectedINR: { $sum: '$paidINR' },
+          },
+        },
+      ]),
     ]);
+
+    const pipelineByStage = pipelineByStageAgg.reduce<Record<string, number>>((acc, cur) => {
+      if (cur._id) acc[String(cur._id)] = cur.count;
+      return acc;
+    }, {});
+
+    const invoicedINR = invoicesAgg[0]?.invoicedINR ?? 0;
+    const collectedINR = invoicesAgg[0]?.collectedINR ?? 0;
 
     res.json({
       success: true,
       message: 'Super Admin overview fetched',
       data: {
         totalCompanies,
+        activeCompanies,
         pendingCompanies,
         totalCandidates,
         totalHRs,
         totalJobs,
+        publishedJobs,
+        pendingJobApprovals,
         hotJobs,
         totalApplications,
+        activeVacancies,
+        pendingRecruitmentRequests,
+        pendingApprovals: pendingCompanies + pendingJobApprovals + pendingRecruitmentRequests,
         managedSubmissions,
+        pipelineByStage,
+        placementsCount,
+        hrTeamPerformance: {
+          counsellingSessions,
+          screeningReviews,
+          tasksCompleted,
+          scopedEmployeesCount: scopedEmployees ? scopedEmployees.length : await Employee.countDocuments(empFilter),
+        },
         activeSubscriptions,
-        branchEmployeesCount,
         monthlyRevenueINR: monthlyPayments[0]?.total ?? 0,
         yearlyRevenueINR: yearlyPayments[0]?.total ?? 0,
+        totalRevenueINR: totalPaidPayments[0]?.total ?? 0,
+        invoicedINR,
+        collectedINR,
+        pendingPaymentsINR: Math.max(0, invoicedINR - collectedINR),
+        pendingPaymentOrders: pendingPaymentsCount,
       },
     });
   } catch (err) {
@@ -164,6 +256,172 @@ adminRouter.get('/users', async (req, res, next) => {
     next(err);
   }
 });
+
+adminRouter.get('/users/:id', async (req, res, next) => {
+  try {
+    const user = await UserModel.findOne({ _id: req.params.id, isDeleted: false })
+      .select('-passwordHash -refreshTokenHash -otpCode')
+      .lean();
+    if (!user) {
+      res.status(404).json({ success: false, message: 'User not found' });
+      return;
+    }
+
+    const [roleAssignments, employee, company, auditHistory] = await Promise.all([
+      UserRoleModel.find({ userId: user._id, isActive: true }).lean(),
+      Employee.findOne({ userId: user._id }).populate('branchId', 'name code').lean(),
+      user.companyId ? CompanyModel.findById(user.companyId).lean() : Promise.resolve(null),
+      AuditLog.find({ $or: [{ actorId: user._id }, { targetId: user._id.toString() }] })
+        .populate('actorId', 'fullName email role')
+        .sort({ createdAt: -1 })
+        .limit(25)
+        .lean(),
+    ]);
+
+    res.json({
+      success: true,
+      message: 'User details fetched',
+      data: {
+        ...user,
+        assignedRoles: Array.from(new Set([user.role, ...roleAssignments.map((r) => r.roleCode)])),
+        employee,
+        company,
+        auditHistory,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const createAdminUserSchema = z.object({
+  fullName: z.string().min(2),
+  email: z.string().email(),
+  phone: indianPhoneSchema,
+  password: z.string().min(8),
+  role: z.string().min(2),
+  companyId: z.string().optional(),
+  isVerified: z.boolean().default(true),
+  isActive: z.boolean().default(true),
+  employee: z
+    .object({
+      employeeCode: z.string().optional(),
+      department: z.string().min(2).default('Recruitment'),
+      designation: z.string().min(2).default('HR Specialist'),
+      branchId: z.string().optional(),
+      departmentId: z.string().optional(),
+      teamId: z.string().optional(),
+      team: z.string().optional(),
+      reportingManagerId: z.string().optional(),
+    })
+    .optional(),
+});
+
+adminRouter.post(
+  '/users',
+  async (req: AuthenticatedRequest & RequestWithId, res, next) => {
+    try {
+      const parsed = createAdminUserSchema.parse(req.body);
+      const targetRole = parsed.role as UserRole;
+      const roleDoc = await RoleModel.findOne({ code: targetRole });
+      if (!roleDoc) {
+        res.status(404).json({ success: false, message: 'Role not found' });
+        return;
+      }
+
+      if (isInternalRole(targetRole) && parsed.companyId) {
+        res.status(400).json({
+          success: false,
+          message: 'Internal Essprout employees cannot belong to an external company',
+        });
+        return;
+      }
+      if (targetRole === 'employer_hr' && !parsed.companyId) {
+        res.status(400).json({
+          success: false,
+          message: 'companyId is required for employer_hr accounts',
+        });
+        return;
+      }
+
+      const existing = await UserModel.findOne({ email: parsed.email.toLowerCase() });
+      if (existing) {
+        res.status(409).json({ success: false, message: 'Email already registered' });
+        return;
+      }
+
+      const passwordHash = await bcrypt.hash(parsed.password, 12);
+      const user = await UserModel.create({
+        fullName: parsed.fullName,
+        email: parsed.email.toLowerCase(),
+        phone: normalizeIndianPhone(parsed.phone),
+        passwordHash,
+        role: targetRole,
+        companyId: parsed.companyId,
+        isVerified: parsed.isVerified,
+        isActive: parsed.isActive,
+      });
+
+      await UserRoleModel.create({
+        userId: user._id,
+        roleId: roleDoc._id,
+        roleCode: targetRole,
+        companyId: parsed.companyId,
+        assignedBy: req.user!.id,
+        isActive: true,
+      });
+
+      let employeeRecord = null;
+      if (isInternalRole(targetRole) && targetRole !== 'admin' && targetRole !== 'super_admin') {
+        const empInput = parsed.employee ?? {
+          department: 'Recruitment',
+          designation: roleDoc.name,
+        };
+        const employeeCode =
+          empInput.employeeCode ||
+          `EMP-${new Date().getFullYear()}-${crypto.randomInt(1000, 9999)}`;
+        employeeRecord = await Employee.create({
+          userId: user._id,
+          employeeCode,
+          department: empInput.department,
+          designation: empInput.designation,
+          branchId: empInput.branchId,
+          departmentId: empInput.departmentId,
+          teamId: empInput.teamId,
+          team: empInput.team,
+          reportingManagerId: empInput.reportingManagerId,
+        });
+      }
+
+      await recordAuditLog({
+        actorId: req.user!.id,
+        action: 'ADMIN_USER_CREATED',
+        targetType: 'User',
+        targetId: user.id,
+        requestId: req.requestId,
+        afterSummary: { role: targetRole, companyId: parsed.companyId },
+      });
+
+      res.status(201).json({
+        success: true,
+        message: 'User created',
+        data: {
+          id: user.id,
+          fullName: user.fullName,
+          email: user.email,
+          phone: user.phone,
+          role: user.role,
+          companyId: user.companyId?.toString(),
+          isVerified: user.isVerified,
+          isActive: user.isActive,
+          employee: employeeRecord,
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 const assignRoleSchema = z.object({
   roleCode: z.string().min(2),
@@ -283,9 +541,19 @@ adminRouter.patch(
 
       const user = await UserModel.findByIdAndUpdate(
         req.params.id,
-        { isActive: parsed.isActive },
+        {
+          isActive: parsed.isActive,
+          ...(parsed.isActive ? {} : { $unset: { refreshTokenHash: 1 } }),
+        },
         { new: true }
       ).select('-passwordHash -refreshTokenHash -otpCode');
+
+      if (!parsed.isActive) {
+        await SessionModel.updateMany(
+          { userId: existing._id, isRevoked: false },
+          { isRevoked: true, revokedAt: new Date() }
+        );
+      }
 
       await recordAuditLog({
         actorId: req.user!.id,
@@ -299,6 +567,103 @@ adminRouter.patch(
       });
 
       res.json({ success: true, message: 'User status updated', data: user });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+adminRouter.patch(
+  '/users/:id/verify',
+  async (req: AuthenticatedRequest & RequestWithId, res, next) => {
+    try {
+      const parsed = z
+        .object({ isVerified: z.boolean(), reason: z.string().optional() })
+        .parse(req.body);
+      const existing = await UserModel.findById(req.params.id).lean();
+      if (!existing) {
+        res.status(404).json({ success: false, message: 'User not found' });
+        return;
+      }
+
+      const user = await UserModel.findByIdAndUpdate(
+        req.params.id,
+        { isVerified: parsed.isVerified },
+        { new: true }
+      ).select('-passwordHash -refreshTokenHash -otpCode');
+
+      await recordAuditLog({
+        actorId: req.user!.id,
+        action: parsed.isVerified ? 'USER_VERIFIED' : 'USER_UNVERIFIED',
+        targetType: 'User',
+        targetId: existing._id.toString(),
+        requestId: req.requestId,
+        reason: parsed.reason,
+        beforeSummary: { isVerified: existing.isVerified },
+        afterSummary: { isVerified: parsed.isVerified },
+      });
+
+      res.json({ success: true, message: 'User verification updated', data: user });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+adminRouter.patch(
+  '/users/:id/role',
+  async (req: AuthenticatedRequest & RequestWithId, res, next) => {
+    try {
+      const parsed = assignRoleSchema.parse(req.body);
+      const targetRole = parsed.roleCode as UserRole;
+      const roleDoc = await RoleModel.findOne({ code: targetRole });
+      if (!roleDoc) {
+        res.status(404).json({ success: false, message: 'Role not found' });
+        return;
+      }
+
+      const existing = await UserModel.findOne({ _id: req.params.id, isDeleted: false });
+      if (!existing) {
+        res.status(404).json({ success: false, message: 'User not found' });
+        return;
+      }
+
+      if (isInternalRole(targetRole) && existing.companyId) {
+        res.status(400).json({
+          success: false,
+          message: 'Cannot assign internal role to an external company user',
+        });
+        return;
+      }
+
+      const prevRole = existing.role;
+      existing.role = targetRole;
+      await existing.save();
+
+      await UserRoleModel.findOneAndUpdate(
+        { userId: existing._id, roleCode: targetRole },
+        {
+          userId: existing._id,
+          roleId: roleDoc._id,
+          roleCode: targetRole,
+          assignedBy: req.user!.id,
+          isActive: true,
+        },
+        { upsert: true }
+      );
+
+      await recordAuditLog({
+        actorId: req.user!.id,
+        action: 'USER_PRIMARY_ROLE_UPDATED',
+        targetType: 'User',
+        targetId: existing.id,
+        requestId: req.requestId,
+        reason: parsed.reason,
+        beforeSummary: { role: prevRole },
+        afterSummary: { role: targetRole },
+      });
+
+      res.json({ success: true, message: `Primary role updated to ${targetRole}` });
     } catch (err) {
       next(err);
     }
@@ -333,11 +698,15 @@ adminRouter.get('/companies/:id/verification', async (req, res, next) => {
     const signedDocuments = (company.documentKeys ?? []).map((key) =>
       createSignedObjectUrl(key, 'GET', 300)
     );
+    const authorisedUsers = await UserModel.find({ companyId: company._id, isDeleted: false })
+      .select('fullName email phone role isVerified isActive createdAt')
+      .sort({ createdAt: -1 })
+      .lean();
 
     res.json({
       success: true,
       message: 'Company verification details fetched',
-      data: { company, signedDocuments },
+      data: { company, signedDocuments, authorisedUsers },
     });
   } catch (err) {
     next(err);
@@ -603,17 +972,30 @@ adminRouter.get('/audit-logs', async (req, res, next) => {
 
 adminRouter.get('/plans', async (_req, res, next) => {
   try {
-    const data = await SubscriptionPlan.find().sort({ priceInr: 1 }).lean();
-    res.json({ success: true, data });
+    const data = await SubscriptionPlan.find().sort({ priceMonthlyINR: 1 }).lean();
+    res.json({ success: true, message: 'Subscription plans fetched', data });
   } catch (err) {
     next(err);
   }
 });
 
-adminRouter.get('/people', async (_req, res, next) => {
+adminRouter.patch('/plans/:id', async (req: AuthenticatedRequest & RequestWithId, res, next) => {
   try {
-    const data = await UserModel.find().select('-passwordHash').sort({ createdAt: -1 }).limit(50).lean();
-    res.json({ success: true, data });
+    const parsed = planSchema.partial().extend({ isActive: z.boolean().optional() }).parse(req.body);
+    const plan = await SubscriptionPlan.findByIdAndUpdate(req.params.id, parsed, { new: true });
+    if (!plan) {
+      res.status(404).json({ success: false, message: 'Plan not found' });
+      return;
+    }
+    await recordAuditLog({
+      actorId: req.user!.id,
+      action: 'PLAN_UPDATED',
+      targetType: 'SubscriptionPlan',
+      targetId: plan.id,
+      requestId: req.requestId,
+      afterSummary: parsed as Record<string, unknown>,
+    });
+    res.json({ success: true, message: 'Subscription plan updated', data: plan });
   } catch (err) {
     next(err);
   }
@@ -621,8 +1003,12 @@ adminRouter.get('/people', async (_req, res, next) => {
 
 adminRouter.get('/hot-jobs', async (_req, res, next) => {
   try {
-    const data = await JobModel.find({ isHotJob: true }).sort({ createdAt: -1 }).limit(50).lean();
-    res.json({ success: true, data });
+    const data = await JobModel.find({ classification: 'hot', isDeleted: false })
+      .populate('companyId', 'name verificationStatus')
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
+    res.json({ success: true, message: 'Hot jobs fetched', data });
   } catch (err) {
     next(err);
   }
@@ -630,8 +1016,13 @@ adminRouter.get('/hot-jobs', async (_req, res, next) => {
 
 adminRouter.get('/payments', async (_req, res, next) => {
   try {
-    const data = await Payment.find().sort({ createdAt: -1 }).limit(50).lean();
-    res.json({ success: true, data });
+    const data = await Payment.find()
+      .populate('userId', 'fullName email')
+      .populate('companyId', 'name')
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
+    res.json({ success: true, message: 'Payments fetched', data });
   } catch (err) {
     next(err);
   }
@@ -639,63 +1030,13 @@ adminRouter.get('/payments', async (_req, res, next) => {
 
 adminRouter.get('/subscriptions', async (_req, res, next) => {
   try {
-    const data = await Subscription.find().sort({ createdAt: -1 }).limit(50).lean();
-    res.json({ success: true, data });
-  } catch (err) {
-    next(err);
-  }
-});
-
-adminRouter.get('/audit', async (_req, res, next) => {
-  try {
-    const data = await AuditLog.find().sort({ createdAt: -1 }).limit(50).lean();
-    res.json({ success: true, data });
-  } catch (err) {
-    next(err);
-  }
-});
-
-adminRouter.get('/reports', async (_req, res) => {
-  res.json({ success: true, data: [] });
-});
-
-adminRouter.get('/support', async (_req, res) => {
-  res.json({ success: true, data: [] });
-});
-
-adminRouter.get('/notifications', async (_req, res) => {
-  res.json({ success: true, data: [] });
-});
-
-adminRouter.get('/cms', async (_req, res) => {
-  res.json({ success: true, data: [] });
-});
-
-adminRouter.get('/settings', async (_req, res) => {
-  res.json({ success: true, data: [] });
-});
-
-adminRouter.get('/companies', async (_req, res, next) => {
-  try {
-    const companies = await CompanyModel.find().sort({ createdAt: -1 }).limit(50).lean();
-    const data = companies.map((c: any) => ({
-      _id: c._id,
-      company: c.name,
-      owner: c.ownerUserId ? String(c.ownerUserId) : '—',
-      status: c.verificationStatus || 'pending',
-      subscription: c.subscriptionStatus || 'trial',
-      created: c.createdAt ? new Date(c.createdAt).toLocaleDateString() : '—',
-    }));
-    res.json({ success: true, data });
-  } catch (err) {
-    next(err);
-  }
-});
-
-adminRouter.get('/jobs', async (_req, res, next) => {
-  try {
-    const data = await JobModel.find().sort({ createdAt: -1 }).limit(50).lean();
-    res.json({ success: true, data });
+    const data = await Subscription.find()
+      .populate('userId', 'fullName email')
+      .populate('companyId', 'name')
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
+    res.json({ success: true, message: 'Subscriptions fetched', data });
   } catch (err) {
     next(err);
   }

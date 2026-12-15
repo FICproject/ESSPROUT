@@ -13,6 +13,7 @@ import {
 import type { RequestWithId } from '../../middleware/requestId.middleware.js';
 import { assertValidTransition } from '../../services/transition.service.js';
 import { recordAuditLog } from '../../services/audit.service.js';
+import { dispatchNotification } from '../../services/notification.service.js';
 
 export const interviewsRouter = Router();
 
@@ -101,6 +102,15 @@ interviewsRouter.post(
           targetType: 'Interview',
           targetId: interview.id,
           requestId: req.requestId,
+        });
+
+        await dispatchNotification({
+          userId: app.candidateId.toString(),
+          eventKey: 'INTERVIEW_SCHEDULED',
+          title: 'Interview Scheduled',
+          message: `Your ${parsed.roundName} (${parsed.mode}) interview has been scheduled.`,
+          type: 'interview',
+          link: '/dashboard',
         });
 
         res.status(201).json({ success: true, message: 'Direct interview scheduled', data: interview });
@@ -292,7 +302,61 @@ interviewsRouter.patch(
         reason: parsed.reason,
       });
 
+      if (['rescheduled', 'cancelled'].includes(parsed.status)) {
+        await dispatchNotification({
+          userId: interview.candidateId.toString(),
+          eventKey: `INTERVIEW_${parsed.status.toUpperCase()}`,
+          title: `Interview ${parsed.status}`,
+          message: `Your interview status is now ${parsed.status}.`,
+          type: 'interview',
+          link: '/dashboard',
+        });
+      }
+
       res.json({ success: true, message: 'Interview updated', data: interview });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+interviewsRouter.post(
+  '/:id/remind',
+  authenticate,
+  authorizeRoles('company_owner', 'employer_hr', ...INTERNAL_ROLES, 'super_admin'),
+  async (req: AuthenticatedRequest & RequestWithId, res, next) => {
+    try {
+      const interview = await Interview.findById(req.params.id);
+      if (!interview) {
+        res.status(404).json({ success: false, message: 'Interview not found' });
+        return;
+      }
+      if (
+        ['company_owner', 'employer_hr'].includes(req.user!.role) &&
+        interview.companyId?.toString() !== req.user?.companyId
+      ) {
+        res.status(403).json({ success: false, message: 'Forbidden: company scope mismatch' });
+        return;
+      }
+
+      await dispatchNotification({
+        userId: interview.candidateId.toString(),
+        eventKey: 'INTERVIEW_REMINDER',
+        title: 'Upcoming Interview Reminder',
+        message: `Reminder: You have an interview scheduled for ${interview.scheduledAt.toISOString()}.`,
+        type: 'interview',
+        link: '/dashboard',
+      });
+
+      await recordAuditLog({
+        actorId: req.user!.id,
+        action: 'INTERVIEW_REMINDER_SENT',
+        targetType: 'Interview',
+        targetId: interview.id,
+        requestId: req.requestId,
+      });
+
+      res.json({ success: true, message: 'Interview reminder sent' });
     } catch (err) {
       next(err);
     }

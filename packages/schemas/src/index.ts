@@ -22,6 +22,7 @@ export const registerSchema = z.object({
   phone: indianPhoneSchema,
   password: z.string().min(8, 'Password must be at least 8 characters'),
   role: z.enum(['candidate', 'company_owner']).default('candidate'),
+  companyName: z.string().min(2).optional(),
   termsAccepted: z.boolean().default(true),
   privacyAccepted: z.boolean().default(true),
   communicationConsent: z.boolean().default(false),
@@ -159,6 +160,16 @@ export const candidateProfileUpdateSchema = z.object({
       })
     )
     .optional(),
+  certifications: z
+    .array(
+      z.object({
+        name: z.string().min(1),
+        issuer: z.string().optional(),
+        year: z.number().int().optional(),
+      })
+    )
+    .optional(),
+  languages: z.array(z.string().min(1)).optional(),
 });
 
 export const applicationCreateSchema = z.object({

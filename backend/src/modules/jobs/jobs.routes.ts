@@ -15,6 +15,7 @@ import {
 } from '../../middleware/auth.middleware.js';
 import { assertValidTransition } from '../../services/transition.service.js';
 import { recordAuditLog } from '../../services/audit.service.js';
+import { dispatchNotification } from '../../services/notification.service.js';
 
 export const jobsRouter = Router();
 
@@ -304,6 +305,16 @@ jobsRouter.patch(
         beforeSummary: { status: beforeStatus },
         afterSummary: { status: targetStatus },
       });
+
+      if (['published', 'rejected'].includes(targetStatus) && job.createdBy) {
+        await dispatchNotification({
+          userId: job.createdBy.toString(),
+          eventKey: `JOB_${targetStatus.toUpperCase()}`,
+          title: `Job ${targetStatus === 'published' ? 'Published' : 'Rejected'}`,
+          message: `Your job "${job.title}" is now ${targetStatus}.`,
+          type: 'system',
+        });
+      }
 
       res.json({
         success: true,

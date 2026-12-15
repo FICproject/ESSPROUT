@@ -2,17 +2,19 @@ import type { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import type { UserRole } from '@essprout/types';
-import { hasPermission, type Permission } from '@essprout/permissions';
+import { type Permission } from '@essprout/permissions';
+import { UserModel } from '../database/models/User.js';
+import { resolveUserSecurityContext, type RequestUserContext } from '../services/rbac.service.js';
 
 export interface AuthenticatedRequest extends Request {
-  user?: {
-    id: string;
-    role: UserRole;
-    companyId?: string;
-  };
+  user?: RequestUserContext;
 }
 
-export function authenticate(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
+export async function authenticate(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   const authHeader = req.headers.authorization;
   if (!authHeader?.startsWith('Bearer ')) {
     res.status(401).json({ success: false, message: 'Authentication required' });
@@ -26,10 +28,37 @@ export function authenticate(req: AuthenticatedRequest, res: Response, next: Nex
       role: UserRole;
       companyId?: string;
     };
+
+    const user = await UserModel.findOne({ _id: payload.sub, isDeleted: false })
+      .select('role companyId isActive isVerified')
+      .lean();
+
+    if (!user) {
+      res.status(401).json({ success: false, message: 'User account no longer exists' });
+      return;
+    }
+    if (!user.isActive) {
+      res.status(403).json({ success: false, message: 'Account is suspended or inactive' });
+      return;
+    }
+    if (!user.isVerified) {
+      res.status(403).json({ success: false, message: 'Account is not verified' });
+      return;
+    }
+
+    const context = await resolveUserSecurityContext({
+      id: user._id.toString(),
+      role: user.role,
+      companyId: user.companyId,
+    });
+
     req.user = {
-      id: payload.sub,
-      role: payload.role,
-      companyId: payload.companyId,
+      id: user._id.toString(),
+      role: user.role,
+      roles: context.roles,
+      permissions: context.permissions,
+      companyId: user.companyId?.toString(),
+      employeeScope: context.employeeScope,
     };
     next();
   } catch {
@@ -39,7 +68,7 @@ export function authenticate(req: AuthenticatedRequest, res: Response, next: Nex
 
 export function requirePermission(permission: Permission) {
   return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
-    if (!req.user || !hasPermission(req.user.role, permission)) {
+    if (!req.user || !req.user.permissions.includes(permission)) {
       res.status(403).json({ success: false, message: 'Insufficient permissions' });
       return;
     }
@@ -49,7 +78,7 @@ export function requirePermission(permission: Permission) {
 
 export function authorizeRoles(...roles: UserRole[]) {
   return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
-    if (!req.user || !roles.includes(req.user.role)) {
+    if (!req.user || !req.user.roles.some((r) => roles.includes(r))) {
       res.status(403).json({ success: false, message: 'Forbidden for your role' });
       return;
     }

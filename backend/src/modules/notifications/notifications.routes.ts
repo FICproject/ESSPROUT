@@ -15,6 +15,7 @@ import {
 } from '../../middleware/auth.middleware.js';
 import type { RequestWithId } from '../../middleware/requestId.middleware.js';
 import { recordAuditLog } from '../../services/audit.service.js';
+import { dispatchNotification } from '../../services/notification.service.js';
 
 export const notificationsRouter = Router();
 
@@ -54,6 +55,19 @@ notificationsRouter.patch('/:id/read', async (req: AuthenticatedRequest, res, ne
       { new: true }
     );
     res.json({ success: true, message: 'Notification marked read', data: item });
+  } catch (err) {
+    next(err);
+  }
+});
+
+notificationsRouter.patch('/:id/unread', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const item = await NotificationModel.findOneAndUpdate(
+      { _id: req.params.id, userId: req.user!.id },
+      { isRead: false },
+      { new: true }
+    );
+    res.json({ success: true, message: 'Notification marked unread', data: item });
   } catch (err) {
     next(err);
   }
@@ -123,6 +137,40 @@ notificationsRouter.get(
   }
 );
 
+notificationsRouter.post(
+  '/templates',
+  requirePermission(PERMISSIONS.MANAGE_PLATFORM),
+  async (req: AuthenticatedRequest & RequestWithId, res, next) => {
+    try {
+      const parsed = z
+        .object({
+          eventKey: z.string().min(2),
+          channel: z.enum(['in_app', 'email', 'sms', 'push', 'whatsapp']).default('in_app'),
+          language: z.string().default('en'),
+          subject: z.string().optional(),
+          bodyTemplate: z.string().min(3),
+          isActive: z.boolean().default(true),
+        })
+        .parse(req.body);
+      const tpl = await NotificationTemplateModel.findOneAndUpdate(
+        { eventKey: parsed.eventKey, channel: parsed.channel, language: parsed.language },
+        parsed,
+        { upsert: true, new: true }
+      );
+      await recordAuditLog({
+        actorId: req.user!.id,
+        action: 'NOTIFICATION_TEMPLATE_SAVED',
+        targetType: 'NotificationTemplate',
+        targetId: tpl.id,
+        requestId: req.requestId,
+      });
+      res.status(201).json({ success: true, message: 'Notification template saved', data: tpl });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 notificationsRouter.get(
   '/delivery-logs',
   requirePermission(PERMISSIONS.VIEW_AUDIT_LOGS),
@@ -133,6 +181,59 @@ notificationsRouter.get(
       if (req.query.channel) filter.channel = String(req.query.channel);
       const logs = await DeliveryLogModel.find(filter).sort({ createdAt: -1 }).limit(100).lean();
       res.json({ success: true, message: 'Delivery logs fetched', data: logs });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+notificationsRouter.post(
+  '/broadcast',
+  requirePermission(PERMISSIONS.MANAGE_PLATFORM),
+  async (req: AuthenticatedRequest & RequestWithId, res, next) => {
+    try {
+      const parsed = z
+        .object({
+          audience: z.enum(['all', 'candidates', 'employers', 'internal_hr']).default('all'),
+          title: z.string().min(2),
+          message: z.string().min(5),
+        })
+        .parse(req.body);
+
+      const userFilter: Record<string, unknown> = { isDeleted: false, isActive: true };
+      if (parsed.audience === 'candidates') userFilter.role = 'candidate';
+      else if (parsed.audience === 'employers') userFilter.role = { $in: ['company_owner', 'employer_hr'] };
+      else if (parsed.audience === 'internal_hr') {
+        userFilter.role = { $nin: ['candidate', 'company_owner', 'employer_hr'] };
+      }
+
+      const targets = await UserModel.find(userFilter).select('_id').limit(200).lean();
+      await Promise.all(
+        targets.map((u) =>
+          dispatchNotification({
+            userId: u._id.toString(),
+            eventKey: 'ADMIN_BROADCAST',
+            title: parsed.title,
+            message: parsed.message,
+            type: 'system',
+          })
+        )
+      );
+
+      await recordAuditLog({
+        actorId: req.user!.id,
+        action: 'NOTIFICATION_BROADCAST',
+        targetType: 'Notification',
+        targetId: parsed.audience,
+        requestId: req.requestId,
+        afterSummary: { count: targets.length, title: parsed.title },
+      });
+
+      res.status(201).json({
+        success: true,
+        message: `Broadcast sent to ${targets.length} users`,
+        data: { sentCount: targets.length },
+      });
     } catch (err) {
       next(err);
     }

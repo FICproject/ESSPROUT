@@ -49,6 +49,8 @@ export interface ICandidateProfile extends Document {
   resumeS3Key?: string;
   education: IEducationItem[];
   experience: IExperienceItem[];
+  certifications: Array<{ name: string; issuer?: string; year?: number }>;
+  languages: string[];
   resumes: IResumeVersion[];
   documents: ICandidateDocument[];
   savedJobs: mongoose.Types.ObjectId[];
@@ -103,6 +105,14 @@ const candidateProfileSchema = new Schema<ICandidateProfile>(
         description: { type: String },
       },
     ],
+    certifications: [
+      {
+        name: { type: String, required: true },
+        issuer: { type: String },
+        year: { type: Number },
+      },
+    ],
+    languages: [{ type: String }],
     resumes: [
       {
         version: { type: Number, required: true },

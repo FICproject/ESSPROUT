@@ -263,6 +263,11 @@ export interface IHrmsTask extends Document {
   dueDate?: Date;
   priority: 'low' | 'medium' | 'high';
   status: 'todo' | 'in_progress' | 'completed';
+  comments: Array<{
+    authorId: mongoose.Types.ObjectId;
+    text: string;
+    createdAt: Date;
+  }>;
 }
 
 const HrmsTaskSchema = new Schema<IHrmsTask>(
@@ -277,6 +282,13 @@ const HrmsTaskSchema = new Schema<IHrmsTask>(
     dueDate: { type: Date },
     priority: { type: String, enum: ['low', 'medium', 'high'], default: 'medium' },
     status: { type: String, enum: ['todo', 'in_progress', 'completed'], default: 'todo', index: true },
+    comments: [
+      {
+        authorId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+        text: { type: String, required: true },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
   },
   { timestamps: true }
 );

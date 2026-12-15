@@ -18,8 +18,13 @@ import { CompanyModel } from '../../database/models/Company.js';
 import { EmployerDocumentModel, EmployerUserModel } from '../../database/models/EmployerExtras.js';
 import { CandidateSubmission } from '../../database/models/ManagedRecruitment.js';
 import { RecruitmentRequestModel } from '../../database/models/RecruitmentRequest.js';
-import { SupportTicketModel } from '../../database/models/CandidateExtras.js';
+import { SupportTicketModel, NotificationModel } from '../../database/models/CandidateExtras.js';
 import { UserModel } from '../../database/models/User.js';
+import { SessionModel } from '../../database/models/Identity.js';
+import { JobModel } from '../../database/models/Job.js';
+import { ApplicationModel } from '../../database/models/Application.js';
+import { Interview } from '../../database/models/Interview.js';
+import { EmployerInvoiceModel } from '../../database/models/Finance.js';
 import {
   authenticate,
   authorizeRoles,
@@ -62,6 +67,110 @@ companiesRouter.get(
         return;
       }
       res.json({ success: true, message: 'Company fetched', data: company });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+companiesRouter.get(
+  '/overview',
+  authenticate,
+  authorizeRoles('company_owner', 'employer_hr'),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const company = req.user?.companyId
+        ? await CompanyModel.findOne({ _id: req.user.companyId, isDeleted: false }).lean()
+        : await CompanyModel.findOne({ ownerId: req.user!.id, isDeleted: false }).lean();
+
+      if (!company) {
+        res.status(404).json({ success: false, message: 'Company profile not found' });
+        return;
+      }
+
+      const cid = company._id;
+      const [
+        totalJobs,
+        activeVacancies,
+        pendingJobApprovals,
+        totalApplicants,
+        shortlistedApplicants,
+        rejectedApplicants,
+        selectedAndJoined,
+        upcomingInterviews,
+        managedRequestsCount,
+        invoices,
+        unreadNotifications,
+      ] = await Promise.all([
+        JobModel.countDocuments({ companyId: cid, isDeleted: false }),
+        JobModel.countDocuments({ companyId: cid, status: 'published', isDeleted: false }),
+        JobModel.countDocuments({ companyId: cid, status: 'pending_approval', isDeleted: false }),
+        ApplicationModel.countDocuments({ companyId: cid }),
+        ApplicationModel.countDocuments({ companyId: cid, status: 'shortlisted' }),
+        ApplicationModel.countDocuments({ companyId: cid, status: 'rejected' }),
+        ApplicationModel.countDocuments({
+          companyId: cid,
+          status: { $in: ['selected', 'offer_released', 'offer_accepted', 'joined'] },
+        }),
+        Interview.countDocuments({ companyId: cid, status: { $in: ['scheduled', 'rescheduled'] } }),
+        RecruitmentRequestModel.countDocuments({ companyId: cid }),
+        EmployerInvoiceModel.find({ companyId: cid }).lean(),
+        NotificationModel.countDocuments({ userId: req.user!.id, isRead: false }),
+      ]);
+
+      const pendingInvoicesINR = invoices.reduce(
+        (acc, inv) => acc + Math.max(0, inv.totalINR - inv.paidINR),
+        0
+      );
+
+      res.json({
+        success: true,
+        message: 'Company overview fetched',
+        data: {
+          company,
+          totalJobs,
+          activeVacancies,
+          pendingJobApprovals,
+          totalApplicants,
+          shortlistedApplicants,
+          rejectedApplicants,
+          selectedAndJoined,
+          upcomingInterviews,
+          managedRequestsCount,
+          invoicesCount: invoices.length,
+          pendingInvoicesINR,
+          unreadNotifications,
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+companiesRouter.post(
+  '/me/submit-verification',
+  authenticate,
+  authorizeRoles('company_owner'),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const company = await CompanyModel.findOne({ ownerId: req.user!.id, isDeleted: false });
+      if (!company) {
+        res.status(404).json({ success: false, message: 'Company profile not found' });
+        return;
+      }
+      const prevStatus = company.verificationStatus;
+      if (['docs_requested', 'rejected'].includes(prevStatus)) {
+        company.verificationStatus = 'pending';
+        company.verificationHistory.push({
+          status: 'pending',
+          reviewedBy: req.user!.id as unknown as typeof company.ownerId,
+          reviewedAt: new Date(),
+          reason: 'Employer submitted updated details/documents for verification',
+        });
+        await company.save();
+      }
+      res.json({ success: true, message: 'Company submitted for Admin verification', data: company });
     } catch (err) {
       next(err);
     }
@@ -224,6 +333,63 @@ companiesRouter.post(
           companyId: hrUser.companyId?.toString(),
         },
       });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+companiesRouter.patch(
+  '/hr-accounts/:userId/status',
+  authenticate,
+  requirePermission(PERMISSIONS.MANAGE_HR_ACCOUNTS),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      if (!req.user?.companyId) {
+        res.status(400).json({ success: false, message: 'Company context required' });
+        return;
+      }
+      const parsed = z.object({ isActive: z.boolean() }).parse(req.body);
+      const hrUser = await UserModel.findOneAndUpdate(
+        {
+          _id: req.params.userId,
+          companyId: req.user.companyId,
+          role: 'employer_hr',
+          isDeleted: false,
+        },
+        {
+          isActive: parsed.isActive,
+          ...(parsed.isActive ? {} : { $unset: { refreshTokenHash: 1 } }),
+        },
+        { new: true }
+      ).select('-passwordHash -refreshTokenHash -otpCode');
+
+      if (!hrUser) {
+        res.status(404).json({ success: false, message: 'Company HR user not found' });
+        return;
+      }
+
+      if (!parsed.isActive) {
+        await SessionModel.updateMany(
+          { userId: hrUser._id, isRevoked: false },
+          { isRevoked: true, revokedAt: new Date() }
+        );
+      }
+
+      await EmployerUserModel.findOneAndUpdate(
+        { companyId: req.user.companyId, userId: hrUser._id },
+        { isActive: parsed.isActive }
+      );
+
+      await recordAuditLog({
+        actorId: req.user.id,
+        action: parsed.isActive ? 'EMPLOYER_HR_ACTIVATED' : 'EMPLOYER_HR_DEACTIVATED',
+        targetType: 'User',
+        targetId: hrUser.id,
+        metadata: { companyId: req.user.companyId },
+      });
+
+      res.json({ success: true, message: 'Company user status updated', data: hrUser });
     } catch (err) {
       next(err);
     }

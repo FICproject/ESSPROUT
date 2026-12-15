@@ -280,7 +280,7 @@ export async function seedBaselineRbacAndMasterData(): Promise<void> {
           email: u.email,
           passwordHash: demoPasswordHash,
           role: u.role,
-          isEmailVerified: true,
+          isVerified: true,
           isActive: true,
         },
       },

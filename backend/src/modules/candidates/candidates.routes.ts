@@ -23,6 +23,7 @@ import {
 } from '../../middleware/auth.middleware.js';
 import type { RequestWithId } from '../../middleware/requestId.middleware.js';
 import { recordAuditLog } from '../../services/audit.service.js';
+import { createSignedObjectUrl } from '../../services/storage.service.js';
 
 export const candidatesRouter = Router();
 
@@ -100,6 +101,64 @@ candidatesRouter.get(
         message: 'Candidate profile fetched',
         data: { ...profile.toObject(), completeness },
       });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+candidatesRouter.get(
+  '/me/resumes/:version/download',
+  authenticate,
+  authorizeRoles('candidate'),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const profile = await CandidateProfile.findOne({ userId: req.user!.id }).lean();
+      const versionNum = Number(req.params.version);
+      const resume = profile?.resumes?.find((r) => r.version === versionNum);
+      if (!resume) {
+        res.status(404).json({ success: false, message: 'Resume version not found' });
+        return;
+      }
+      const signed = createSignedObjectUrl(resume.s3Key, 'GET', 300);
+      res.json({ success: true, message: 'Signed resume URL generated', data: signed });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+candidatesRouter.get(
+  '/me/recommended-jobs',
+  authenticate,
+  authorizeRoles('candidate'),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const profile = await CandidateProfile.findOne({ userId: req.user!.id }).lean();
+      const orClauses: Record<string, unknown>[] = [];
+      if (profile?.skills?.length) {
+        orClauses.push({ skills: { $in: profile.skills } });
+      }
+      if (profile?.preferredLocations?.length) {
+        orClauses.push({ location: { $in: profile.preferredLocations } });
+      }
+      const filter: Record<string, unknown> = { status: 'published', isDeleted: false };
+      if (orClauses.length > 0) filter.$or = orClauses;
+
+      let jobs = await JobModel.find(filter)
+        .populate('companyId', 'name logoUrl location')
+        .sort({ isFeatured: -1, createdAt: -1 })
+        .limit(10)
+        .lean();
+
+      if (jobs.length === 0) {
+        jobs = await JobModel.find({ status: 'published', isDeleted: false })
+          .populate('companyId', 'name logoUrl location')
+          .sort({ createdAt: -1 })
+          .limit(10)
+          .lean();
+      }
+      res.json({ success: true, message: 'Recommended jobs fetched', data: jobs });
     } catch (err) {
       next(err);
     }

@@ -1,62 +1,104 @@
 import React, { useState, useEffect } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Link, useLocation, Navigate } from 'react-router-dom';
+import { PERMISSIONS, isAdminRole, type Permission } from '@essprout/permissions';
+import type { AuthUser } from '@essprout/types';
+import {
+  API_URL,
+  adminApi,
+  clearSession,
+  getSession,
+  setSession,
+} from './lib/api';
+import { DashboardView } from './components/DashboardView';
+import { UsersView } from './components/UsersView';
+import { EmployersView } from './components/EmployersView';
+import { JobsView } from './components/JobsView';
+import { RecruitmentCrmView } from './components/RecruitmentCrmView';
+import {
+  AuditLogsView,
+  FinanceView,
+  HrmsView,
+  NotificationsView,
+  ReportsView,
+  SettingsView,
+} from './components/AdminModulesViews';
 import './index.css';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
-
-interface ModuleConfig {
+interface SidebarItem {
   id: string;
   name: string;
   path: string;
-  desc: string;
-  columns: string[];
-  actions: string[];
+  permission?: Permission;
 }
 
-const SIDEBAR_MODULES: ModuleConfig[] = [
-  { id: 'dashboard', name: 'Dashboard', path: '/', desc: 'Real-time platform metrics, company approvals, plans, and revenue analytics.', columns: [], actions: [] },
-  { id: 'companies', name: 'Company Onboarding', path: '/company-onboarding', desc: 'Add new companies, review registration requests, documents, verification, and approve/reject.', columns: ['Company', 'Owner', 'Status', 'Subscription', 'Created'], actions: ['Approve', 'Reject', 'Toggle Active'] },
-  { id: 'plans', name: 'Plans & Pricing', path: '/plans-pricing', desc: 'Create, edit, delete, and activate/deactivate Monthly, 3-Month, 6-Month, and Yearly plans.', columns: ['Plan Name', 'Duration', 'Price (INR)', 'Free Trial', 'Status'], actions: ['Edit', 'Toggle Active', 'Delete'] },
-  { id: 'people', name: 'People Management', path: '/people-management', desc: 'Manage Candidates, Company Owners, and HRs with verification and account enable/disable.', columns: ['Name', 'Email', 'Role', 'Verified', 'Status'], actions: ['Verify', 'Block/Unblock'] },
-  { id: 'jobs', name: 'Job Management', path: '/job-management', desc: 'Review all, pending, approved, rejected, active, and expired jobs across categories and locations.', columns: ['Job Title', 'Company', 'Category', 'Location', 'Status'], actions: ['Approve', 'Reject'] },
-  { id: 'hot-jobs', name: 'Hot Jobs Management', path: '/hot-jobs', desc: 'Manage hot job approvals, payment verification, priority listing, and expiry.', columns: ['Job Title', 'Company', 'Payment', 'Expiry', 'Status'], actions: ['Approve', 'Reject', 'Verify Payment'] },
-  { id: 'payments', name: 'Amount Handling', path: '/amount-handling', desc: 'Track company, candidate, hot job, and subscription payments, invoices, and refunds.', columns: ['Transaction ID', 'User/Company', 'Type', 'Amount (INR)', 'Status'], actions: ['Invoice', 'Refund'] },
-  { id: 'subscriptions', name: 'Subscription Management', path: '/subscriptions', desc: 'Manage active, expired, trial, and cancelled subscriptions, renewals, and upgrades.', columns: ['Subscriber', 'Plan', 'Status', 'Renewal Date', 'Payment'], actions: ['Upgrade/Downgrade', 'Cancel'] },
-  { id: 'reports', name: 'Reports & Analytics', path: '/reports', desc: 'Generate company, candidate, job, hot job, revenue, and HR activity reports (PDF/Excel).', columns: ['Report Type', 'Period', 'Records', 'Generated At'], actions: ['Export PDF', 'Export Excel'] },
-  { id: 'audit', name: 'Audit Logs', path: '/audit-logs', desc: 'Track admin/user logins, approvals, payment/plan changes, IP addresses, and timestamps.', columns: ['Action', 'Performed By', 'Target', 'IP Address', 'Date & Time'], actions: [] },
-  { id: 'support', name: 'Support Management', path: '/support', desc: 'Handle user/company queries, candidate complaints, and open/closed support tickets.', columns: ['Ticket ID', 'User', 'Subject', 'Priority', 'Status'], actions: ['Reply', 'Close'] },
-  { id: 'notifications', name: 'Notifications', path: '/notifications', desc: 'Send notifications and alerts to candidates, companies, HRs, and view history.', columns: ['Title', 'Audience', 'Channel', 'Sent At', 'Status'], actions: ['Resend'] },
-  { id: 'cms', name: 'CMS Management', path: '/cms', desc: 'Manage landing page content, banners, FAQs, About Us, Contact, Terms, and Privacy Policy.', columns: ['Section', 'Title', 'Last Updated', 'Status'], actions: ['Edit', 'Publish'] },
-  { id: 'settings', name: 'Settings', path: '/settings', desc: 'Admin profile, password, roles & permissions, email/SMS, payment gateway, categories & locations.', columns: ['Setting Key', 'Category', 'Value', 'Updated'], actions: ['Edit'] },
+const SIDEBAR_MODULES: SidebarItem[] = [
+  { id: 'dashboard', name: 'Dashboard', path: '/', permission: PERMISSIONS.MANAGE_PLATFORM },
+  { id: 'users', name: 'User Management', path: '/users', permission: PERMISSIONS.MANAGE_PLATFORM },
+  { id: 'companies', name: 'Employer Management', path: '/company-onboarding', permission: PERMISSIONS.APPROVE_COMPANIES },
+  { id: 'jobs', name: 'Job Management', path: '/job-management', permission: PERMISSIONS.APPROVE_JOBS },
+  { id: 'hot-jobs', name: 'Hot Jobs', path: '/hot-jobs', permission: PERMISSIONS.APPROVE_JOBS },
+  { id: 'recruitment', name: 'Client CRM & Recruitment', path: '/recruitment', permission: PERMISSIONS.MANAGE_RECRUITMENT_PIPELINE },
+  { id: 'hrms', name: 'HRMS Oversight', path: '/hrms', permission: PERMISSIONS.MANAGE_HRMS },
+  { id: 'finance', name: 'Finance & Plans', path: '/finance', permission: PERMISSIONS.MANAGE_PAYMENTS },
+  { id: 'notifications', name: 'Notifications', path: '/notifications', permission: PERMISSIONS.MANAGE_PLATFORM },
+  { id: 'reports', name: 'Reports & Analytics', path: '/reports', permission: PERMISSIONS.VIEW_AUDIT_LOGS },
+  { id: 'audit', name: 'Audit Logs', path: '/audit-logs', permission: PERMISSIONS.VIEW_AUDIT_LOGS },
+  { id: 'settings', name: 'Settings & Master Data', path: '/settings', permission: PERMISSIONS.MANAGE_PLATFORM },
 ];
 
-function AdminLogin({ onLogin }: { onLogin: (token: string) => void }) {
+function hasPerm(user: AuthUser, perm?: Permission): boolean {
+  if (!perm) return true;
+  return user.permissions?.includes(perm) ?? false;
+}
+
+function AdminLogin({ onLogin }: { onLogin: (user: AuthUser) => void }) {
+  const [mode, setMode] = useState<'login' | 'forgot' | 'reset'>('login');
   const [email, setEmail] = useState('superadmin@essprout.com');
   const [password, setPassword] = useState('');
+  const [otp, setOtp] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setInfo('');
     try {
-      const res = await fetch(`${API_URL}/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-      const data = await res.json();
-      const token = data?.data?.accessToken || data?.accessToken || data?.token;
-      if (!res.ok || !token) {
-        setError(data?.message || 'Invalid credentials');
-        return;
+      if (mode === 'login') {
+        const { data } = await adminApi.post('/auth/login', { email, password });
+        if (!data?.success || !data?.data?.accessToken || !data?.data?.user) {
+          setError(data?.message || 'Invalid credentials');
+          return;
+        }
+        const user: AuthUser = data.data.user;
+        if (!isAdminRole(user.role)) {
+          setError('Access denied. This portal is restricted to Admin and Super Admin accounts.');
+          return;
+        }
+        setSession(data.data);
+        onLogin(user);
+      } else if (mode === 'forgot') {
+        const { data } = await adminApi.post('/auth/forgot-password', { email });
+        setInfo(data?.message || 'Recovery OTP sent.');
+        setMode('reset');
+      } else {
+        const { data } = await adminApi.post('/auth/reset-password', {
+          email,
+          otp,
+          newPassword,
+        });
+        setInfo(data?.message || 'Password reset. Please sign in.');
+        setMode('login');
       }
-      localStorage.setItem('essprout_admin_token', token);
-      onLogin(token);
-    } catch {
-      setError('Unable to reach backend API at ' + API_URL);
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Unable to reach backend API at ' + API_URL;
+      setError(msg);
     } finally {
       setLoading(false);
     }
@@ -76,12 +118,23 @@ function AdminLogin({ onLogin }: { onLogin: (token: string) => void }) {
             <p className="text-xs font-semibold uppercase tracking-wider text-[#079B55]">
               ESSPROUT Super Admin
             </p>
-            <h1 className="font-serif text-xl font-bold">Admin Sign In</h1>
+            <h1 className="font-serif text-xl font-bold">
+              {mode === 'login'
+                ? 'Admin Sign In'
+                : mode === 'forgot'
+                ? 'Recover Admin Password'
+                : 'Reset Admin Password'}
+            </h1>
           </div>
         </div>
         {error && (
           <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
             {error}
+          </div>
+        )}
+        {info && (
+          <div className="mt-4 rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] px-3.5 py-2.5 text-xs text-[#056B3C]">
+            {info}
           </div>
         )}
         <div className="mt-5 space-y-4">
@@ -95,32 +148,87 @@ function AdminLogin({ onLogin }: { onLogin: (token: string) => void }) {
               className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm focus:border-[#079B55] focus:outline-none"
             />
           </div>
-          <div>
-            <label className="block text-xs font-semibold">Password</label>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm focus:border-[#079B55] focus:outline-none"
-            />
-          </div>
+          {mode === 'login' && (
+            <div>
+              <label className="block text-xs font-semibold">Password</label>
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm focus:border-[#079B55] focus:outline-none"
+              />
+            </div>
+          )}
+          {mode === 'reset' && (
+            <>
+              <div>
+                <label className="block text-xs font-semibold">6-Digit OTP</label>
+                <input
+                  type="text"
+                  required
+                  maxLength={6}
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm focus:border-[#079B55] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold">New Password</label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm focus:border-[#079B55] focus:outline-none"
+                />
+              </div>
+            </>
+          )}
           <button
             type="submit"
             disabled={loading}
             className="w-full rounded-xl bg-[#079B55] px-4 py-3 text-sm font-semibold text-white hover:bg-[#056B3C] disabled:opacity-50"
           >
-            {loading ? 'Signing in...' : 'Sign In'}
+            {loading
+              ? 'Please wait...'
+              : mode === 'login'
+              ? 'Sign In'
+              : mode === 'forgot'
+              ? 'Send Recovery OTP'
+              : 'Reset Password'}
           </button>
+          <div className="text-center">
+            <button
+              type="button"
+              onClick={() => {
+                setMode(mode === 'login' ? 'forgot' : 'login');
+                setError('');
+              }}
+              className="text-xs font-semibold text-[#079B55] hover:underline"
+            >
+              {mode === 'login' ? 'Forgot password?' : 'Back to Admin Sign In'}
+            </button>
+          </div>
         </div>
       </form>
     </div>
   );
 }
 
-function AdminLayout({ onLogout, children }: { onLogout: () => void; children: React.ReactNode }) {
+function AdminLayout({
+  user,
+  onLogout,
+  children,
+}: {
+  user: AuthUser;
+  onLogout: () => void;
+  children: React.ReactNode;
+}) {
   const location = useLocation();
+  const visibleItems = SIDEBAR_MODULES.filter((item) => hasPerm(user, item.permission));
 
   return (
     <div className="flex min-h-screen bg-[#F7F8F6] text-[#151515]">
@@ -133,7 +241,7 @@ function AdminLayout({ onLogout, children }: { onLogout: () => void; children: R
             Essprout Admin
           </Link>
           <nav className="mt-7 space-y-1">
-            {SIDEBAR_MODULES.map((item) => {
+            {visibleItems.map((item) => {
               const active = location.pathname === item.path;
               return (
                 <Link
@@ -155,11 +263,11 @@ function AdminLayout({ onLogout, children }: { onLogout: () => void; children: R
         <div className="mt-6 border-t border-white/10 pt-4">
           <div className="flex items-center gap-2.5 px-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#079B55]/25 text-xs font-bold text-[#4ADE80]">
-              SA
+              {user.role === 'super_admin' ? 'SA' : 'AD'}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-white">Super Admin</p>
-              <p className="truncate text-[11px] text-white/60">Platform Control</p>
+              <p className="truncate text-xs font-semibold text-white">{user.fullName}</p>
+              <p className="truncate text-[11px] text-white/60">{user.email}</p>
             </div>
           </div>
           <button
@@ -176,232 +284,156 @@ function AdminLayout({ onLogout, children }: { onLogout: () => void; children: R
   );
 }
 
-function DashboardOverview() {
-  const [stats, setStats] = useState<Record<string, string | number>>({});
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const token = localStorage.getItem('essprout_admin_token') || '';
-    fetch(`${API_URL}/admin/overview`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.data) setStats(data.data);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
-
-  const metrics = [
-    { key: 'totalCompanies', label: 'Total Companies' },
-    { key: 'activeCompanies', label: 'Active Companies' },
-    { key: 'totalCandidates', label: 'Total Candidates' },
-    { key: 'totalHRs', label: 'Total HRs' },
-    { key: 'totalJobs', label: 'Total Jobs' },
-    { key: 'activeJobs', label: 'Active Jobs' },
-    { key: 'totalHotJobs', label: 'Total Hot Jobs' },
-    { key: 'totalRevenue', label: 'Total Revenue' },
-    { key: 'monthlyRevenue', label: 'Monthly Revenue' },
-    { key: 'pendingApprovals', label: 'Pending Approvals' },
-  ];
-
-  return (
-    <div>
-      <h1 className="font-serif text-3xl font-bold">Super Admin Overview</h1>
-      <p className="mt-1 text-sm text-[#5C6460]">
-        Real-time platform metrics, company approvals, plans, and revenue analytics.
-      </p>
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        {metrics.map((m) => (
-          <div key={m.key} className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
-            <p className="text-xs font-medium text-[#5C6460]">{m.label}</p>
-            <p className="mt-2 text-2xl font-bold text-[#151515]">
-              {loading ? '...' : stats[m.key] ?? '—'}
-            </p>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function CrudModuleView({ module }: { module: ModuleConfig }) {
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [rows, setRows] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [feedback, setFeedback] = useState('');
-  const [page, setPage] = useState(1);
-
-  const loadData = () => {
-    setLoading(true);
-    setError('');
-    const token = localStorage.getItem('essprout_admin_token') || '';
-    fetch(`${API_URL}/admin/${module.id}?q=${encodeURIComponent(search)}&status=${statusFilter}&page=${page}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('API not connected'))))
-      .then((res) => setRows(Array.isArray(res?.data) ? res.data : []))
-      .catch(() => {
-        setRows([]);
-        setError(`Connect ${API_URL}/admin/${module.id} to load live ${module.name} records.`);
-      })
-      .finally(() => setLoading(false));
-  };
-
-  useEffect(() => {
-    loadData();
-  }, [module.id, statusFilter, page]);
-
-  const handleAction = (action: string, rowId: string) => {
-    if (!window.confirm(`Confirm "${action}" for record ${rowId}?`)) return;
-    setFeedback(`Action "${action}" triggered for ${rowId}.`);
-  };
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-serif text-3xl font-bold text-[#151515]">{module.name}</h1>
-          <p className="mt-1 text-sm text-[#5C6460]">{module.desc}</p>
-        </div>
-        <button
-          onClick={() => setFeedback(`Create new ${module.name} modal ready.`)}
-          className="rounded-xl bg-[#079B55] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#056B3C]"
-        >
-          + Add New
-        </button>
-      </div>
-
-      {feedback && (
-        <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] px-4 py-3 text-sm text-[#056B3C]">
-          {feedback}
-        </div>
-      )}
-
-      <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
-        <div className="flex flex-wrap items-center gap-3">
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={`Search ${module.name.toLowerCase()}...`}
-            className="flex-1 rounded-xl border border-[#E2E6E3] px-3.5 py-2 text-sm focus:border-[#079B55] focus:outline-none"
-          />
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-xl border border-[#E2E6E3] px-3.5 py-2 text-sm focus:border-[#079B55] focus:outline-none"
-          >
-            <option value="all">All Status</option>
-            <option value="active">Active / Approved</option>
-            <option value="pending">Pending</option>
-            <option value="rejected">Rejected / Inactive</option>
-          </select>
-          <button
-            onClick={loadData}
-            className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-sm font-medium hover:border-[#079B55]"
-          >
-            Search
-          </button>
-        </div>
-
-        <div className="mt-5 overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-[#E2E6E3] text-xs font-semibold uppercase text-[#5C6460]">
-                {module.columns.map((col) => (
-                  <th key={col} className="px-3 py-3">{col}</th>
-                ))}
-                {module.actions.length > 0 && <th className="px-3 py-3">Actions</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={module.columns.length + 1} className="px-3 py-8 text-center text-[#5C6460]">
-                    Loading {module.name}...
-                  </td>
-                </tr>
-              ) : rows.length === 0 ? (
-                <tr>
-                  <td colSpan={module.columns.length + 1} className="px-3 py-8 text-center text-[#5C6460]">
-                    No records found.
-                  </td>
-                </tr>
-              ) : (
-                rows.map((row, idx) => (
-                  <tr key={row._id || idx} className="border-b border-[#E2E6E3] last:border-0">
-                    {module.columns.map((col) => (
-                      <td key={col} className="px-3 py-3">
-                        {row[col.toLowerCase().replace(/[^a-z]/g, '')] ?? '—'}
-                      </td>
-                    ))}
-                    {module.actions.length > 0 && (
-                      <td className="px-3 py-3 space-x-2">
-                        {module.actions.map((act) => (
-                          <button
-                            key={act}
-                            onClick={() => handleAction(act, row._id || String(idx))}
-                            className="rounded-lg border border-[#E2E6E3] px-2.5 py-1 text-xs font-medium hover:border-[#079B55] hover:text-[#079B55]"
-                          >
-                            {act}
-                          </button>
-                        ))}
-                      </td>
-                    )}
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="mt-4 flex items-center justify-between text-xs text-[#5C6460]">
-          <span>Page {page}</span>
-          <div className="space-x-2">
-            <button
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded-lg border border-[#E2E6E3] px-3 py-1 disabled:opacity-50"
-            >
-              Prev
-            </button>
-            <button
-              onClick={() => setPage((p) => p + 1)}
-              className="rounded-lg border border-[#E2E6E3] px-3 py-1"
-            >
-              Next
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+function PermissionGuard({
+  user,
+  permission,
+  children,
+}: {
+  user: AuthUser;
+  permission?: Permission;
+  children: React.ReactNode;
+}) {
+  if (!hasPerm(user, permission)) {
+    return <Navigate to="/" replace />;
+  }
+  return <>{children}</>;
 }
 
 function SuperAdminApp() {
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem('essprout_admin_token'));
+  const [user, setUser] = useState<AuthUser | null>(() => {
+    const session = getSession();
+    return session?.accessToken && session.user && isAdminRole(session.user.role)
+      ? session.user
+      : null;
+  });
 
-  const handleLogout = () => {
-    localStorage.removeItem('essprout_admin_token');
-    setToken(null);
+  useEffect(() => {
+    const session = getSession();
+    if (!session?.accessToken) return;
+    adminApi
+      .get('/auth/me')
+      .then((res) => {
+        const me = res.data?.data as AuthUser | undefined;
+        if (me && isAdminRole(me.role)) {
+          setUser(me);
+        } else {
+          clearSession();
+          setUser(null);
+        }
+      })
+      .catch(() => {
+        clearSession();
+        setUser(null);
+      });
+  }, []);
+
+  const handleLogout = async () => {
+    try {
+      await adminApi.post('/auth/logout');
+    } catch {
+      // ignore
+    }
+    clearSession();
+    setUser(null);
   };
 
-  if (!token) {
-    return <AdminLogin onLogin={setToken} />;
+  if (!user) {
+    return <AdminLogin onLogin={setUser} />;
   }
 
   return (
     <BrowserRouter>
-      <AdminLayout onLogout={handleLogout}>
+      <AdminLayout user={user} onLogout={handleLogout}>
         <Routes>
-          <Route path="/" element={<DashboardOverview />} />
-          {SIDEBAR_MODULES.filter((m) => m.path !== '/').map((m) => (
-            <Route key={m.id} path={m.path} element={<CrudModuleView module={m} />} />
-          ))}
+          <Route path="/" element={<DashboardView />} />
+          <Route
+            path="/users"
+            element={
+              <PermissionGuard user={user} permission={PERMISSIONS.MANAGE_PLATFORM}>
+                <UsersView />
+              </PermissionGuard>
+            }
+          />
+          <Route
+            path="/company-onboarding"
+            element={
+              <PermissionGuard user={user} permission={PERMISSIONS.APPROVE_COMPANIES}>
+                <EmployersView />
+              </PermissionGuard>
+            }
+          />
+          <Route
+            path="/job-management"
+            element={
+              <PermissionGuard user={user} permission={PERMISSIONS.APPROVE_JOBS}>
+                <JobsView />
+              </PermissionGuard>
+            }
+          />
+          <Route
+            path="/hot-jobs"
+            element={
+              <PermissionGuard user={user} permission={PERMISSIONS.APPROVE_JOBS}>
+                <JobsView hotOnly />
+              </PermissionGuard>
+            }
+          />
+          <Route
+            path="/recruitment"
+            element={
+              <PermissionGuard user={user} permission={PERMISSIONS.MANAGE_RECRUITMENT_PIPELINE}>
+                <RecruitmentCrmView />
+              </PermissionGuard>
+            }
+          />
+          <Route
+            path="/hrms"
+            element={
+              <PermissionGuard user={user} permission={PERMISSIONS.MANAGE_HRMS}>
+                <HrmsView />
+              </PermissionGuard>
+            }
+          />
+          <Route
+            path="/finance"
+            element={
+              <PermissionGuard user={user} permission={PERMISSIONS.MANAGE_PAYMENTS}>
+                <FinanceView />
+              </PermissionGuard>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <PermissionGuard user={user} permission={PERMISSIONS.MANAGE_PLATFORM}>
+                <NotificationsView />
+              </PermissionGuard>
+            }
+          />
+          <Route
+            path="/reports"
+            element={
+              <PermissionGuard user={user} permission={PERMISSIONS.VIEW_AUDIT_LOGS}>
+                <ReportsView />
+              </PermissionGuard>
+            }
+          />
+          <Route
+            path="/audit-logs"
+            element={
+              <PermissionGuard user={user} permission={PERMISSIONS.VIEW_AUDIT_LOGS}>
+                <AuditLogsView />
+              </PermissionGuard>
+            }
+          />
+          <Route
+            path="/settings"
+            element={
+              <PermissionGuard user={user} permission={PERMISSIONS.MANAGE_PLATFORM}>
+                <SettingsView />
+              </PermissionGuard>
+            }
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AdminLayout>

@@ -15,6 +15,7 @@ import {
 } from '../../middleware/auth.middleware.js';
 import { assertValidTransition } from '../../services/transition.service.js';
 import { recordAuditLog } from '../../services/audit.service.js';
+import { createSignedObjectUrl } from '../../services/storage.service.js';
 
 export const applicationsRouter = Router();
 
@@ -162,6 +163,46 @@ applicationsRouter.get(
   }
 );
 
+applicationsRouter.get(
+  '/:id/candidate-profile',
+  authenticate,
+  authorizeRoles('company_owner', 'employer_hr'),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const app = await ApplicationModel.findById(req.params.id)
+        .populate('candidateId', 'fullName email phone')
+        .lean();
+      if (!app) {
+        res.status(404).json({ success: false, message: 'Application not found' });
+        return;
+      }
+      if (app.companyId.toString() !== req.user?.companyId) {
+        res.status(403).json({
+          success: false,
+          message: 'Forbidden: application belongs to another company',
+        });
+        return;
+      }
+
+      const profile = await CandidateProfile.findOne({ userId: app.candidateId }).lean();
+      const resumeKey = app.resumeKey || profile?.resumeS3Key;
+      const resumeSignedUrl = resumeKey ? createSignedObjectUrl(resumeKey, 'GET', 300) : null;
+
+      res.json({
+        success: true,
+        message: 'Applicant profile fetched',
+        data: {
+          application: app,
+          profile,
+          resumeSignedUrl,
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 applicationsRouter.patch(
   '/:id/status',
   authenticate,
@@ -227,6 +268,49 @@ applicationsRouter.patch(
       });
 
       res.json({ success: true, message: 'Application status updated', data: app });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+applicationsRouter.patch(
+  '/:id/withdraw',
+  authenticate,
+  authorizeRoles('candidate'),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const app = await ApplicationModel.findById(req.params.id);
+      if (!app) {
+        res.status(404).json({ success: false, message: 'Application not found' });
+        return;
+      }
+      if (app.candidateId.toString() !== req.user!.id) {
+        res.status(403).json({
+          success: false,
+          message: 'Forbidden: cannot withdraw another candidate application',
+        });
+        return;
+      }
+
+      assertValidTransition(APPLICATION_TRANSITIONS, app.status, 'withdrawn', 'application');
+      app.status = 'withdrawn';
+      app.history.push({
+        status: 'withdrawn',
+        changedBy: req.user!.id as unknown as typeof app.candidateId,
+        changedAt: new Date(),
+        reason: 'Withdrawn by candidate',
+      });
+      await app.save();
+
+      await recordAuditLog({
+        actorId: req.user!.id,
+        action: 'APPLICATION_WITHDRAWN',
+        targetType: 'Application',
+        targetId: app.id,
+      });
+
+      res.json({ success: true, message: 'Application withdrawn', data: app });
     } catch (err) {
       next(err);
     }

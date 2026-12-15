@@ -22,6 +22,12 @@ export default function LoginPage() {
       if (mode === 'login') {
         const { data } = await candidateApi.post('/auth/login', { email, password });
         if (data.success && data.data) {
+          if (data.data.user?.role !== 'candidate') {
+            setError(
+              'This portal is exclusively for Candidates. Please use the Employer/HR or Admin portal.'
+            );
+            return;
+          }
           setSession(data.data);
           navigate('/dashboard');
         } else {

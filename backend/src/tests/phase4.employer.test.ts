@@ -40,7 +40,7 @@ describe('Phase 4: Employer End-to-End Flows & IDOR Security', () => {
     const saToken = saLogin.body.data.accessToken as string;
 
     // Employer A registers & creates company
-    await request(app).post('/api/v1/auth/register').send({
+    const regA = await request(app).post('/api/v1/auth/register').send({
       fullName: 'Owner A',
       email: 'ownera@emp.in',
       phone: '9876544441',
@@ -48,6 +48,10 @@ describe('Phase 4: Employer End-to-End Flows & IDOR Security', () => {
       role: 'company_owner',
       termsAccepted: true,
       privacyAccepted: true,
+    });
+    await request(app).post('/api/v1/auth/otp/verify').send({
+      email: 'ownera@emp.in',
+      otp: regA.body.data.devOtp,
     });
     const loginA1 = await request(app)
       .post('/api/v1/auth/login')
@@ -117,7 +121,7 @@ describe('Phase 4: Employer End-to-End Flows & IDOR Security', () => {
     expect(publishOk.body.data.status).toBe('published');
 
     // Candidate applies for free
-    await request(app).post('/api/v1/auth/register').send({
+    const candReg = await request(app).post('/api/v1/auth/register').send({
       fullName: 'Candidate Four',
       email: 'cand4@example.com',
       phone: '9876544445',
@@ -125,6 +129,10 @@ describe('Phase 4: Employer End-to-End Flows & IDOR Security', () => {
       role: 'candidate',
       termsAccepted: true,
       privacyAccepted: true,
+    });
+    await request(app).post('/api/v1/auth/otp/verify').send({
+      email: 'cand4@example.com',
+      otp: candReg.body.data.devOtp,
     });
     const candLogin = await request(app)
       .post('/api/v1/auth/login')
@@ -139,7 +147,7 @@ describe('Phase 4: Employer End-to-End Flows & IDOR Security', () => {
     const appAId = applyRes.body.data._id as string;
 
     // Employer B IDOR checks: cannot edit Employer A's job or shortlist Employer A's applicant
-    await request(app).post('/api/v1/auth/register').send({
+    const regB = await request(app).post('/api/v1/auth/register').send({
       fullName: 'Owner B',
       email: 'ownerb@emp.in',
       phone: '9876544448',
@@ -147,6 +155,10 @@ describe('Phase 4: Employer End-to-End Flows & IDOR Security', () => {
       role: 'company_owner',
       termsAccepted: true,
       privacyAccepted: true,
+    });
+    await request(app).post('/api/v1/auth/otp/verify').send({
+      email: 'ownerb@emp.in',
+      otp: regB.body.data.devOtp,
     });
     const loginB1 = await request(app)
       .post('/api/v1/auth/login')

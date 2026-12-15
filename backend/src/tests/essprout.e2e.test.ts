@@ -109,12 +109,16 @@ describe('ESSPROUT End-to-End Platform Flows', () => {
     expect(uploadUrlRes.body.data.key).toContain('resume/');
 
     // 5. Employer Owner A + Company A + Employer HR A + Mandatory Job Approval
-    await request(app).post('/api/v1/auth/register').send({
+    const ownerAReg = await request(app).post('/api/v1/auth/register').send({
       fullName: 'Owner Alpha',
       email: 'owner.a@alpha.in',
       phone: '9876500001',
       password: 'Password123!',
       role: 'company_owner',
+    });
+    await request(app).post('/api/v1/auth/otp/verify').send({
+      email: 'owner.a@alpha.in',
+      otp: ownerAReg.body.data.devOtp,
     });
     const ownerALogin = await request(app)
       .post('/api/v1/auth/login')
@@ -226,12 +230,16 @@ describe('ESSPROUT End-to-End Platform Flows', () => {
     expect(validAppTransition.status).toBe(200);
 
     // 7. Company B isolation check (cannot view Company A's applications)
-    await request(app).post('/api/v1/auth/register').send({
+    const ownerBReg = await request(app).post('/api/v1/auth/register').send({
       fullName: 'Owner Beta',
       email: 'owner.b@beta.in',
       phone: '9876500009',
       password: 'Password123!',
       role: 'company_owner',
+    });
+    await request(app).post('/api/v1/auth/otp/verify').send({
+      email: 'owner.b@beta.in',
+      otp: ownerBReg.body.data.devOtp,
     });
     const ownerBLogin = await request(app)
       .post('/api/v1/auth/login')

@@ -1,9 +1,11 @@
+import crypto from 'crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { INTERNAL_ROLES } from '@essprout/permissions';
 import { ApplicationModel } from '../../database/models/Application.js';
-import { CandidateSubmission } from '../../database/models/ManagedRecruitment.js';
+import { CandidateSubmission, ManagedClient } from '../../database/models/ManagedRecruitment.js';
 import { OfferModel, PlacementModel } from '../../database/models/OfferPlacement.js';
+import { EmployerInvoiceModel } from '../../database/models/Finance.js';
 import {
   authenticate,
   authorizeRoles,
@@ -210,9 +212,18 @@ offersRouter.get(
   '/internal',
   authenticate,
   authorizeRoles(...INTERNAL_ROLES, 'super_admin'),
-  async (_req, res, next) => {
+  async (req: AuthenticatedRequest, res, next) => {
     try {
+      const canViewCompensation = [
+        'super_admin',
+        'admin',
+        'hr_head',
+        'placement_executive',
+        'finance_user',
+      ].includes(req.user!.role);
+
       const offers = await OfferModel.find()
+        .select(canViewCompensation ? '' : '-offeredCTCINR')
         .populate('candidateId', 'fullName email')
         .populate('companyId', 'name')
         .populate('clientId', 'companyName')
@@ -370,6 +381,40 @@ placementsRouter.patch(
 
       if (placement.hiringChannel === 'managed') {
         placement.financeBillingTriggered = true;
+        const existingInvoice = await EmployerInvoiceModel.findOne({
+          placementId: placement._id,
+        }).lean();
+
+        if (!existingInvoice && placement.companyId) {
+          const [offer, client] = await Promise.all([
+            OfferModel.findById(placement.offerId).lean(),
+            placement.clientId ? ManagedClient.findById(placement.clientId).lean() : Promise.resolve(null),
+          ]);
+          const feePct = client?.feePercentage ?? 8.33;
+          const baseFeeINR = Math.round(((offer?.offeredCTCINR ?? 600000) * feePct) / 100);
+          const gstINR = Math.round(baseFeeINR * 0.18);
+          await EmployerInvoiceModel.create({
+            invoiceNumber: `INV-${Date.now()}-${crypto.randomInt(100, 999)}`,
+            companyId: placement.companyId,
+            placementId: placement._id,
+            billingType: 'placement_fee',
+            subtotalINR: baseFeeINR,
+            gstINR,
+            totalINR: baseFeeINR + gstINR,
+            dueDate: new Date(Date.now() + 30 * 86400000),
+            status: 'Issued',
+            lines: [
+              {
+                description: `Managed placement fee (${feePct}% of CTC)`,
+                quantity: 1,
+                unitPriceINR: baseFeeINR,
+                amountINR: baseFeeINR,
+              },
+            ],
+            approvedTriggerBy: req.user!.id,
+          });
+        }
+
         await recordAuditLog({
           actorId: req.user!.id,
           action: 'FINANCE_BILLING_TRIGGERED',

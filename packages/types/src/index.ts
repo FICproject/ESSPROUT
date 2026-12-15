@@ -30,13 +30,36 @@ export interface ApiResponse<T = unknown> {
   errors?: Array<{ field?: string; message: string }> | Record<string, string[] | undefined>;
 }
 
+export type UserCategory = 'admin' | 'candidate' | 'employer' | 'internal_hr';
+export type PortalTarget = 'admin' | 'candidate' | 'company';
+
+export interface EmployeeScope {
+  employeeId?: string;
+  employeeCode?: string;
+  branchId?: string;
+  branchName?: string;
+  departmentId?: string;
+  department?: string;
+  teamId?: string;
+  team?: string;
+  reportingManagerId?: string;
+  designation?: string;
+  status?: 'active' | 'on_leave' | 'exited' | 'inactive';
+}
+
 export interface AuthUser {
   id: string;
   fullName: string;
   email: string;
   phone?: string;
   role: UserRole;
+  roles?: UserRole[];
+  permissions?: string[];
   companyId?: string;
+  userType?: UserCategory;
+  portal?: PortalTarget;
+  dashboardRoute?: string;
+  employeeScope?: EmployeeScope | null;
   isVerified: boolean;
   isActive: boolean;
 }

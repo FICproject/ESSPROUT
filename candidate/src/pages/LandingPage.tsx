@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Search,
   MapPin,
@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { JOB_CATEGORIES } from '@essprout/constants';
 import type { JobSummary } from '@essprout/types';
+import { RoleSelectionModal } from '../components/RoleSelectionModal';
+import { getSession } from '../lib/api';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
 
@@ -20,6 +22,12 @@ const HERO_IMAGES = [
 ];
 
 export default function LandingPage() {
+  const navigate = useNavigate();
+  const [showRoleModal, setShowRoleModal] = useState<boolean>(() => {
+    const existingRole = localStorage.getItem('essprout_entry_role');
+    const session = getSession();
+    return !existingRole && !session?.accessToken;
+  });
   const [locations, setLocations] = useState<string[]>([]);
   const [hotJobs, setHotJobs] = useState<JobSummary[]>([]);
   const [latestJobs, setLatestJobs] = useState<JobSummary[]>([]);
@@ -57,8 +65,35 @@ export default function LandingPage() {
       .catch(() => { });
   }, []);
 
+  useEffect(() => {
+    if (showRoleModal) {
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = '';
+      };
+    }
+    document.body.style.overflow = '';
+  }, [showRoleModal]);
+
+  const handleSelectJobSeeker = () => {
+    localStorage.setItem('essprout_entry_role', 'job_seeker');
+    setShowRoleModal(false);
+  };
+
+  const handleSelectEmployer = () => {
+    localStorage.setItem('essprout_entry_role', 'employer');
+    setShowRoleModal(false);
+    navigate('/employer/register');
+  };
+
   return (
     <div className="min-h-screen bg-white text-[#151515]">
+      {showRoleModal && (
+        <RoleSelectionModal
+          onSelectJobSeeker={handleSelectJobSeeker}
+          onSelectEmployer={handleSelectEmployer}
+        />
+      )}
       {/* Header */}
       <header className="sticky top-0 z-50 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
@@ -230,6 +265,47 @@ export default function LandingPage() {
                 </div>
               ))}
             </div>
+        </div>
+      </section>
+
+      {/* Featured & Hot Jobs */}
+      <section className="bg-white py-20">
+        <div className="mx-auto max-w-6xl px-6">
+          <div className="text-center">
+            <span className="inline-block rounded-full bg-[#E6F5ED] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#056B3C]">
+              Hot &amp; Featured
+            </span>
+            <h2 className="mt-3 font-serif text-4xl font-bold text-[#151515]">
+              Featured &amp; Hot Jobs
+            </h2>
+            <Link to="/jobs" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[#079B55] hover:underline">
+              View All Jobs <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+          <div className="mt-10 grid gap-5 md:grid-cols-3">
+            {(hotJobs.length > 0
+              ? hotJobs.slice(0, 3)
+              : [
+                { _id: '1', title: 'Senior Full-Stack Engineer', location: 'Bengaluru', jobType: 'Full-Time' },
+                { _id: '2', title: 'Product Designer', location: 'Mumbai', jobType: 'Hybrid' },
+                { _id: '3', title: 'Talent Acquisition Lead', location: 'Hyderabad', jobType: 'Full-Time' },
+              ]
+            ).map((job: any) => (
+              <Link
+                key={job._id}
+                to="/jobs"
+                className="rounded-2xl border border-[#E2E6E3] bg-[#F7F8F6] p-6 transition hover:border-[#079B55]"
+              >
+                <span className="rounded-full bg-[#E6F5ED] px-2.5 py-1 text-[11px] font-semibold text-[#079B55]">
+                  Hot Job
+                </span>
+                <h3 className="mt-4 text-base font-semibold text-[#151515]">{job.title}</h3>
+                <p className="mt-1 text-xs text-[#5C6460]">
+                  {job.location || 'India'} • {job.jobType || 'Full-Time'}
+                </p>
+              </Link>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -408,47 +484,6 @@ export default function LandingPage() {
                     Explore jobs <ArrowRight className="h-3 w-3" />
                   </p>
                 </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 8. Featured & Hot Jobs */}
-      <section className="bg-white py-20">
-        <div className="mx-auto max-w-6xl px-6">
-          <div className="text-center">
-            <span className="inline-block rounded-full bg-[#E6F5ED] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#056B3C]">
-              Hot &amp; Featured
-            </span>
-            <h2 className="mt-3 font-serif text-4xl font-bold text-[#151515]">
-              Featured &amp; Hot Jobs
-            </h2>
-            <Link to="/jobs" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[#079B55] hover:underline">
-              View All Jobs <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-          <div className="mt-10 grid gap-5 md:grid-cols-3">
-            {(hotJobs.length > 0
-              ? hotJobs.slice(0, 3)
-              : [
-                { _id: '1', title: 'Senior Full-Stack Engineer', location: 'Bengaluru', jobType: 'Full-Time' },
-                { _id: '2', title: 'Product Designer', location: 'Mumbai', jobType: 'Hybrid' },
-                { _id: '3', title: 'Talent Acquisition Lead', location: 'Hyderabad', jobType: 'Full-Time' },
-              ]
-            ).map((job: any) => (
-              <Link
-                key={job._id}
-                to="/jobs"
-                className="rounded-2xl border border-[#E2E6E3] bg-[#F7F8F6] p-6 transition hover:border-[#079B55]"
-              >
-                <span className="rounded-full bg-[#E6F5ED] px-2.5 py-1 text-[11px] font-semibold text-[#079B55]">
-                  Hot Job
-                </span>
-                <h3 className="mt-4 text-base font-semibold text-[#151515]">{job.title}</h3>
-                <p className="mt-1 text-xs text-[#5C6460]">
-                  {job.location || 'India'} • {job.jobType || 'Full-Time'}
-                </p>
               </Link>
             ))}
           </div>

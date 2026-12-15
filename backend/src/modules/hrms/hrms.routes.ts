@@ -41,6 +41,8 @@ import {
 import type { RequestWithId } from '../../middleware/requestId.middleware.js';
 import { assertValidTransition } from '../../services/transition.service.js';
 import { recordAuditLog } from '../../services/audit.service.js';
+import { getEmployeeScopeFilter, getScopedInternalUserIds } from '../../services/rbac.service.js';
+import { dispatchNotification } from '../../services/notification.service.js';
 
 export const hrmsRouter = Router();
 
@@ -121,11 +123,13 @@ hrmsRouter.post(
 );
 
 // --- Employee Lifecycle ---
-hrmsRouter.get('/employees', async (_req, res, next) => {
+hrmsRouter.get('/employees', async (req: AuthenticatedRequest, res, next) => {
   try {
-    const employees = await Employee.find()
+    const scopeFilter = getEmployeeScopeFilter(req.user!);
+    const employees = await Employee.find(scopeFilter)
       .populate('userId', 'fullName email phone role isActive')
       .populate('branchId', 'name code location')
+      .populate('reportingManagerId', 'fullName email')
       .sort({ createdAt: -1 })
       .lean();
     res.json({ success: true, message: 'Employees fetched', data: employees });
@@ -429,18 +433,49 @@ hrmsRouter.patch(
   }
 );
 
+hrmsRouter.get('/attendance/report', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const scopedIds = await getScopedInternalUserIds(req.user!);
+    const periodKey = req.query.periodKey
+      ? String(req.query.periodKey)
+      : new Date().toISOString().slice(0, 7);
+    const filter: Record<string, unknown> = { dateKey: { $regex: `^${periodKey}` } };
+    if (scopedIds !== null) filter.userId = { $in: scopedIds };
+    const records = await Attendance.find(filter)
+      .populate('userId', 'fullName email')
+      .sort({ dateKey: -1 })
+      .lean();
+    res.json({ success: true, message: 'Attendance report fetched', data: records });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // --- Leaves & Balances ---
 hrmsRouter.get('/leaves', async (req: AuthenticatedRequest, res, next) => {
   try {
-    const isHrmsManager = ['super_admin', 'admin', 'hr_head', 'hr_operations_manager', 'hr_coordinator'].includes(
-      req.user!.role
-    );
-    const filter = isHrmsManager ? {} : { userId: req.user!.id };
+    const scopedUserIds = await getScopedInternalUserIds(req.user!);
+    const filter = scopedUserIds === null ? {} : { userId: { $in: scopedUserIds } };
     const leaves = await LeaveRequest.find(filter)
       .populate('userId', 'fullName email')
       .sort({ createdAt: -1 })
       .lean();
     res.json({ success: true, message: 'Leave requests fetched', data: leaves });
+  } catch (err) {
+    next(err);
+  }
+});
+
+hrmsRouter.get('/leaves/calendar', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const scopedUserIds = await getScopedInternalUserIds(req.user!);
+    const filter: Record<string, unknown> = { status: { $in: ['pending', 'approved'] } };
+    if (scopedUserIds !== null) filter.userId = { $in: scopedUserIds };
+    const leaves = await LeaveRequest.find(filter)
+      .populate('userId', 'fullName email')
+      .sort({ startDate: 1 })
+      .lean();
+    res.json({ success: true, message: 'Team leave calendar fetched', data: leaves });
   } catch (err) {
     next(err);
   }
@@ -514,6 +549,14 @@ hrmsRouter.patch(
         reason: parsed.reason,
       });
 
+      await dispatchNotification({
+        userId: leave.userId.toString(),
+        eventKey: `LEAVE_${parsed.status.toUpperCase()}`,
+        title: `Leave Request ${parsed.status}`,
+        message: `Your ${leave.leaveType} leave request has been ${parsed.status}.`,
+        type: 'system',
+      });
+
       res.json({ success: true, message: `Leave ${parsed.status}`, data: leave });
     } catch (err) {
       next(err);
@@ -524,12 +567,18 @@ hrmsRouter.patch(
 // --- Tasks, Configurable Targets & Live Role-Specific KPIs ---
 hrmsRouter.get('/tasks', async (req: AuthenticatedRequest, res, next) => {
   try {
-    const isHrmsManager = ['super_admin', 'admin', 'hr_head', 'hr_operations_manager'].includes(
-      req.user!.role
-    );
-    const filter = isHrmsManager ? {} : { assignedTo: req.user!.id };
+    const scopedUserIds = await getScopedInternalUserIds(req.user!);
+    const filter: Record<string, unknown> =
+      scopedUserIds === null
+        ? {}
+        : { $or: [{ assignedTo: { $in: scopedUserIds } }, { assignedBy: req.user!.id }] };
+    if (req.query.overdue === 'true') {
+      filter.dueDate = { $lt: new Date() };
+      filter.status = { $ne: 'completed' };
+    }
     const tasks = await HrmsTask.find(filter)
       .populate('assignedTo', 'fullName email')
+      .populate('comments.authorId', 'fullName')
       .sort({ createdAt: -1 })
       .lean();
     res.json({ success: true, message: 'Tasks fetched', data: tasks });
@@ -540,16 +589,73 @@ hrmsRouter.get('/tasks', async (req: AuthenticatedRequest, res, next) => {
 
 hrmsRouter.post(
   '/tasks',
-  requirePermission(PERMISSIONS.MANAGE_HRMS),
+  authorizeRoles('super_admin', 'admin', 'hr_head', 'recruitment_manager', 'hr_operations_manager', 'team_leader'),
   async (req: AuthenticatedRequest, res, next) => {
     try {
       const parsed = hrmsTaskSchema.parse(req.body);
+      const scopedIds = await getScopedInternalUserIds(req.user!);
+      if (scopedIds !== null && !scopedIds.includes(parsed.assignedTo)) {
+        res.status(403).json({
+          success: false,
+          message: 'Forbidden: cannot assign tasks outside your organisational scope',
+        });
+        return;
+      }
       const task = await HrmsTask.create({
         ...parsed,
         dueDate: parsed.dueDate ? new Date(parsed.dueDate) : undefined,
         assignedBy: req.user!.id,
       });
+      await dispatchNotification({
+        userId: parsed.assignedTo,
+        eventKey: 'HRMS_TASK_ASSIGNED',
+        title: 'New Task Assigned',
+        message: `Task assigned to you: ${task.title}`,
+        type: 'system',
+      });
       res.status(201).json({ success: true, message: 'Task assigned', data: task });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+hrmsRouter.patch(
+  '/tasks/:id/assign',
+  authorizeRoles('super_admin', 'admin', 'hr_head', 'recruitment_manager', 'hr_operations_manager', 'team_leader'),
+  async (req: AuthenticatedRequest & RequestWithId, res, next) => {
+    try {
+      const parsed = z.object({ assignedTo: z.string().min(1), reason: z.string().optional() }).parse(req.body);
+      const scopedIds = await getScopedInternalUserIds(req.user!);
+      if (scopedIds !== null && !scopedIds.includes(parsed.assignedTo)) {
+        res.status(403).json({
+          success: false,
+          message: 'Forbidden: cannot reassign tasks outside your organisational scope',
+        });
+        return;
+      }
+
+      const task = await HrmsTask.findByIdAndUpdate(
+        req.params.id,
+        { assignedTo: parsed.assignedTo, assignedBy: req.user!.id },
+        { new: true }
+      );
+      if (!task) {
+        res.status(404).json({ success: false, message: 'Task not found' });
+        return;
+      }
+
+      await recordAuditLog({
+        actorId: req.user!.id,
+        action: 'TASK_REASSIGNED',
+        targetType: 'HrmsTask',
+        targetId: task.id,
+        requestId: req.requestId,
+        reason: parsed.reason,
+        afterSummary: { assignedTo: parsed.assignedTo },
+      });
+
+      res.json({ success: true, message: 'Task reassigned', data: task });
     } catch (err) {
       next(err);
     }
@@ -569,6 +675,24 @@ hrmsRouter.patch('/tasks/:id/status', async (req: AuthenticatedRequest, res, nex
       return;
     }
     res.json({ success: true, message: 'Task status updated', data: task });
+  } catch (err) {
+    next(err);
+  }
+});
+
+hrmsRouter.post('/tasks/:id/comments', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const parsed = z.object({ text: z.string().min(1) }).parse(req.body);
+    const task = await HrmsTask.findByIdAndUpdate(
+      req.params.id,
+      { $push: { comments: { authorId: req.user!.id, text: parsed.text, createdAt: new Date() } } },
+      { new: true }
+    );
+    if (!task) {
+      res.status(404).json({ success: false, message: 'Task not found' });
+      return;
+    }
+    res.status(201).json({ success: true, message: 'Comment added', data: task });
   } catch (err) {
     next(err);
   }
@@ -620,6 +744,14 @@ hrmsRouter.post(
 hrmsRouter.get('/performance/live', async (req: AuthenticatedRequest, res, next) => {
   try {
     const userId = req.query.userId ? String(req.query.userId) : req.user!.id;
+    const scopedIds = await getScopedInternalUserIds(req.user!);
+    if (scopedIds !== null && !scopedIds.includes(userId)) {
+      res.status(403).json({
+        success: false,
+        message: 'Forbidden: cannot view performance metrics outside your organisational scope',
+      });
+      return;
+    }
     const periodKey = req.query.periodKey
       ? String(req.query.periodKey)
       : new Date().toISOString().slice(0, 7);
@@ -682,6 +814,21 @@ hrmsRouter.get('/performance/live', async (req: AuthenticatedRequest, res, next)
         configuredTargets,
       },
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+hrmsRouter.get('/performance/reviews', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const scopedIds = await getScopedInternalUserIds(req.user!);
+    const filter = scopedIds === null ? {} : { employeeUserId: { $in: scopedIds } };
+    const reviews = await PerformanceReviewModel.find(filter)
+      .populate('employeeUserId', 'fullName email')
+      .populate('reviewerId', 'fullName')
+      .sort({ createdAt: -1 })
+      .lean();
+    res.json({ success: true, message: 'Performance reviews fetched', data: reviews });
   } catch (err) {
     next(err);
   }

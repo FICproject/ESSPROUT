@@ -50,6 +50,10 @@ describe('Phase 9: Multi-Channel Notifications, PII Stripping & 8 Reporting Modu
     });
     expect(regRes.status).toBe(201);
     const candId = regRes.body.data.id as string;
+    await request(app).post('/api/v1/auth/otp/verify').send({
+      email: 'cand9@example.com',
+      otp: regRes.body.data.devOtp,
+    });
 
     const adminToken = (
       await request(app).post('/api/v1/auth/login').send({ email: 'admin9@essprout.com', password: 'Pass1234!' })

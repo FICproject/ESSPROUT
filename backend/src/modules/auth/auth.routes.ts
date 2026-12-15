@@ -16,11 +16,14 @@ import { normalizeIndianPhone } from '@essprout/utils';
 import { UserModel } from '../../database/models/User.js';
 import { OtpLogModel, RoleModel, SessionModel, UserRoleModel } from '../../database/models/Identity.js';
 import { CandidateProfile } from '../../database/models/CandidateProfile.js';
+import { CompanyModel } from '../../database/models/Company.js';
+import { EmployerUserModel } from '../../database/models/EmployerExtras.js';
 import { env } from '../../config/env.js';
 import { authenticate, type AuthenticatedRequest } from '../../middleware/auth.middleware.js';
 import type { RequestWithId } from '../../middleware/requestId.middleware.js';
 import { recordAuditLog } from '../../services/audit.service.js';
 import { dispatchNotification } from '../../services/notification.service.js';
+import { resolveUserSecurityContext } from '../../services/rbac.service.js';
 
 export const authRouter = Router();
 
@@ -110,6 +113,23 @@ authRouter.post('/register', async (req: RequestWithId, res, next) => {
         userId: user._id,
         skills: [],
         preferredLocations: [],
+      });
+    } else if (parsed.role === 'company_owner' && parsed.companyName) {
+      const company = await CompanyModel.create({
+        name: parsed.companyName,
+        email: user.email,
+        phone: user.phone ?? normalizedPhone,
+        industry: 'General',
+        location: 'India',
+        ownerId: user._id,
+        verificationStatus: 'pending',
+      });
+      user.companyId = company._id;
+      await user.save();
+      await EmployerUserModel.create({
+        companyId: company._id,
+        userId: user._id,
+        role: 'company_owner',
       });
     }
 
@@ -331,8 +351,26 @@ authRouter.post('/login', async (req: RequestWithId, res, next) => {
   try {
     const parsed = loginSchema.parse(req.body);
     const user = await UserModel.findOne({ email: parsed.email.toLowerCase(), isDeleted: false });
-    if (!user || !user.isActive || !(await bcrypt.compare(parsed.password, user.passwordHash))) {
+    if (!user || !(await bcrypt.compare(parsed.password, user.passwordHash))) {
       res.status(401).json({ success: false, message: 'Invalid credentials' });
+      return;
+    }
+
+    if (!user.isActive) {
+      res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_SUSPENDED',
+        message: 'Account is suspended or inactive. Contact an administrator.',
+      });
+      return;
+    }
+
+    if (!user.isVerified) {
+      res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_UNVERIFIED',
+        message: 'Account is not verified. Please verify your OTP.',
+      });
       return;
     }
 
@@ -354,6 +392,21 @@ authRouter.post('/login', async (req: RequestWithId, res, next) => {
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     });
 
+    const securityContext = await resolveUserSecurityContext({
+      id: user.id,
+      role: user.role,
+      companyId: user.companyId,
+    });
+
+    await recordAuditLog({
+      actorId: user.id,
+      action: 'USER_LOGGED_IN',
+      targetType: 'User',
+      targetId: user.id,
+      requestId: req.requestId,
+      afterSummary: { role: user.role, portal: securityContext.portal },
+    });
+
     res.json({
       success: true,
       message: 'Login successful',
@@ -366,7 +419,12 @@ authRouter.post('/login', async (req: RequestWithId, res, next) => {
           email: user.email,
           phone: user.phone,
           role: user.role,
-          permissions: getRolePermissions(user.role),
+          roles: securityContext.roles,
+          permissions: securityContext.permissions,
+          userType: securityContext.userType,
+          portal: securityContext.portal,
+          dashboardRoute: securityContext.dashboardRoute,
+          employeeScope: securityContext.employeeScope,
           companyId: user.companyId?.toString(),
           isVerified: user.isVerified,
           isActive: user.isActive,
@@ -395,7 +453,12 @@ authRouter.post('/refresh', async (req, res, next) => {
       refreshTokenHash: oldHash,
       isRevoked: false,
     });
-    const user = await UserModel.findOne({ _id: payload.sub, isDeleted: false, isActive: true });
+    const user = await UserModel.findOne({
+      _id: payload.sub,
+      isDeleted: false,
+      isActive: true,
+      isVerified: true,
+    });
     if (!user || !session || session.expiresAt.getTime() < Date.now()) {
       res.status(401).json({ success: false, message: 'Refresh token revoked or invalid' });
       return;
@@ -432,13 +495,20 @@ authRouter.post('/refresh', async (req, res, next) => {
   }
 });
 
-authRouter.post('/logout', authenticate, async (req: AuthenticatedRequest, res, next) => {
+authRouter.post('/logout', authenticate, async (req: AuthenticatedRequest & RequestWithId, res, next) => {
   try {
     await UserModel.findByIdAndUpdate(req.user!.id, { $unset: { refreshTokenHash: 1 } });
     await SessionModel.updateMany(
       { userId: req.user!.id, isRevoked: false },
       { isRevoked: true, revokedAt: new Date() }
     );
+    await recordAuditLog({
+      actorId: req.user!.id,
+      action: 'USER_LOGGED_OUT',
+      targetType: 'User',
+      targetId: req.user!.id,
+      requestId: req.requestId,
+    });
     res.json({ success: true, message: 'Logged out successfully' });
   } catch (err) {
     next(err);
@@ -454,6 +524,11 @@ authRouter.get('/me', authenticate, async (req: AuthenticatedRequest, res, next)
       res.status(404).json({ success: false, message: 'User not found' });
       return;
     }
+    const securityContext = await resolveUserSecurityContext({
+      id: user._id.toString(),
+      role: user.role,
+      companyId: user.companyId,
+    });
     res.json({
       success: true,
       message: 'Current user fetched',
@@ -463,7 +538,12 @@ authRouter.get('/me', authenticate, async (req: AuthenticatedRequest, res, next)
         email: user.email,
         phone: user.phone,
         role: user.role,
-        permissions: getRolePermissions(user.role),
+        roles: securityContext.roles,
+        permissions: securityContext.permissions,
+        userType: securityContext.userType,
+        portal: securityContext.portal,
+        dashboardRoute: securityContext.dashboardRoute,
+        employeeScope: securityContext.employeeScope,
         companyId: user.companyId?.toString(),
         isVerified: user.isVerified,
         isActive: user.isActive,

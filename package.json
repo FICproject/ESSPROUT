@@ -5,7 +5,7 @@
   "workspaces": [
     "backend",
     "candidate",
-    "company",
+    "employer",
     "super-admin",
     "mobile-*",
     "packages/*"

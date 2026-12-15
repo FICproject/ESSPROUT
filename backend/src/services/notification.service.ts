@@ -3,6 +3,7 @@ import { NotificationModel } from '../database/models/CandidateExtras.js';
 import {
   DeliveryLogModel,
   NotificationPreferenceModel,
+  NotificationTemplateModel,
 } from '../database/models/Notifications.js';
 
 export interface DispatchNotificationInput {
@@ -12,6 +13,14 @@ export interface DispatchNotificationInput {
   message: string;
   type?: 'application' | 'interview' | 'offer' | 'system';
   link?: string;
+  dedupeKey?: string;
+  isTransactional?: boolean;
+  variables?: Record<string, string>;
+}
+
+function renderTemplate(template: string, variables?: Record<string, string>): string {
+  if (!variables) return template;
+  return template.replace(/\{\{(\w+)\}\}/g, (_m, key) => variables[key] ?? '');
 }
 
 /**
@@ -27,7 +36,33 @@ export function sanitizeNotificationBody(text: string): string {
 export async function dispatchNotification(input: DispatchNotificationInput): Promise<void> {
   if (!mongoose.Types.ObjectId.isValid(input.userId)) return;
 
-  const sanitizedMessage = sanitizeNotificationBody(input.message);
+  let finalTitle = input.title;
+  let finalMessage = input.message;
+  const tpl = await NotificationTemplateModel.findOne({
+    eventKey: input.eventKey,
+    channel: 'in_app',
+    isActive: true,
+  }).lean();
+  if (tpl && input.variables) {
+    if (tpl.subject) finalTitle = renderTemplate(tpl.subject, input.variables);
+    if (tpl.bodyTemplate) finalMessage = renderTemplate(tpl.bodyTemplate, input.variables);
+  } else if (input.variables) {
+    finalTitle = renderTemplate(finalTitle, input.variables);
+    finalMessage = renderTemplate(finalMessage, input.variables);
+  }
+
+  const sanitizedMessage = sanitizeNotificationBody(finalMessage);
+
+  // Prevent duplicate notifications for repeated events
+  if (input.dedupeKey) {
+    const existing = await NotificationModel.findOne({
+      userId: input.userId,
+      title: finalTitle,
+      message: sanitizedMessage,
+    }).lean();
+    if (existing) return;
+  }
+
   const prefs =
     (await NotificationPreferenceModel.findOne({ userId: input.userId }).lean()) ?? {
       inApp: true,
@@ -57,10 +92,13 @@ export async function dispatchNotification(input: DispatchNotificationInput): Pr
   }
 
   let notificationId: mongoose.Types.ObjectId | undefined;
-  if (prefs.inApp) {
+  const inAppEnabled = input.isTransactional ? true : prefs.inApp;
+  const emailEnabled = input.isTransactional ? true : prefs.email;
+
+  if (inAppEnabled) {
     const doc = await NotificationModel.create({
       userId: input.userId,
-      title: input.title,
+      title: finalTitle,
       message: sanitizedMessage,
       type: input.type ?? 'system',
       link: input.link,
@@ -72,8 +110,8 @@ export async function dispatchNotification(input: DispatchNotificationInput): Pr
     channel: 'in_app' | 'email' | 'sms' | 'push' | 'whatsapp';
     enabled: boolean;
   }> = [
-    { channel: 'in_app', enabled: prefs.inApp },
-    { channel: 'email', enabled: prefs.email },
+    { channel: 'in_app', enabled: inAppEnabled },
+    { channel: 'email', enabled: emailEnabled },
     { channel: 'sms', enabled: prefs.sms },
     { channel: 'push', enabled: prefs.push },
     { channel: 'whatsapp', enabled: prefs.whatsappConsent },

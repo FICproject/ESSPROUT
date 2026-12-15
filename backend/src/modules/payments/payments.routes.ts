@@ -30,18 +30,105 @@ import { recordAuditLog } from '../../services/audit.service.js';
 
 export const paymentsRouter = Router();
 
-paymentsRouter.get('/career-services/catalog', async (_req, res, next) => {
+paymentsRouter.get('/career-services/catalog', async (req, res, next) => {
   try {
-    const items = await ServiceCatalogueModel.find({ isActive: true }).sort({ priceINR: 1 }).lean();
+    const includeInactive = req.query.includeInactive === 'true';
+    const filter = includeInactive ? {} : { isActive: true };
+    const items = await ServiceCatalogueModel.find(filter).sort({ priceINR: 1 }).lean();
     res.json({
       success: true,
       message: 'Optional career services catalog fetched',
-      data: items.length > 0 ? items : CAREER_SERVICE_CATALOG,
+      data: items.length > 0 || includeInactive ? items : CAREER_SERVICE_CATALOG,
     });
   } catch (err) {
     next(err);
   }
 });
+
+paymentsRouter.post(
+  '/career-services/catalog',
+  authenticate,
+  requirePermission(PERMISSIONS.MANAGE_PAYMENTS),
+  async (req: AuthenticatedRequest & RequestWithId, res, next) => {
+    try {
+      const parsed = z
+        .object({
+          code: z.string().min(2),
+          title: z.string().min(2),
+          description: z.string().min(5),
+          inclusions: z.array(z.string()).default([]),
+          deliveryDays: z.number().int().min(1).default(3),
+          priceINR: z.number().positive(),
+          isActive: z.boolean().default(true),
+        })
+        .parse(req.body);
+      const item = await ServiceCatalogueModel.create(parsed);
+      await recordAuditLog({
+        actorId: req.user!.id,
+        action: 'CAREER_SERVICE_CREATED',
+        targetType: 'ServiceCatalogue',
+        targetId: item.id,
+        requestId: req.requestId,
+      });
+      res.status(201).json({ success: true, message: 'Career service created', data: item });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+paymentsRouter.patch(
+  '/career-services/catalog/:id',
+  authenticate,
+  requirePermission(PERMISSIONS.MANAGE_PAYMENTS),
+  async (req: AuthenticatedRequest & RequestWithId, res, next) => {
+    try {
+      const parsed = z
+        .object({
+          title: z.string().min(2).optional(),
+          description: z.string().min(5).optional(),
+          inclusions: z.array(z.string()).optional(),
+          deliveryDays: z.number().int().min(1).optional(),
+          priceINR: z.number().positive().optional(),
+          isActive: z.boolean().optional(),
+        })
+        .parse(req.body);
+      const item = await ServiceCatalogueModel.findByIdAndUpdate(req.params.id, parsed, { new: true });
+      if (!item) {
+        res.status(404).json({ success: false, message: 'Service not found' });
+        return;
+      }
+      await recordAuditLog({
+        actorId: req.user!.id,
+        action: 'CAREER_SERVICE_UPDATED',
+        targetType: 'ServiceCatalogue',
+        targetId: item.id,
+        requestId: req.requestId,
+      });
+      res.json({ success: true, message: 'Career service updated', data: item });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+paymentsRouter.get(
+  '/career-services/orders',
+  authenticate,
+  authorizeRoles('super_admin', 'admin', 'finance_user', 'counsellor', 'hr_head'),
+  async (_req, res, next) => {
+    try {
+      const orders = await CareerServiceOrder.find()
+        .populate('candidateId', 'fullName email')
+        .populate('assignedProviderId', 'fullName email')
+        .sort({ createdAt: -1 })
+        .lean();
+      res.json({ success: true, message: 'Career service orders fetched', data: orders });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 paymentsRouter.get('/plans', async (_req, res, next) => {
   try {
@@ -281,12 +368,13 @@ paymentsRouter.post('/webhook', async (req: RequestWithId, res, next) => {
       orderId: parsed.razorpayOrderId,
     });
 
+    const isFailure = parsed.eventType.toLowerCase().includes('fail');
     const payment = await Payment.findOneAndUpdate(
       { razorpayOrderId: parsed.razorpayOrderId },
-      { razorpayPaymentId: parsed.razorpayPaymentId, status: 'paid' },
+      { razorpayPaymentId: parsed.razorpayPaymentId, status: isFailure ? 'failed' : 'paid' },
       { new: true }
     );
-    if (payment) {
+    if (payment && !isFailure) {
       await fulfillPaidOrder(payment.id, payment.userId.toString(), req.requestId);
     }
 
@@ -630,6 +718,7 @@ paymentsRouter.get(
 
       const employerInvoicedINR = employerInvoices.reduce((acc, i) => acc + i.totalINR, 0);
       const employerCollectedINR = employerInvoices.reduce((acc, i) => acc + i.paidINR, 0);
+      const overdueInvoices = employerInvoices.filter((i) => i.status === 'Overdue');
       const unreconciledCount = employerInvoices.filter(
         (i) => i.reconciliationStatus === 'unreconciled'
       ).length;
@@ -644,6 +733,8 @@ paymentsRouter.get(
           employerInvoicedINR,
           employerCollectedINR,
           employerOutstandingINR: Math.max(0, employerInvoicedINR - employerCollectedINR),
+          overdueInvoicesCount: overdueInvoices.length,
+          overdueInvoicesINR: overdueInvoices.reduce((acc, i) => acc + Math.max(0, i.totalINR - i.paidINR), 0),
           unreconciledInvoicesCount: unreconciledCount,
         },
       });
