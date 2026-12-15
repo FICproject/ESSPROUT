@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Search, MapPin, Bookmark, Briefcase, CheckCircle2, Share2 } from 'lucide-react';
-import { JOB_CATEGORIES, JOB_TYPES, WORK_MODES } from '@essprout/constants';
+import { JOB_CATEGORIES, JOB_TYPES } from '@essprout/constants';
 import { formatINR, formatDate } from '@essprout/utils';
 import type { JobSummary } from '@essprout/types';
 import { candidateApi, getStoredUser } from '../lib/api';
@@ -20,7 +20,6 @@ export default function JobsPage() {
   const [location, setLocation] = useState(searchParams.get('location') || '');
   const [category, setCategory] = useState(searchParams.get('category') || '');
   const [jobType, setJobType] = useState(searchParams.get('jobType') || '');
-  const [workMode, setWorkMode] = useState(searchParams.get('workMode') || '');
   const [salaryMin, setSalaryMin] = useState(searchParams.get('salaryMin') || '');
   const [classification, setClassification] = useState(searchParams.get('classification') || '');
   const [selectedJob, setSelectedJob] = useState<JobSummary | null>(null);
@@ -39,7 +38,6 @@ export default function JobsPage() {
           location: location || undefined,
           category: category || undefined,
           jobType: jobType || undefined,
-          workMode: workMode || undefined,
           salaryMin: salaryMin || undefined,
           classification: classification || undefined,
         },
@@ -87,8 +85,11 @@ export default function JobsPage() {
   }, []);
 
   useEffect(() => {
-    loadJobs();
-  }, [category, jobType, workMode, classification, location]);
+    const timer = setTimeout(() => {
+      loadJobs();
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [q, salaryMin, category, jobType, classification, location]);
 
   function handleSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -217,7 +218,7 @@ export default function JobsPage() {
             Candidate registration, search, and applications are always free.
           </p>
 
-          <form onSubmit={handleSearch} className="mt-5 grid w-full min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <form onSubmit={handleSearch} className="mt-5 grid w-full min-w-0 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
             <div className="flex items-center gap-2 rounded-lg border border-[#E2E6E3] px-3 py-2">
               <Search className="h-4 w-4 text-[#5C6460]" />
               <input
@@ -272,18 +273,6 @@ export default function JobsPage() {
             </select>
 
             <select
-              value={workMode}
-              onChange={(e) => setWorkMode(e.target.value)}
-              className="w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm focus:outline-none"
-            >
-              <option value="">All Modes</option>
-              {WORK_MODES.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-            <select
               value={classification}
               onChange={(e) => setClassification(e.target.value)}
               className="w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm focus:outline-none"
@@ -292,20 +281,19 @@ export default function JobsPage() {
               <option value="hot">Hot Jobs</option>
               <option value="normal">Normal Jobs</option>
             </select>
-            <input
-              type="number"
-              min={0}
+            <select
               value={salaryMin}
               onChange={(e) => setSalaryMin(e.target.value)}
-              placeholder="Min Salary (INR / yr)"
               className="w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="w-full rounded-lg bg-[#079B55] px-4 py-2 text-sm font-semibold text-white hover:bg-[#056B3C]"
             >
-              Search
-            </button>
+              <option value="">Min Salary (LPA)</option>
+              <option value="300000">3+ LPA</option>
+              <option value="500000">5+ LPA</option>
+              <option value="800000">8+ LPA</option>
+              <option value="1200000">12+ LPA</option>
+              <option value="1800000">18+ LPA</option>
+              <option value="2500000">25+ LPA</option>
+            </select>
           </form>
         </div>
 
@@ -344,6 +332,8 @@ export default function JobsPage() {
                   typeof job.companyId === 'object' && job.companyId?.name
                     ? job.companyId.name
                     : job.companyName || 'Verified Employer';
+                const rawBranch = (job as unknown as { branchId?: { name?: string; location?: string } }).branchId;
+                const branchLabel = rawBranch && typeof rawBranch === 'object' && rawBranch.name ? rawBranch.name : null;
                 const isApplied = appliedIds.has(job._id);
                 const isSaved = savedIds.has(job._id);
 
@@ -355,7 +345,10 @@ export default function JobsPage() {
                     <div>
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <span className="text-xs font-medium text-[#5C6460]">{companyName}</span>
+                          <span className="text-xs font-medium text-[#5C6460]">
+                            {companyName}
+                            {branchLabel ? ` • ${branchLabel}` : ''}
+                          </span>
                           <h2 className="mt-0.5 text-lg font-semibold text-[#151515]">
                             {job.title}
                           </h2>

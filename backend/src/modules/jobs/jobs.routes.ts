@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { jobCreateSchema, jobDecisionSchema } from '@essprout/schemas';
 import { JOB_TRANSITIONS } from '@essprout/constants';
-import { PERMISSIONS } from '@essprout/permissions';
+import { PERMISSIONS, hasPermission } from '@essprout/permissions';
 import type { JobStatus } from '@essprout/types';
 import { JobModel } from '../../database/models/Job.js';
 import { CompanyModel } from '../../database/models/Company.js';
+import { CompanyBranchModel } from '../../database/models/CompanyBranch.js';
 import { JobApprovalModel } from '../../database/models/EmployerExtras.js';
 import { LocationModel } from '../../database/models/Location.js';
 import {
@@ -16,6 +17,7 @@ import {
 import { assertValidTransition } from '../../services/transition.service.js';
 import { recordAuditLog } from '../../services/audit.service.js';
 import { dispatchNotification } from '../../services/notification.service.js';
+import { getAuthorizedCompanyBranchIds } from '../../services/rbac.service.js';
 
 export const jobsRouter = Router();
 
@@ -77,6 +79,7 @@ jobsRouter.get('/', async (req, res, next) => {
     const [items, total] = await Promise.all([
       JobModel.find(filter)
         .populate('companyId', 'name logoUrl location')
+        .populate('branchId', 'name code location')
         .sort({ isFeatured: -1, createdAt: -1 })
         .skip((pageNum - 1) * limitNum)
         .limit(limitNum)
@@ -116,17 +119,114 @@ jobsRouter.get('/locations', async (_req, res, next) => {
 jobsRouter.get(
   '/company',
   authenticate,
-  authorizeRoles('company_owner', 'employer_hr'),
+  authorizeRoles(
+    'company_owner',
+    'employer_hr',
+    'recruitment_manager',
+    'hr_head',
+    'hr_operations_manager'
+  ),
   async (req: AuthenticatedRequest, res, next) => {
     try {
       if (!req.user?.companyId) {
         res.status(400).json({ success: false, message: 'Company context required' });
         return;
       }
-      const jobs = await JobModel.find({ companyId: req.user.companyId, isDeleted: false })
+      const authorizedBranches = await getAuthorizedCompanyBranchIds(req.user);
+      if (authorizedBranches !== null && authorizedBranches.length === 0) {
+        res.json({ success: true, message: 'Company jobs fetched', data: [] });
+        return;
+      }
+
+      const filter: Record<string, unknown> = {
+        companyId: req.user.companyId,
+        isDeleted: false,
+      };
+      if (authorizedBranches !== null) {
+        filter.branchId = { $in: authorizedBranches };
+      }
+      if (req.query.branchId) {
+        const requestedBranchId = String(req.query.branchId);
+        if (authorizedBranches !== null && !authorizedBranches.includes(requestedBranchId)) {
+          res.status(403).json({ success: false, message: 'Forbidden: branch outside your scope' });
+          return;
+        }
+        filter.branchId = requestedBranchId;
+      }
+      if (req.query.status) {
+        filter.status = String(req.query.status);
+      }
+
+      const jobs = await JobModel.find(filter)
+        .populate('branchId', 'name code location hrManagerId')
+        .populate('createdBy', 'name email role')
+        .populate('reviewedBy', 'name email role')
+        .populate('approvedBy', 'name email role')
+        .populate('rejectedBy', 'name email role')
+        .populate('publishedBy', 'name email role')
         .sort({ createdAt: -1 })
         .lean();
       res.json({ success: true, message: 'Company jobs fetched', data: jobs });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+jobsRouter.get(
+  '/company/summary',
+  authenticate,
+  authorizeRoles(
+    'company_owner',
+    'employer_hr',
+    'recruitment_manager',
+    'hr_head',
+    'hr_operations_manager'
+  ),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      if (!req.user?.companyId) {
+        res.status(400).json({ success: false, message: 'Company context required' });
+        return;
+      }
+      const authorizedBranches = await getAuthorizedCompanyBranchIds(req.user);
+      if (authorizedBranches !== null && authorizedBranches.length === 0) {
+        res.json({
+          success: true,
+          message: 'Company job summary fetched',
+          data: {
+            total: 0,
+            draft: 0,
+            pendingApproval: 0,
+            approved: 0,
+            published: 0,
+            rejected: 0,
+            paused: 0,
+            closed: 0,
+          },
+        });
+        return;
+      }
+      const filter: Record<string, unknown> = { companyId: req.user.companyId, isDeleted: false };
+      if (authorizedBranches !== null) {
+        filter.branchId = { $in: authorizedBranches };
+      }
+      const jobs = await JobModel.find(filter).select('status').lean();
+      const countBy = (st: string) => jobs.filter((j) => j.status === st).length;
+      res.json({
+        success: true,
+        message: 'Company job summary fetched',
+        data: {
+          total: jobs.length,
+          draft: countBy('draft'),
+          pendingApproval: countBy('pending_approval'),
+          approved: countBy('approved'),
+          published: countBy('published'),
+          rejected: countBy('rejected'),
+          paused: countBy('paused'),
+          closed: countBy('closed'),
+        },
+      });
     } catch (err) {
       next(err);
     }
@@ -137,6 +237,7 @@ jobsRouter.get('/:id', async (req, res, next) => {
   try {
     const job = await JobModel.findOne({ _id: req.params.id, isDeleted: false })
       .populate('companyId', 'name logoUrl location industry website')
+      .populate('branchId', 'name code location')
       .lean();
     if (!job || job.status !== 'published') {
       res.status(404).json({ success: false, message: 'Job not found' });
@@ -160,20 +261,95 @@ jobsRouter.post(
         return;
       }
 
+      const authorizedBranches = await getAuthorizedCompanyBranchIds(req.user);
+      let resolvedBranchId = parsed.branchId;
+
+      if (resolvedBranchId) {
+        const branch = await CompanyBranchModel.findOne({
+          _id: resolvedBranchId,
+          companyId: req.user.companyId,
+        }).lean();
+        if (!branch) {
+          res.status(404).json({ success: false, message: 'Branch not found for this company' });
+          return;
+        }
+        if (authorizedBranches !== null && !authorizedBranches.includes(resolvedBranchId)) {
+          res.status(403).json({
+            success: false,
+            message: 'Forbidden: cannot create vacancy for an unassigned branch',
+          });
+          return;
+        }
+      } else if (authorizedBranches !== null) {
+        if (authorizedBranches.length === 0) {
+          res.status(403).json({
+            success: false,
+            message: 'Forbidden: no branch assigned to your account',
+          });
+          return;
+        }
+        resolvedBranchId = authorizedBranches[0];
+      }
+
+      const requestedStatus = parsed.status ?? 'pending_approval';
+      const canApprove = hasPermission(req.user.role, PERMISSIONS.APPROVE_JOBS);
+
+      if (['approved', 'published'].includes(requestedStatus) && !canApprove) {
+        res.status(403).json({
+          success: false,
+          message:
+            'HR employees cannot approve or publish vacancies without HR Manager approval',
+        });
+        return;
+      }
+
+      if (requestedStatus === 'published') {
+        const company = await CompanyModel.findById(req.user.companyId).lean();
+        if (!company || company.verificationStatus !== 'approved') {
+          res.status(403).json({
+            success: false,
+            message: 'Unapproved employers cannot publish jobs until platform verification is approved',
+          });
+          return;
+        }
+      }
+
+      const now = new Date();
       const job = await JobModel.create({
         ...parsed,
+        branchId: resolvedBranchId,
         hiringChannel: 'direct',
         companyId: req.user.companyId,
         createdBy: req.user.id,
-        status: parsed.status ?? 'pending_approval',
+        status: requestedStatus,
+        reviewedBy: ['approved', 'published'].includes(requestedStatus) ? req.user.id : undefined,
+        reviewedAt: ['approved', 'published'].includes(requestedStatus) ? now : undefined,
+        approvedBy: ['approved', 'published'].includes(requestedStatus) ? req.user.id : undefined,
+        publishedBy: requestedStatus === 'published' ? req.user.id : undefined,
+        publishedAt: requestedStatus === 'published' ? now : undefined,
+        statusHistory: [
+          {
+            status: requestedStatus,
+            actorId: req.user.id,
+            remarks:
+              requestedStatus === 'draft'
+                ? 'Vacancy saved as draft'
+                : requestedStatus === 'published'
+                  ? 'Vacancy created and published'
+                  : requestedStatus === 'approved'
+                    ? 'Vacancy created and approved'
+                    : 'Vacancy submitted for approval',
+            timestamp: now,
+          },
+        ],
       });
 
       await recordAuditLog({
         actorId: req.user.id,
-        action: job.status === 'draft' ? 'JOB_SAVED_DRAFT' : 'JOB_CREATED_PENDING_APPROVAL',
+        action: job.status === 'draft' ? 'JOB_SAVED_DRAFT' : 'JOB_CREATED',
         targetType: 'Job',
         targetId: job.id,
-        metadata: { companyId: req.user.companyId },
+        metadata: { companyId: req.user.companyId, branchId: resolvedBranchId, status: job.status },
       });
 
       res.status(201).json({
@@ -181,7 +357,11 @@ jobsRouter.post(
         message:
           job.status === 'draft'
             ? 'Job saved as draft'
-            : 'Job submitted for Company Owner approval',
+            : job.status === 'published'
+              ? 'Job created and published'
+              : job.status === 'approved'
+                ? 'Job created and approved'
+                : 'Job submitted for HR Manager approval',
         data: job,
       });
     } catch (err) {
@@ -205,7 +385,31 @@ jobsRouter.put(
         res.status(403).json({ success: false, message: 'Forbidden: cannot edit another company job' });
         return;
       }
+      const authorizedBranches = await getAuthorizedCompanyBranchIds(req.user!);
+      if (
+        authorizedBranches !== null &&
+        (!job.branchId || !authorizedBranches.includes(job.branchId.toString()))
+      ) {
+        res.status(403).json({
+          success: false,
+          message: 'Forbidden: cannot edit vacancy outside your assigned branch',
+        });
+        return;
+      }
+
       const parsed = jobCreateSchema.partial().parse(req.body);
+      if (parsed.branchId && authorizedBranches !== null && !authorizedBranches.includes(parsed.branchId)) {
+        res.status(403).json({ success: false, message: 'Forbidden: cannot move vacancy to unassigned branch' });
+        return;
+      }
+      const canApprove = hasPermission(req.user!.role, PERMISSIONS.APPROVE_JOBS);
+      if (parsed.status && ['approved', 'published'].includes(parsed.status) && !canApprove) {
+        res.status(403).json({
+          success: false,
+          message: 'HR employees cannot approve or publish vacancies directly',
+        });
+        return;
+      }
       Object.assign(job, parsed);
       await job.save();
 
@@ -217,6 +421,59 @@ jobsRouter.put(
       });
 
       res.json({ success: true, message: 'Job updated', data: job });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+jobsRouter.patch(
+  '/:id/submit',
+  authenticate,
+  requirePermission(PERMISSIONS.CREATE_JOBS),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const job = await JobModel.findOne({ _id: req.params.id, isDeleted: false });
+      if (!job) {
+        res.status(404).json({ success: false, message: 'Job not found' });
+        return;
+      }
+      if (job.companyId.toString() !== req.user?.companyId) {
+        res.status(403).json({ success: false, message: 'Forbidden: cannot submit another company job' });
+        return;
+      }
+      const authorizedBranches = await getAuthorizedCompanyBranchIds(req.user!);
+      if (
+        authorizedBranches !== null &&
+        (!job.branchId || !authorizedBranches.includes(job.branchId.toString()))
+      ) {
+        res.status(403).json({
+          success: false,
+          message: 'Forbidden: cannot submit vacancy outside your assigned branch',
+        });
+        return;
+      }
+      assertValidTransition(JOB_TRANSITIONS, job.status, 'pending_approval', 'job');
+      const beforeStatus = job.status;
+      job.status = 'pending_approval';
+      job.statusHistory.push({
+        status: 'pending_approval',
+        actorId: req.user!.id as unknown as typeof job.createdBy,
+        remarks: typeof req.body?.remarks === 'string' ? req.body.remarks : 'Submitted for approval',
+        timestamp: new Date(),
+      });
+      await job.save();
+
+      await recordAuditLog({
+        actorId: req.user!.id,
+        action: 'JOB_SUBMITTED_FOR_APPROVAL',
+        targetType: 'Job',
+        targetId: job.id,
+        beforeSummary: { status: beforeStatus },
+        afterSummary: { status: 'pending_approval' },
+      });
+
+      res.json({ success: true, message: 'Job submitted for HR Manager approval', data: job });
     } catch (err) {
       next(err);
     }
@@ -236,21 +493,39 @@ jobsRouter.patch(
         return;
       }
 
-      // Company Owners can only approve/reject jobs belonging to their own company
-      if (
-        req.user!.role === 'company_owner' &&
-        job.companyId.toString() !== req.user!.companyId
-      ) {
-        res.status(403).json({ success: false, message: 'Cannot act on jobs of another company' });
+      if (!['admin', 'super_admin'].includes(req.user!.role)) {
+        if (job.companyId.toString() !== req.user!.companyId) {
+          res.status(403).json({ success: false, message: 'Cannot act on jobs of another company' });
+          return;
+        }
+        const authorizedBranches = await getAuthorizedCompanyBranchIds(req.user!);
+        if (
+          authorizedBranches !== null &&
+          (!job.branchId || !authorizedBranches.includes(job.branchId.toString()))
+        ) {
+          res.status(403).json({
+            success: false,
+            message: 'Forbidden: cannot act on vacancies outside your assigned branch',
+          });
+          return;
+        }
+      }
+
+      if (parsed.action === 'publish' && !['approved', 'paused'].includes(job.status)) {
+        res.status(400).json({
+          success: false,
+          message: 'Only approved vacancies can be published',
+        });
         return;
       }
 
       const targetStatusMap: Record<
-        'submit' | 'approve' | 'reject' | 'pause' | 'expire' | 'close',
+        'submit' | 'approve' | 'publish' | 'reject' | 'pause' | 'expire' | 'close',
         JobStatus
       > = {
         submit: 'pending_approval',
-        approve: 'published',
+        approve: parsed.approveOnly ? 'approved' : 'published',
+        publish: 'published',
         reject: 'rejected',
         pause: 'paused',
         expire: 'expired',
@@ -277,13 +552,35 @@ jobsRouter.patch(
       assertValidTransition(JOB_TRANSITIONS, job.status, targetStatus, 'job');
 
       const beforeStatus = job.status;
+      const now = new Date();
       job.status = targetStatus;
+      if (['approved', 'published', 'rejected'].includes(targetStatus)) {
+        job.reviewedBy = req.user!.id as unknown as typeof job.reviewedBy;
+        job.reviewedAt = now;
+      }
+      if (targetStatus === 'approved') {
+        job.approvedBy = req.user!.id as unknown as typeof job.approvedBy;
+      }
       if (targetStatus === 'published') {
         job.approvedBy = job.approvedBy ?? (req.user!.id as unknown as typeof job.approvedBy);
+        job.publishedBy = req.user!.id as unknown as typeof job.publishedBy;
+        job.publishedAt = now;
+      }
+      if (targetStatus === 'rejected') {
+        job.rejectedBy = req.user!.id as unknown as typeof job.rejectedBy;
       }
       if (parsed.reason) {
-        job.rejectionReason = parsed.reason;
+        job.approvalRemarks = parsed.reason;
+        if (targetStatus === 'rejected') {
+          job.rejectionReason = parsed.reason;
+        }
       }
+      job.statusHistory.push({
+        status: targetStatus,
+        actorId: req.user!.id as unknown as typeof job.createdBy,
+        remarks: parsed.reason,
+        timestamp: now,
+      });
       await job.save();
 
       await JobApprovalModel.create({

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import {
+  companyBranchCreateSchema,
   companyCreateSchema,
   companyVerificationSchema,
   createHrAccountSchema,
@@ -15,6 +16,7 @@ import { PERMISSIONS } from '@essprout/permissions';
 import { normalizeIndianPhone } from '@essprout/utils';
 import { z } from 'zod';
 import { CompanyModel } from '../../database/models/Company.js';
+import { CompanyBranchModel } from '../../database/models/CompanyBranch.js';
 import { EmployerDocumentModel, EmployerUserModel } from '../../database/models/EmployerExtras.js';
 import { CandidateSubmission } from '../../database/models/ManagedRecruitment.js';
 import { RecruitmentRequestModel } from '../../database/models/RecruitmentRequest.js';
@@ -34,6 +36,7 @@ import {
 import { assertValidTransition } from '../../services/transition.service.js';
 import { recordAuditLog } from '../../services/audit.service.js';
 import { dispatchNotification } from '../../services/notification.service.js';
+import { getAuthorizedCompanyBranchIds } from '../../services/rbac.service.js';
 
 export const companiesRouter = Router();
 
@@ -118,6 +121,21 @@ companiesRouter.get(
         NotificationModel.countDocuments({ userId: req.user!.id, isRead: false }),
       ]);
 
+      const branchesRaw = await CompanyBranchModel.find({ companyId: cid, isActive: true })
+        .populate('hrManagerId', 'fullName email role')
+        .sort({ createdAt: -1 })
+        .lean();
+
+      const branches = await Promise.all(
+        branchesRaw.map(async (b) => {
+          const [vacanciesCount, applicationsCount] = await Promise.all([
+            JobModel.countDocuments({ companyId: cid, branchId: b._id, isDeleted: false }),
+            ApplicationModel.countDocuments({ companyId: cid, branchId: b._id }),
+          ]);
+          return { ...b, vacanciesCount, applicationsCount };
+        })
+      );
+
       const pendingInvoicesINR = invoices.reduce(
         (acc, inv) => acc + Math.max(0, inv.totalINR - inv.paidINR),
         0
@@ -128,6 +146,7 @@ companiesRouter.get(
         message: 'Company overview fetched',
         data: {
           company,
+          branches,
           totalJobs,
           activeVacancies,
           pendingJobApprovals,
@@ -253,6 +272,126 @@ companiesRouter.put(
 );
 
 companiesRouter.get(
+  '/branches',
+  authenticate,
+  authorizeRoles('company_owner', 'employer_hr', 'recruitment_manager', 'hr_head', 'hr_operations_manager', 'super_admin', 'admin'),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const authorizedBranchIds = await getAuthorizedCompanyBranchIds(req.user!);
+      const filter: Record<string, unknown> = { isActive: true };
+      if (req.user!.companyId) filter.companyId = req.user!.companyId;
+      if (authorizedBranchIds !== null) {
+        filter._id = { $in: authorizedBranchIds };
+      }
+
+      const branches = await CompanyBranchModel.find(filter)
+        .populate('hrManagerId', 'fullName email role')
+        .sort({ createdAt: -1 })
+        .lean();
+
+      const enriched = await Promise.all(
+        branches.map(async (b) => {
+          const [vacanciesCount, publishedCount, applicationsCount] = await Promise.all([
+            JobModel.countDocuments({ branchId: b._id, isDeleted: false }),
+            JobModel.countDocuments({ branchId: b._id, status: 'published', isDeleted: false }),
+            ApplicationModel.countDocuments({ branchId: b._id }),
+          ]);
+          return { ...b, vacanciesCount, publishedCount, applicationsCount };
+        })
+      );
+
+      res.json({ success: true, message: 'Company branches fetched', data: enriched });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+companiesRouter.post(
+  '/branches',
+  authenticate,
+  authorizeRoles('company_owner'),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      if (!req.user?.companyId) {
+        res.status(400).json({ success: false, message: 'Register your company before adding branches' });
+        return;
+      }
+      const parsed = companyBranchCreateSchema.parse(req.body);
+      const branch = await CompanyBranchModel.create({
+        ...parsed,
+        code: parsed.code.toUpperCase(),
+        companyId: req.user.companyId,
+      });
+
+      if (parsed.hrManagerId) {
+        await UserModel.findByIdAndUpdate(parsed.hrManagerId, {
+          companyId: req.user.companyId,
+          $addToSet: { assignedBranchIds: branch._id },
+        });
+      }
+
+      await recordAuditLog({
+        actorId: req.user.id,
+        action: 'COMPANY_BRANCH_CREATED',
+        targetType: 'CompanyBranch',
+        targetId: branch.id,
+        metadata: { companyId: req.user.companyId, code: branch.code },
+      });
+
+      res.status(201).json({ success: true, message: 'Branch created', data: branch });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+companiesRouter.patch(
+  '/branches/:branchId/assign-manager',
+  authenticate,
+  authorizeRoles('company_owner'),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const { hrManagerId } = z.object({ hrManagerId: z.string().min(1) }).parse(req.body);
+      const branch = await CompanyBranchModel.findOne({
+        _id: req.params.branchId,
+        companyId: req.user!.companyId,
+      });
+      if (!branch) {
+        res.status(404).json({ success: false, message: 'Branch not found' });
+        return;
+      }
+
+      const manager = await UserModel.findOne({ _id: hrManagerId, isDeleted: false });
+      if (!manager) {
+        res.status(404).json({ success: false, message: 'HR Manager user not found' });
+        return;
+      }
+
+      branch.hrManagerId = manager._id;
+      await branch.save();
+
+      await UserModel.findByIdAndUpdate(manager._id, {
+        companyId: req.user!.companyId,
+        $addToSet: { assignedBranchIds: branch._id },
+      });
+
+      await recordAuditLog({
+        actorId: req.user!.id,
+        action: 'BRANCH_HR_MANAGER_ASSIGNED',
+        targetType: 'CompanyBranch',
+        targetId: branch.id,
+        metadata: { hrManagerId: manager.id },
+      });
+
+      res.json({ success: true, message: 'HR Manager assigned to branch', data: branch });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+companiesRouter.get(
   '/hr-accounts',
   authenticate,
   requirePermission(PERMISSIONS.MANAGE_HR_ACCOUNTS),
@@ -264,10 +403,12 @@ companiesRouter.get(
       }
       const hrUsers = await UserModel.find({
         companyId: req.user.companyId,
-        role: 'employer_hr',
+        role: { $in: ['employer_hr', 'recruitment_manager'] },
         isDeleted: false,
       })
         .select('-passwordHash -refreshTokenHash -otpCode')
+        .populate('branchId', 'name code location')
+        .populate('assignedBranchIds', 'name code location')
         .sort({ createdAt: -1 })
         .lean();
 
@@ -301,16 +442,26 @@ companiesRouter.post(
         email: parsed.email.toLowerCase(),
         phone: normalizeIndianPhone(parsed.phone),
         passwordHash,
-        role: 'employer_hr',
+        role: parsed.role,
         companyId: req.user.companyId,
+        branchId: parsed.branchId,
+        assignedBranchIds: parsed.assignedBranchIds ?? (parsed.branchId ? [parsed.branchId] : []),
         isVerified: true,
         isActive: true,
       });
 
+      if (parsed.role === 'recruitment_manager' && (parsed.assignedBranchIds?.length || parsed.branchId)) {
+        const bIds = parsed.assignedBranchIds?.length ? parsed.assignedBranchIds : [parsed.branchId!];
+        await CompanyBranchModel.updateMany(
+          { _id: { $in: bIds }, companyId: req.user.companyId },
+          { hrManagerId: hrUser._id }
+        );
+      }
+
       await EmployerUserModel.create({
         companyId: req.user.companyId,
         userId: hrUser._id,
-        role: 'employer_hr',
+        role: parsed.role === 'employer_hr' ? 'employer_hr' : 'company_owner',
       });
 
       await recordAuditLog({
@@ -318,7 +469,7 @@ companiesRouter.post(
         action: 'HR_ACCOUNT_CREATED',
         targetType: 'User',
         targetId: hrUser.id,
-        metadata: { companyId: req.user.companyId },
+        metadata: { companyId: req.user.companyId, role: parsed.role, branchId: parsed.branchId },
       });
 
       res.status(201).json({
@@ -331,6 +482,8 @@ companiesRouter.post(
           phone: hrUser.phone,
           role: hrUser.role,
           companyId: hrUser.companyId?.toString(),
+          branchId: hrUser.branchId?.toString(),
+          assignedBranchIds: hrUser.assignedBranchIds.map((b) => b.toString()),
         },
       });
     } catch (err) {

@@ -458,9 +458,34 @@ function getNavItems(user: PortalSessionUser): NavItem[] {
 
   const isManager = isInternalHrManager(user.role);
   const homePath = isManager ? '/hr-manager/dashboard' : '/hr/dashboard';
+  const hasCompanyBranches = Boolean(user.companyId);
 
   return [
     { name: 'Overview', href: homePath, icon: Layers, allowed: true },
+    {
+      name: 'Branch Vacancies',
+      href: '/employer/job-postings',
+      icon: Briefcase,
+      allowed: isManager && hasCompanyBranches && userHasPermission(user, PERMISSIONS.CREATE_JOBS),
+    },
+    {
+      name: 'Vacancy Approvals',
+      href: '/employer/job-approvals',
+      icon: CheckCircle2,
+      allowed: isManager && hasCompanyBranches && userHasPermission(user, PERMISSIONS.APPROVE_JOBS),
+    },
+    {
+      name: 'Branch Applications',
+      href: '/employer/applications',
+      icon: FileText,
+      allowed: isManager && hasCompanyBranches,
+    },
+    {
+      name: 'Branch Interviews',
+      href: '/employer/interviews',
+      icon: Calendar,
+      allowed: isManager && hasCompanyBranches,
+    },
     {
       name: 'Employees & Org',
       href: '/internal/employees',
@@ -987,7 +1012,10 @@ function App() {
             path="/employer/job-postings"
             element={
               <RoleGuard
-                allowed={isEmployer && userHasPermission(user, PERMISSIONS.CREATE_JOBS)}
+                allowed={
+                  (isEmployer || (isManager && Boolean(user.companyId))) &&
+                  userHasPermission(user, PERMISSIONS.CREATE_JOBS)
+                }
                 fallback={defaultRoute}
               >
                 <JobPostingsView
@@ -1000,7 +1028,10 @@ function App() {
             path="/employer/job-approvals"
             element={
               <RoleGuard
-                allowed={isEmployer && userHasPermission(user, PERMISSIONS.APPROVE_JOBS)}
+                allowed={
+                  (isEmployer || (isManager && Boolean(user.companyId))) &&
+                  userHasPermission(user, PERMISSIONS.APPROVE_JOBS)
+                }
                 fallback={defaultRoute}
               >
                 <JobPostingsView canApprove />
@@ -1010,7 +1041,10 @@ function App() {
           <Route
             path="/employer/applications"
             element={
-              <RoleGuard allowed={isEmployer} fallback={defaultRoute}>
+              <RoleGuard
+                allowed={isEmployer || (isManager && Boolean(user.companyId))}
+                fallback={defaultRoute}
+              >
                 <ApplicationsView />
               </RoleGuard>
             }
@@ -1018,7 +1052,10 @@ function App() {
           <Route
             path="/employer/interviews"
             element={
-              <RoleGuard allowed={isEmployer} fallback={defaultRoute}>
+              <RoleGuard
+                allowed={isEmployer || (isManager && Boolean(user.companyId))}
+                fallback={defaultRoute}
+              >
                 <InterviewsOutcomesView />
               </RoleGuard>
             }

@@ -5,6 +5,7 @@ export interface IApplication extends Document {
   jobId: mongoose.Types.ObjectId;
   candidateId: mongoose.Types.ObjectId;
   companyId: mongoose.Types.ObjectId;
+  branchId?: mongoose.Types.ObjectId;
   hiringChannel: HiringChannel;
   status: ApplicationStatus;
   coverNote?: string;
@@ -31,6 +32,7 @@ const ApplicationSchema = new Schema<IApplication>(
     jobId: { type: Schema.Types.ObjectId, ref: 'Job', required: true, index: true },
     candidateId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     companyId: { type: Schema.Types.ObjectId, ref: 'Company', required: true, index: true },
+    branchId: { type: Schema.Types.ObjectId, ref: 'CompanyBranch', index: true },
     hiringChannel: { type: String, enum: ['direct', 'managed'], default: 'direct', index: true },
     status: {
       type: String,

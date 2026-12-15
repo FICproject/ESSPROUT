@@ -56,6 +56,8 @@ export interface AuthUser {
   roles?: UserRole[];
   permissions?: string[];
   companyId?: string;
+  branchId?: string;
+  assignedBranchIds?: string[];
   userType?: UserCategory;
   portal?: PortalTarget;
   dashboardRoute?: string;
@@ -79,6 +81,7 @@ export type HiringChannel = 'direct' | 'managed';
 export type JobClassification = 'normal' | 'hot';
 export type JobStatus =
   | 'pending_approval'
+  | 'approved'
   | 'published'
   | 'rejected'
   | 'paused'
@@ -99,6 +102,8 @@ export interface JobSummary {
   qualification?: string;
   location: string;
   locationId?: string;
+  branchId?: string;
+  branchName?: string;
   jobType: JobType;
   workMode: WorkMode | string;
   classification: JobClassification;
@@ -133,6 +138,8 @@ export interface CompanySummary {
   size?: string;
   location: string;
   locationId?: string;
+  branchId?: string;
+  branchName?: string;
   address?: string;
   ownerId: string;
   verificationStatus: CompanyVerificationStatus;

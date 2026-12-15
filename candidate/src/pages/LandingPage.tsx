@@ -13,6 +13,7 @@ import {
 import { JOB_CATEGORIES } from '@essprout/constants';
 import type { JobSummary } from '@essprout/types';
 import { RoleSelectionModal } from '../components/RoleSelectionModal';
+import { HotJobsModal } from '../components/HotJobsModal';
 import { getSession } from '../lib/api';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
@@ -28,6 +29,9 @@ export default function LandingPage() {
     const session = getSession();
     return !existingRole && !session?.accessToken;
   });
+  const [showHotJobsModal, setShowHotJobsModal] = useState(false);
+  const [hotJobsLoading, setHotJobsLoading] = useState(true);
+  const [hotJobsError, setHotJobsError] = useState<string | null>(null);
   const [locations, setLocations] = useState<string[]>([]);
   const [hotJobs, setHotJobs] = useState<JobSummary[]>([]);
   const [latestJobs, setLatestJobs] = useState<JobSummary[]>([]);
@@ -50,12 +54,21 @@ export default function LandingPage() {
       })
       .catch(() => { });
 
-    fetch(`${API_URL}/jobs?classification=hot&limit=4`)
+    setHotJobsLoading(true);
+    setHotJobsError(null);
+    fetch(`${API_URL}/jobs?classification=hot&limit=3`)
       .then((r) => r.json())
       .then((res) => {
-        if (res?.success && Array.isArray(res.data)) setHotJobs(res.data);
+        if (res?.success && Array.isArray(res.data)) {
+          setHotJobs(res.data);
+        } else {
+          setHotJobsError('Unable to load hot jobs right now.');
+        }
       })
-      .catch(() => { });
+      .catch(() => {
+        setHotJobsError('Unable to load hot jobs right now.');
+      })
+      .finally(() => setHotJobsLoading(false));
 
     fetch(`${API_URL}/jobs?limit=6`)
       .then((r) => r.json())
@@ -66,13 +79,26 @@ export default function LandingPage() {
   }, []);
 
   useEffect(() => {
-    if (showRoleModal) {
+    if (showRoleModal || showHotJobsModal) {
       document.body.style.overflow = 'hidden';
       return () => {
         document.body.style.overflow = '';
       };
     }
     document.body.style.overflow = '';
+  }, [showRoleModal, showHotJobsModal]);
+
+  useEffect(() => {
+    if (showRoleModal) return;
+    const role = localStorage.getItem('essprout_entry_role');
+    const alreadyShown = sessionStorage.getItem('essprout_hot_jobs_popup_seen');
+    if (role === 'employer' || alreadyShown) return;
+
+    const timer = setTimeout(() => {
+      sessionStorage.setItem('essprout_hot_jobs_popup_seen', '1');
+      setShowHotJobsModal(true);
+    }, 500);
+    return () => clearTimeout(timer);
   }, [showRoleModal]);
 
   const handleSelectJobSeeker = () => {
@@ -86,12 +112,30 @@ export default function LandingPage() {
     navigate('/employer/register');
   };
 
+  const handleCancelHotJobs = () => {
+    setShowHotJobsModal(false);
+  };
+
+  const handleViewAllHotJobs = () => {
+    setShowHotJobsModal(false);
+    navigate('/jobs?classification=hot');
+  };
+
   return (
     <div className="min-h-screen bg-white text-[#151515]">
       {showRoleModal && (
         <RoleSelectionModal
           onSelectJobSeeker={handleSelectJobSeeker}
           onSelectEmployer={handleSelectEmployer}
+        />
+      )}
+      {showHotJobsModal && (
+        <HotJobsModal
+          jobs={hotJobs}
+          loading={hotJobsLoading}
+          error={hotJobsError}
+          onCancel={handleCancelHotJobs}
+          onViewAll={handleViewAllHotJobs}
         />
       )}
       {/* Header */}

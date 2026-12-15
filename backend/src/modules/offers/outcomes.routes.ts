@@ -14,6 +14,7 @@ import {
 import type { RequestWithId } from '../../middleware/requestId.middleware.js';
 import { recordAuditLog } from '../../services/audit.service.js';
 import { dispatchNotification } from '../../services/notification.service.js';
+import { getAuthorizedCompanyBranchIds } from '../../services/rbac.service.js';
 
 export const offersRouter = Router();
 export const placementsRouter = Router();
@@ -53,12 +54,22 @@ offersRouter.post(
           res.status(404).json({ success: false, message: 'Application not found' });
           return;
         }
-        if (
-          ['company_owner', 'employer_hr'].includes(req.user!.role) &&
-          app.companyId.toString() !== req.user?.companyId
-        ) {
-          res.status(403).json({ success: false, message: 'Forbidden: company scope mismatch' });
-          return;
+        if (req.user!.companyId) {
+          if (app.companyId.toString() !== req.user!.companyId) {
+            res.status(403).json({ success: false, message: 'Forbidden: company scope mismatch' });
+            return;
+          }
+          const authorizedBranches = await getAuthorizedCompanyBranchIds(req.user!);
+          if (
+            authorizedBranches !== null &&
+            (!app.branchId || !authorizedBranches.includes(app.branchId.toString()))
+          ) {
+            res.status(403).json({
+              success: false,
+              message: 'Forbidden: cannot release offer outside your assigned branch',
+            });
+            return;
+          }
         }
 
         const offer = await OfferModel.create({
@@ -194,10 +205,29 @@ offersRouter.get(
 offersRouter.get(
   '/company',
   authenticate,
-  authorizeRoles('company_owner', 'employer_hr'),
+  authorizeRoles(
+    'company_owner',
+    'employer_hr',
+    'recruitment_manager',
+    'hr_head',
+    'hr_operations_manager'
+  ),
   async (req: AuthenticatedRequest, res, next) => {
     try {
-      const offers = await OfferModel.find({ companyId: req.user!.companyId })
+      const authorizedBranches = await getAuthorizedCompanyBranchIds(req.user!);
+      if (authorizedBranches !== null && authorizedBranches.length === 0) {
+        res.json({ success: true, message: 'Company offers fetched', data: [] });
+        return;
+      }
+      const filter: Record<string, unknown> = { companyId: req.user!.companyId };
+      if (authorizedBranches !== null) {
+        const appIds = await ApplicationModel.find({
+          companyId: req.user!.companyId,
+          branchId: { $in: authorizedBranches },
+        }).distinct('_id');
+        filter.applicationId = { $in: appIds };
+      }
+      const offers = await OfferModel.find(filter)
         .populate('candidateId', 'fullName email')
         .sort({ createdAt: -1 })
         .lean();
@@ -300,8 +330,24 @@ placementsRouter.get(
   authorizeRoles('company_owner', 'employer_hr', ...INTERNAL_ROLES, 'super_admin'),
   async (req: AuthenticatedRequest, res, next) => {
     try {
-      const isEmployer = ['company_owner', 'employer_hr'].includes(req.user!.role);
-      const filter = isEmployer ? { companyId: req.user!.companyId } : {};
+      const isCompanyScoped = Boolean(req.user!.companyId) && req.user!.role !== 'super_admin';
+      const filter: Record<string, unknown> = isCompanyScoped
+        ? { companyId: req.user!.companyId }
+        : {};
+      if (isCompanyScoped) {
+        const authorizedBranches = await getAuthorizedCompanyBranchIds(req.user!);
+        if (authorizedBranches !== null) {
+          if (authorizedBranches.length === 0) {
+            res.json({ success: true, message: 'Placements fetched', data: [] });
+            return;
+          }
+          const appIds = await ApplicationModel.find({
+            companyId: req.user!.companyId,
+            branchId: { $in: authorizedBranches },
+          }).distinct('_id');
+          filter.applicationId = { $in: appIds };
+        }
+      }
       const placements = await PlacementModel.find(filter)
         .populate('candidateId', 'fullName email')
         .populate('companyId', 'name')
@@ -357,7 +403,15 @@ const verifyJoiningSchema = z.object({
 placementsRouter.patch(
   '/:id/verify-joining',
   authenticate,
-  authorizeRoles('company_owner', 'employer_hr', 'super_admin', 'hr_head', 'placement_executive'),
+  authorizeRoles(
+    'company_owner',
+    'employer_hr',
+    'recruitment_manager',
+    'super_admin',
+    'hr_head',
+    'hr_operations_manager',
+    'placement_executive'
+  ),
   async (req: AuthenticatedRequest & RequestWithId, res, next) => {
     try {
       const parsed = verifyJoiningSchema.parse(req.body);
@@ -366,12 +420,22 @@ placementsRouter.patch(
         res.status(404).json({ success: false, message: 'Placement not found' });
         return;
       }
-      if (
-        ['company_owner', 'employer_hr'].includes(req.user!.role) &&
-        placement.companyId?.toString() !== req.user?.companyId
-      ) {
-        res.status(403).json({ success: false, message: 'Forbidden: company scope mismatch' });
-        return;
+      if (req.user!.companyId && req.user!.role !== 'super_admin') {
+        if (placement.companyId?.toString() !== req.user!.companyId) {
+          res.status(403).json({ success: false, message: 'Forbidden: company scope mismatch' });
+          return;
+        }
+        const authorizedBranches = await getAuthorizedCompanyBranchIds(req.user!);
+        if (authorizedBranches !== null && placement.applicationId) {
+          const app = await ApplicationModel.findById(placement.applicationId).select('branchId').lean();
+          if (!app?.branchId || !authorizedBranches.includes(app.branchId.toString())) {
+            res.status(403).json({
+              success: false,
+              message: 'Forbidden: placement belongs to an unassigned branch',
+            });
+            return;
+          }
+        }
       }
 
       placement.employerVerificationEvidence = parsed.evidence;

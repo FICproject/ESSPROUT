@@ -3,8 +3,10 @@ import { z } from 'zod';
 import { INTERVIEW_TRANSITIONS } from '@essprout/constants';
 import { INTERNAL_ROLES } from '@essprout/permissions';
 import { ApplicationModel } from '../../database/models/Application.js';
+import { JobModel } from '../../database/models/Job.js';
 import { CandidateSubmission } from '../../database/models/ManagedRecruitment.js';
 import { Interview } from '../../database/models/Interview.js';
+import { getAuthorizedCompanyBranchIds } from '../../services/rbac.service.js';
 import {
   authenticate,
   authorizeRoles,
@@ -46,12 +48,22 @@ interviewsRouter.post(
           res.status(404).json({ success: false, message: 'Application not found' });
           return;
         }
-        if (
-          ['company_owner', 'employer_hr'].includes(req.user!.role) &&
-          app.companyId.toString() !== req.user?.companyId
-        ) {
-          res.status(403).json({ success: false, message: 'Forbidden: company scope mismatch' });
-          return;
+        if (req.user!.companyId) {
+          if (app.companyId.toString() !== req.user!.companyId) {
+            res.status(403).json({ success: false, message: 'Forbidden: company scope mismatch' });
+            return;
+          }
+          const authorizedBranches = await getAuthorizedCompanyBranchIds(req.user!);
+          if (
+            authorizedBranches !== null &&
+            (!app.branchId || !authorizedBranches.includes(app.branchId.toString()))
+          ) {
+            res.status(403).json({
+              success: false,
+              message: 'Forbidden: cannot schedule interview outside your assigned branch',
+            });
+            return;
+          }
         }
 
         const interview = await Interview.create({
@@ -199,16 +211,35 @@ interviewsRouter.get(
 interviewsRouter.get(
   '/company',
   authenticate,
-  authorizeRoles('company_owner', 'employer_hr'),
+  authorizeRoles(
+    'company_owner',
+    'employer_hr',
+    'recruitment_manager',
+    'hr_head',
+    'hr_operations_manager'
+  ),
   async (req: AuthenticatedRequest, res, next) => {
     try {
       if (!req.user?.companyId) {
         res.status(400).json({ success: false, message: 'Company context required' });
         return;
       }
-      const interviews = await Interview.find({ companyId: req.user.companyId })
+      const authorizedBranches = await getAuthorizedCompanyBranchIds(req.user);
+      if (authorizedBranches !== null && authorizedBranches.length === 0) {
+        res.json({ success: true, message: 'Company interviews fetched', data: [] });
+        return;
+      }
+      const filter: Record<string, unknown> = { companyId: req.user.companyId };
+      if (authorizedBranches !== null) {
+        const jobIds = await JobModel.find({
+          companyId: req.user.companyId,
+          branchId: { $in: authorizedBranches },
+        }).distinct('_id');
+        filter.jobId = { $in: jobIds };
+      }
+      const interviews = await Interview.find(filter)
         .populate('candidateId', 'fullName email phone')
-        .populate('jobId', 'title')
+        .populate('jobId', 'title branchId')
         .populate('requirementId', 'title')
         .sort({ scheduledAt: 1 })
         .lean();
@@ -257,12 +288,22 @@ interviewsRouter.patch(
         res.status(404).json({ success: false, message: 'Interview not found' });
         return;
       }
-      if (
-        ['company_owner', 'employer_hr'].includes(req.user!.role) &&
-        interview.companyId?.toString() !== req.user?.companyId
-      ) {
-        res.status(403).json({ success: false, message: 'Forbidden: company scope mismatch' });
-        return;
+      if (req.user!.companyId) {
+        if (interview.companyId?.toString() !== req.user!.companyId) {
+          res.status(403).json({ success: false, message: 'Forbidden: company scope mismatch' });
+          return;
+        }
+        const authorizedBranches = await getAuthorizedCompanyBranchIds(req.user!);
+        if (authorizedBranches !== null && interview.applicationId) {
+          const app = await ApplicationModel.findById(interview.applicationId).select('branchId').lean();
+          if (!app?.branchId || !authorizedBranches.includes(app.branchId.toString())) {
+            res.status(403).json({
+              success: false,
+              message: 'Forbidden: interview belongs to an unassigned branch',
+            });
+            return;
+          }
+        }
       }
 
       assertValidTransition(INTERVIEW_TRANSITIONS, interview.status, parsed.status, 'interview');
@@ -331,12 +372,22 @@ interviewsRouter.post(
         res.status(404).json({ success: false, message: 'Interview not found' });
         return;
       }
-      if (
-        ['company_owner', 'employer_hr'].includes(req.user!.role) &&
-        interview.companyId?.toString() !== req.user?.companyId
-      ) {
-        res.status(403).json({ success: false, message: 'Forbidden: company scope mismatch' });
-        return;
+      if (req.user!.companyId) {
+        if (interview.companyId?.toString() !== req.user!.companyId) {
+          res.status(403).json({ success: false, message: 'Forbidden: company scope mismatch' });
+          return;
+        }
+        const authorizedBranches = await getAuthorizedCompanyBranchIds(req.user!);
+        if (authorizedBranches !== null && interview.applicationId) {
+          const app = await ApplicationModel.findById(interview.applicationId).select('branchId').lean();
+          if (!app?.branchId || !authorizedBranches.includes(app.branchId.toString())) {
+            res.status(403).json({
+              success: false,
+              message: 'Forbidden: interview belongs to an unassigned branch',
+            });
+            return;
+          }
+        }
       }
 
       await dispatchNotification({
@@ -384,12 +435,22 @@ interviewsRouter.post(
         res.status(404).json({ success: false, message: 'Interview not found' });
         return;
       }
-      if (
-        ['company_owner', 'employer_hr'].includes(req.user!.role) &&
-        interview.companyId?.toString() !== req.user?.companyId
-      ) {
-        res.status(403).json({ success: false, message: 'Forbidden: company scope mismatch' });
-        return;
+      if (req.user!.companyId) {
+        if (interview.companyId?.toString() !== req.user!.companyId) {
+          res.status(403).json({ success: false, message: 'Forbidden: company scope mismatch' });
+          return;
+        }
+        const authorizedBranches = await getAuthorizedCompanyBranchIds(req.user!);
+        if (authorizedBranches !== null && interview.applicationId) {
+          const app = await ApplicationModel.findById(interview.applicationId).select('branchId').lean();
+          if (!app?.branchId || !authorizedBranches.includes(app.branchId.toString())) {
+            res.status(403).json({
+              success: false,
+              message: 'Forbidden: interview belongs to an unassigned branch',
+            });
+            return;
+          }
+        }
       }
 
       interview.feedbacks.push({

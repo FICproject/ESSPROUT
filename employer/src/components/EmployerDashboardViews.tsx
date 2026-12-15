@@ -117,6 +117,55 @@ export function EmployerDashboardView() {
           )}
         </div>
       </div>
+
+      <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-serif text-lg font-bold">Company Branches &amp; Recruitment Progress</h2>
+          <Link to="/employer/hr-management" className="text-xs font-semibold text-[#079B55] hover:underline">
+            Manage Branches &amp; HR Managers →
+          </Link>
+        </div>
+        {!overview?.branches || overview.branches.length === 0 ? (
+          <p className="mt-2 text-xs text-[#5C6460]">
+            No branches configured yet. Add branches and assign HR Managers in HR Management.
+          </p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#E2E6E3] text-[#5C6460] uppercase">
+                  <th className="px-3 py-2">Branch</th>
+                  <th className="px-3 py-2">Code</th>
+                  <th className="px-3 py-2">Location</th>
+                  <th className="px-3 py-2">Assigned HR Manager</th>
+                  <th className="px-3 py-2">Vacancies</th>
+                  <th className="px-3 py-2">Published</th>
+                  <th className="px-3 py-2">Applications</th>
+                </tr>
+              </thead>
+              <tbody>
+                {overview.branches.map((b: any) => (
+                  <tr key={b._id} className="border-b border-[#E2E6E3] last:border-0">
+                    <td className="px-3 py-2 font-semibold text-[#151515]">{b.name}</td>
+                    <td className="px-3 py-2 font-mono">{b.code}</td>
+                    <td className="px-3 py-2 text-[#5C6460]">{b.location}</td>
+                    <td className="px-3 py-2">
+                      {b.hrManager ? (
+                        <span>{b.hrManager.fullName} ({b.hrManager.email})</span>
+                      ) : (
+                        <span className="text-amber-700">Unassigned</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 font-medium">{b.totalVacancies ?? 0}</td>
+                    <td className="px-3 py-2 text-[#079B55] font-medium">{b.publishedVacancies ?? 0}</td>
+                    <td className="px-3 py-2 font-medium">{b.totalApplications ?? 0}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -290,29 +339,84 @@ export function CompanyProfileView({
 
 export function HrManagementView() {
   const [users, setUsers] = useState<any[]>([]);
-  const [form, setForm] = useState({ fullName: '', email: '', phone: '', password: '' });
+  const [branches, setBranches] = useState<any[]>([]);
+  const [branchForm, setBranchForm] = useState({ name: '', code: '', location: '', address: '' });
+  const [form, setForm] = useState({
+    fullName: '',
+    email: '',
+    phone: '',
+    password: '',
+    role: 'employer_hr' as 'employer_hr' | 'recruitment_manager',
+    branchId: '',
+  });
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
 
   const load = () => {
-    employerApi
-      .get('/companies/hr-accounts')
-      .then((res) => setUsers(res.data?.data ?? []))
-      .catch((err) => setError(err?.response?.data?.message || 'Failed to load HR users.'));
+    Promise.all([
+      employerApi.get('/companies/hr-accounts'),
+      employerApi.get('/companies/branches'),
+    ])
+      .then(([uRes, bRes]) => {
+        setUsers(uRes.data?.data ?? []);
+        setBranches(bRes.data?.data ?? []);
+      })
+      .catch((err) => setError(err?.response?.data?.message || 'Failed to load branch & HR data.'));
   };
 
   useEffect(() => {
     load();
   }, []);
 
+  const handleCreateBranch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setFeedback('');
+    try {
+      await employerApi.post('/companies/branches', branchForm);
+      setFeedback(`Branch "${branchForm.name}" created.`);
+      setBranchForm({ name: '', code: '', location: '', address: '' });
+      load();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to create branch.');
+    }
+  };
+
+  const handleAssignManager = async (branchId: string, hrManagerId: string) => {
+    if (!hrManagerId) return;
+    setError('');
+    setFeedback('');
+    try {
+      await employerApi.patch(`/companies/branches/${branchId}/assign-manager`, { hrManagerId });
+      setFeedback('Branch HR Manager assigned.');
+      load();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to assign HR Manager.');
+    }
+  };
+
   const handleAddHr = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setFeedback('');
     try {
-      await employerApi.post('/companies/hr-accounts', form);
-      setFeedback(`Added Employer HR user ${form.email}.`);
-      setForm({ fullName: '', email: '', phone: '', password: '' });
+      const payload: any = {
+        fullName: form.fullName,
+        email: form.email,
+        phone: form.phone,
+        password: form.password,
+        role: form.role,
+      };
+      if (form.branchId) {
+        if (form.role === 'recruitment_manager') {
+          payload.assignedBranchIds = [form.branchId];
+        } else {
+          payload.branchId = form.branchId;
+        }
+      }
+      await employerApi.post('/companies/hr-accounts', payload);
+      setFeedback(`Added ${form.role === 'recruitment_manager' ? 'Branch HR Manager' : 'HR Employee'} ${form.email}.`);
+      setForm({ fullName: '', email: '', phone: '', password: '', role: 'employer_hr', branchId: '' });
       load();
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Failed to add HR user.');
@@ -329,21 +433,90 @@ export function HrManagementView() {
     }
   };
 
+  const hrManagers = users.filter((u) => u.role === 'recruitment_manager');
+
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="mx-auto max-w-6xl space-y-6">
       <div>
-        <h1 className="font-serif text-2xl font-bold">Company User Management</h1>
-        <p className="mt-1 text-sm text-[#5C6460]">Invite and manage authorised Employer HR users scoped to your company.</p>
+        <h1 className="font-serif text-2xl font-bold">Branch &amp; HR User Management</h1>
+        <p className="mt-1 text-sm text-[#5C6460]">
+          Create company branches, assign a dedicated HR Manager to each branch, and manage branch HR employees.
+        </p>
       </div>
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
       {feedback && <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] p-3 text-xs text-[#056B3C]">{feedback}</div>}
 
-      <form onSubmit={handleAddHr} className="grid gap-3 rounded-2xl border border-[#E2E6E3] bg-white p-5 sm:grid-cols-5">
+      <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-4">
+        <h2 className="font-serif text-lg font-bold">Company Branches</h2>
+        <form onSubmit={handleCreateBranch} className="grid gap-3 sm:grid-cols-5">
+          <input required placeholder="Branch Name (e.g. Bengaluru HQ)" value={branchForm.name} onChange={(e) => setBranchForm({ ...branchForm, name: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+          <input required placeholder="Code (e.g. BLR-01)" value={branchForm.code} onChange={(e) => setBranchForm({ ...branchForm, code: e.target.value.toUpperCase() })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+          <input required placeholder="City / Location" value={branchForm.location} onChange={(e) => setBranchForm({ ...branchForm, location: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+          <input placeholder="Address (optional)" value={branchForm.address} onChange={(e) => setBranchForm({ ...branchForm, address: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+          <button type="submit" className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white">+ Add Branch</button>
+        </form>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-[#E2E6E3] text-xs uppercase text-[#5C6460]">
+                <th className="px-3 py-2">Branch</th>
+                <th className="px-3 py-2">Code</th>
+                <th className="px-3 py-2">Location</th>
+                <th className="px-3 py-2">Assigned HR Manager</th>
+              </tr>
+            </thead>
+            <tbody>
+              {branches.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-3 py-4 text-xs text-[#5C6460]">No branches created yet.</td>
+                </tr>
+              ) : (
+                branches.map((b) => (
+                  <tr key={b._id} className="border-b border-[#E2E6E3] last:border-0">
+                    <td className="px-3 py-2 font-medium">{b.name}</td>
+                    <td className="px-3 py-2 font-mono text-xs">{b.code}</td>
+                    <td className="px-3 py-2 text-xs text-[#5C6460]">{b.location}</td>
+                    <td className="px-3 py-2 text-xs">
+                      <select
+                        value={b.hrManagerId?._id ?? b.hrManagerId ?? ''}
+                        onChange={(e) => handleAssignManager(b._id, e.target.value)}
+                        className="rounded-lg border border-[#E2E6E3] px-2 py-1 text-xs"
+                      >
+                        <option value="">Select HR Manager...</option>
+                        {hrManagers.map((m) => (
+                          <option key={m._id} value={m._id}>
+                            {m.fullName} ({m.email})
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <form onSubmit={handleAddHr} className="grid gap-3 rounded-2xl border border-[#E2E6E3] bg-white p-5 sm:grid-cols-6">
         <input required placeholder="Full Name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
         <input required type="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
         <input required placeholder="Phone (+91)" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
         <input required type="password" minLength={8} placeholder="Password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-        <button type="submit" className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white">+ Add HR User</button>
+        <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as any })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs">
+          <option value="employer_hr">HR Employee</option>
+          <option value="recruitment_manager">Branch HR Manager</option>
+        </select>
+        <div className="flex gap-2">
+          <select value={form.branchId} onChange={(e) => setForm({ ...form, branchId: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-2 py-2 text-xs">
+            <option value="">Assign Branch...</option>
+            {branches.map((b) => (
+              <option key={b._id} value={b._id}>{b.name}</option>
+            ))}
+          </select>
+          <button type="submit" className="shrink-0 rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white">+ Add</button>
+        </div>
       </form>
 
       <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 overflow-x-auto">
@@ -353,6 +526,7 @@ export function HrManagementView() {
               <th className="px-3 py-2">Name</th>
               <th className="px-3 py-2">Email</th>
               <th className="px-3 py-2">Role</th>
+              <th className="px-3 py-2">Assigned Branch(es)</th>
               <th className="px-3 py-2">Status</th>
               <th className="px-3 py-2">Action</th>
             </tr>
@@ -362,7 +536,14 @@ export function HrManagementView() {
               <tr key={u._id} className="border-b border-[#E2E6E3] last:border-0">
                 <td className="px-3 py-2 font-medium">{u.fullName}</td>
                 <td className="px-3 py-2 text-xs text-[#5C6460]">{u.email}</td>
-                <td className="px-3 py-2 text-xs">Employer HR</td>
+                <td className="px-3 py-2 text-xs">
+                  {u.role === 'recruitment_manager' ? 'Branch HR Manager' : 'HR Employee'}
+                </td>
+                <td className="px-3 py-2 text-xs text-[#5C6460]">
+                  {u.assignedBranchIds?.length
+                    ? u.assignedBranchIds.map((b: any) => b.name || b).join(', ')
+                    : u.branchId?.name || 'Unassigned'}
+                </td>
                 <td className="px-3 py-2 text-xs">{u.isActive ? 'Active' : 'Inactive'}</td>
                 <td className="px-3 py-2 text-xs">
                   <button onClick={() => toggleStatus(u)} className="rounded-lg border border-[#E2E6E3] px-3 py-1">

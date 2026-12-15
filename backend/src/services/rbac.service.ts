@@ -8,6 +8,7 @@ import {
 } from '@essprout/permissions';
 import { UserRoleModel } from '../database/models/Identity.js';
 import { Employee } from '../database/models/Hrms.js';
+import { CompanyBranchModel } from '../database/models/CompanyBranch.js';
 
 export interface RequestUserContext {
   id: string;
@@ -15,6 +16,8 @@ export interface RequestUserContext {
   roles: UserRole[];
   permissions: string[];
   companyId?: string;
+  branchId?: string;
+  assignedBranchIds?: string[];
   employeeScope?: EmployeeScope | null;
 }
 
@@ -133,4 +136,45 @@ export async function getScopedInternalUserIds(user: RequestUserContext): Promis
     ids.add(emp.userId.toString());
   }
   return Array.from(ids);
+}
+
+/**
+ * Resolves the CompanyBranch IDs an actor is authorised to access.
+ * Returns null if unrestricted across all company branches (company_owner, admin, super_admin, or legacy company with no branches).
+ */
+export async function getAuthorizedCompanyBranchIds(
+  user: RequestUserContext
+): Promise<string[] | null> {
+  if (['super_admin', 'admin', 'company_owner'].includes(user.role)) {
+    return null;
+  }
+
+  const isHrManager = ['hr_head', 'recruitment_manager', 'hr_operations_manager'].includes(user.role);
+  if (isHrManager) {
+    const set = new Set<string>(user.assignedBranchIds ?? []);
+    const managedBranches = await CompanyBranchModel.find({
+      hrManagerId: user.id,
+      isActive: true,
+    })
+      .select('_id')
+      .lean();
+    for (const b of managedBranches) {
+      set.add(b._id.toString());
+    }
+    if (set.size > 0) return Array.from(set);
+    if (user.companyId) {
+      const companyHasBranches = await CompanyBranchModel.exists({ companyId: user.companyId });
+      return companyHasBranches ? [] : null;
+    }
+    return null;
+  }
+
+  if (user.branchId) {
+    return [user.branchId];
+  }
+  if (user.companyId) {
+    const companyHasBranches = await CompanyBranchModel.exists({ companyId: user.companyId });
+    return companyHasBranches ? [] : null;
+  }
+  return null;
 }

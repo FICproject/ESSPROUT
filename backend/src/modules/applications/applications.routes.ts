@@ -16,6 +16,7 @@ import {
 import { assertValidTransition } from '../../services/transition.service.js';
 import { recordAuditLog } from '../../services/audit.service.js';
 import { createSignedObjectUrl } from '../../services/storage.service.js';
+import { getAuthorizedCompanyBranchIds } from '../../services/rbac.service.js';
 
 export const applicationsRouter = Router();
 
@@ -79,6 +80,7 @@ applicationsRouter.post(
         jobId: job._id,
         candidateId: req.user!.id,
         companyId: job.companyId,
+        branchId: job.branchId,
         hiringChannel: 'direct',
         status: 'applied',
         coverNote: parsed.coverNote,
@@ -109,7 +111,11 @@ applicationsRouter.post(
         action: 'APPLICATION_SUBMITTED',
         targetType: 'Application',
         targetId: application.id,
-        metadata: { jobId: job.id, companyId: job.companyId.toString() },
+        metadata: {
+          jobId: job.id,
+          companyId: job.companyId.toString(),
+          branchId: job.branchId?.toString(),
+        },
       });
 
       res.status(201).json({ success: true, message: 'Application submitted', data: application });
@@ -128,6 +134,7 @@ applicationsRouter.get(
       const apps = await ApplicationModel.find({ candidateId: req.user!.id })
         .populate('jobId', 'title location jobType classification status')
         .populate('companyId', 'name logoUrl location')
+        .populate('branchId', 'name code location')
         .sort({ createdAt: -1 })
         .lean();
       res.json({ success: true, message: 'Applications fetched', data: apps });
@@ -140,20 +147,44 @@ applicationsRouter.get(
 applicationsRouter.get(
   '/company',
   authenticate,
-  authorizeRoles('company_owner', 'employer_hr'),
+  authorizeRoles(
+    'company_owner',
+    'employer_hr',
+    'recruitment_manager',
+    'hr_head',
+    'hr_operations_manager'
+  ),
   async (req: AuthenticatedRequest, res, next) => {
     try {
       if (!req.user?.companyId) {
         res.status(400).json({ success: false, message: 'Company context required' });
         return;
       }
+      const authorizedBranches = await getAuthorizedCompanyBranchIds(req.user);
+      if (authorizedBranches !== null && authorizedBranches.length === 0) {
+        res.json({ success: true, message: 'Company applications fetched', data: [] });
+        return;
+      }
+
       const filter: Record<string, unknown> = { companyId: req.user.companyId };
+      if (authorizedBranches !== null) {
+        filter.branchId = { $in: authorizedBranches };
+      }
+      if (req.query.branchId) {
+        const reqBranch = String(req.query.branchId);
+        if (authorizedBranches !== null && !authorizedBranches.includes(reqBranch)) {
+          res.status(403).json({ success: false, message: 'Forbidden: branch outside your scope' });
+          return;
+        }
+        filter.branchId = reqBranch;
+      }
       if (req.query.jobId) filter.jobId = String(req.query.jobId);
       if (req.query.status) filter.status = String(req.query.status);
 
       const apps = await ApplicationModel.find(filter)
         .populate('candidateId', 'fullName email phone')
-        .populate('jobId', 'title location jobType')
+        .populate('jobId', 'title location jobType branchId')
+        .populate('branchId', 'name code location')
         .sort({ createdAt: -1 })
         .lean();
       res.json({ success: true, message: 'Company applications fetched', data: apps });
@@ -166,11 +197,18 @@ applicationsRouter.get(
 applicationsRouter.get(
   '/:id/candidate-profile',
   authenticate,
-  authorizeRoles('company_owner', 'employer_hr'),
+  authorizeRoles(
+    'company_owner',
+    'employer_hr',
+    'recruitment_manager',
+    'hr_head',
+    'hr_operations_manager'
+  ),
   async (req: AuthenticatedRequest, res, next) => {
     try {
       const app = await ApplicationModel.findById(req.params.id)
         .populate('candidateId', 'fullName email phone')
+        .populate('branchId', 'name code location')
         .lean();
       if (!app) {
         res.status(404).json({ success: false, message: 'Application not found' });
@@ -180,6 +218,20 @@ applicationsRouter.get(
         res.status(403).json({
           success: false,
           message: 'Forbidden: application belongs to another company',
+        });
+        return;
+      }
+      const authorizedBranches = await getAuthorizedCompanyBranchIds(req.user!);
+      const appBranchId =
+        app.branchId && typeof app.branchId === 'object' && '_id' in app.branchId
+          ? String((app.branchId as { _id: unknown })._id)
+          : app.branchId
+            ? String(app.branchId)
+            : '';
+      if (authorizedBranches !== null && (!appBranchId || !authorizedBranches.includes(appBranchId))) {
+        res.status(403).json({
+          success: false,
+          message: 'Forbidden: application belongs to an unassigned branch',
         });
         return;
       }
@@ -206,7 +258,14 @@ applicationsRouter.get(
 applicationsRouter.patch(
   '/:id/status',
   authenticate,
-  authorizeRoles('company_owner', 'employer_hr', 'super_admin', 'hr_head'),
+  authorizeRoles(
+    'company_owner',
+    'employer_hr',
+    'recruitment_manager',
+    'super_admin',
+    'hr_head',
+    'hr_operations_manager'
+  ),
   async (req: AuthenticatedRequest, res, next) => {
     try {
       const parsed = applicationStatusUpdateSchema.parse(req.body);
@@ -216,14 +275,20 @@ applicationsRouter.patch(
         return;
       }
 
-      if (
-        req.user!.role === 'company_owner' ||
-        req.user!.role === 'employer_hr'
-      ) {
+      if (req.user!.role !== 'super_admin' && req.user!.companyId) {
         if (app.companyId.toString() !== req.user!.companyId) {
           res.status(403).json({
             success: false,
             message: 'Forbidden: application belongs to another company',
+          });
+          return;
+        }
+        const authorizedBranches = await getAuthorizedCompanyBranchIds(req.user!);
+        const appBranchId = app.branchId ? String(app.branchId) : '';
+        if (authorizedBranches !== null && (!appBranchId || !authorizedBranches.includes(appBranchId))) {
+          res.status(403).json({
+            success: false,
+            message: 'Forbidden: application belongs to an unassigned branch',
           });
           return;
         }

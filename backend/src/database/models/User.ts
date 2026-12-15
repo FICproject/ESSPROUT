@@ -8,6 +8,8 @@ export interface IUser extends Document {
   passwordHash: string;
   role: UserRole;
   companyId?: mongoose.Types.ObjectId;
+  branchId?: mongoose.Types.ObjectId;
+  assignedBranchIds: mongoose.Types.ObjectId[];
   isVerified: boolean;
   isActive: boolean;
   isDeleted: boolean;
@@ -37,6 +39,8 @@ const UserSchema = new Schema<IUser>(
     passwordHash: { type: String, required: true },
     role: { type: String, required: true, index: true },
     companyId: { type: Schema.Types.ObjectId, ref: 'Company', index: true },
+    branchId: { type: Schema.Types.ObjectId, ref: 'CompanyBranch', index: true },
+    assignedBranchIds: [{ type: Schema.Types.ObjectId, ref: 'CompanyBranch', index: true }],
     isVerified: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
     isDeleted: { type: Boolean, default: false, index: true },

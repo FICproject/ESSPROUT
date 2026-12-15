@@ -35,10 +35,23 @@ export interface IJob extends Document {
   immediateJoining: boolean;
   applicationDeadline?: Date;
   companyId: mongoose.Types.ObjectId;
+  branchId?: mongoose.Types.ObjectId;
   createdBy: mongoose.Types.ObjectId;
+  reviewedBy?: mongoose.Types.ObjectId;
   approvedBy?: mongoose.Types.ObjectId;
+  rejectedBy?: mongoose.Types.ObjectId;
+  publishedBy?: mongoose.Types.ObjectId;
+  reviewedAt?: Date;
+  publishedAt?: Date;
+  approvalRemarks?: string;
   status: JobStatus;
   rejectionReason?: string;
+  statusHistory: Array<{
+    status: JobStatus;
+    actorId: mongoose.Types.ObjectId;
+    remarks?: string;
+    timestamp: Date;
+  }>;
   isDeleted: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -81,15 +94,39 @@ const JobSchema = new Schema<IJob>(
     immediateJoining: { type: Boolean, default: false },
     applicationDeadline: { type: Date },
     companyId: { type: Schema.Types.ObjectId, ref: 'Company', required: true, index: true },
+    branchId: { type: Schema.Types.ObjectId, ref: 'CompanyBranch', index: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    reviewedBy: { type: Schema.Types.ObjectId, ref: 'User' },
     approvedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    rejectedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    publishedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    reviewedAt: { type: Date },
+    publishedAt: { type: Date },
+    approvalRemarks: { type: String },
     status: {
       type: String,
-      enum: ['pending_approval', 'published', 'rejected', 'paused', 'expired', 'closed', 'draft'],
+      enum: [
+        'pending_approval',
+        'approved',
+        'published',
+        'rejected',
+        'paused',
+        'expired',
+        'closed',
+        'draft',
+      ],
       default: 'pending_approval',
       index: true,
     },
     rejectionReason: { type: String },
+    statusHistory: [
+      {
+        status: { type: String, required: true },
+        actorId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+        remarks: { type: String },
+        timestamp: { type: Date, default: Date.now },
+      },
+    ],
     isDeleted: { type: Boolean, default: false, index: true },
   },
   { timestamps: true }

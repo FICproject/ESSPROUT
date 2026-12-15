@@ -30,7 +30,7 @@ export async function authenticate(
     };
 
     const user = await UserModel.findOne({ _id: payload.sub, isDeleted: false })
-      .select('role companyId isActive isVerified')
+      .select('role companyId branchId assignedBranchIds isActive isVerified')
       .lean();
 
     if (!user) {
@@ -58,6 +58,8 @@ export async function authenticate(
       roles: context.roles,
       permissions: context.permissions,
       companyId: user.companyId?.toString(),
+      branchId: user.branchId?.toString(),
+      assignedBranchIds: (user.assignedBranchIds ?? []).map((b) => b.toString()),
       employeeScope: context.employeeScope,
     };
     next();

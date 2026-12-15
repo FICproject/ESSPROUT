@@ -40,8 +40,9 @@ export const INDIAN_PHONE_REGEX = /^(\+91|91|0)?[6-9]\d{9}$/;
 export const PINCODE_REGEX = /^[1-9][0-9]{5}$/;
 
 export const JOB_TRANSITIONS: Record<JobStatus, JobStatus[]> = {
-  draft: ['pending_approval', 'closed'],
-  pending_approval: ['published', 'rejected', 'closed'],
+  draft: ['pending_approval', 'approved', 'published', 'closed'],
+  pending_approval: ['approved', 'published', 'rejected', 'closed'],
+  approved: ['published', 'paused', 'closed'],
   published: ['paused', 'expired', 'closed'],
   paused: ['published', 'expired', 'closed'],
   expired: ['published', 'closed'],

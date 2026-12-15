@@ -4,6 +4,7 @@ import { employerApi } from '../lib/api';
 
 export function JobPostingsView({ canApprove }: { canApprove: boolean }) {
   const [jobs, setJobs] = useState<any[]>([]);
+  const [branches, setBranches] = useState<any[]>([]);
   const [form, setForm] = useState({
     title: '',
     category: 'Engineering',
@@ -17,15 +18,25 @@ export function JobPostingsView({ canApprove }: { canApprove: boolean }) {
     location: 'Bengaluru',
     jobType: 'Full-Time',
     workMode: 'On-site',
+    branchId: '',
     status: 'pending_approval',
   });
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
 
   const load = () => {
-    employerApi
-      .get('/jobs/company')
-      .then((res) => setJobs(res.data?.data ?? []))
+    Promise.all([
+      employerApi.get('/jobs/company'),
+      employerApi.get('/companies/branches'),
+    ])
+      .then(([jRes, bRes]) => {
+        setJobs(jRes.data?.data ?? []);
+        const branchList = bRes.data?.data ?? [];
+        setBranches(branchList);
+        if (branchList.length === 1) {
+          setForm((prev) => (prev.branchId ? prev : { ...prev, branchId: branchList[0]._id }));
+        }
+      })
       .catch((err) => setError(err?.response?.data?.message || 'Failed to load company jobs.'));
   };
 
@@ -40,36 +51,60 @@ export function JobPostingsView({ canApprove }: { canApprove: boolean }) {
     try {
       await employerApi.post('/jobs', {
         ...form,
+        branchId: form.branchId || undefined,
         skills: form.skillsText.split(',').map((s) => s.trim()).filter(Boolean),
         experienceMin: Number(form.experienceMin),
         experienceMax: Number(form.experienceMax),
         salaryMin: Number(form.salaryMin),
         salaryMax: Number(form.salaryMax),
       });
-      setFeedback('Job saved.');
-      setForm({ ...form, title: '', description: '', skillsText: '' });
+      setFeedback('Vacancy saved.');
+      setForm((prev) => ({ ...prev, title: '', description: '', skillsText: '' }));
       load();
     } catch (err: any) {
-      setError(err?.response?.data?.message || 'Failed to save job.');
+      setError(err?.response?.data?.message || 'Failed to save vacancy.');
     }
   };
 
-  const handleDecision = async (jobId: string, action: 'submit' | 'approve' | 'reject' | 'pause' | 'close') => {
-    const reason = action === 'reject' ? window.prompt('Rejection reason:') || 'Changes requested' : undefined;
+  const handleSubmitForApproval = async (jobId: string) => {
+    setError('');
+    setFeedback('');
     try {
-      await employerApi.patch(`/jobs/${jobId}/decision`, { action, reason });
-      setFeedback(`Job ${action}d.`);
+      await employerApi.patch(`/jobs/${jobId}/submit`);
+      setFeedback('Vacancy submitted to HR Manager for approval.');
       load();
     } catch (err: any) {
-      setError(err?.response?.data?.message || `Failed to ${action} job.`);
+      setError(err?.response?.data?.message || 'Failed to submit vacancy.');
+    }
+  };
+
+  const handleDecision = async (
+    jobId: string,
+    action: 'submit' | 'approve' | 'publish' | 'reject' | 'pause' | 'close',
+    approveOnly = false
+  ) => {
+    const reason =
+      action === 'reject'
+        ? window.prompt('Rejection remarks (required):') || 'Changes requested'
+        : ['approve', 'publish'].includes(action)
+          ? window.prompt('Approval remarks (optional):') || undefined
+          : undefined;
+    try {
+      await employerApi.patch(`/jobs/${jobId}/decision`, { action, reason, approveOnly });
+      setFeedback(`Vacancy updated (${action}${approveOnly ? ' only' : ''}).`);
+      load();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || `Failed to ${action} vacancy.`);
     }
   };
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div>
-        <h1 className="font-serif text-2xl font-bold">Direct Recruitment &amp; Job Postings</h1>
-        <p className="mt-1 text-sm text-[#5C6460]">Create job drafts, submit for approval, and manage active vacancies.</p>
+        <h1 className="font-serif text-2xl font-bold">Branch Vacancies &amp; Approval Workflow</h1>
+        <p className="mt-1 text-sm text-[#5C6460]">
+          Create branch-linked vacancies, submit for HR Manager approval, and publish approved openings.
+        </p>
       </div>
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
       {feedback && <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] p-3 text-xs text-[#056B3C]">{feedback}</div>}
@@ -85,44 +120,89 @@ export function JobPostingsView({ canApprove }: { canApprove: boolean }) {
           <option value="Hybrid">Hybrid</option>
           <option value="Remote">Remote</option>
         </select>
-        <textarea required rows={2} placeholder="Job description (min 20 chars)..." value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm sm:col-span-2" />
+        {branches.length > 0 && (
+          <select value={form.branchId} onChange={(e) => setForm({ ...form, branchId: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm">
+            <option value="">Select Branch...</option>
+            {branches.map((b) => (
+              <option key={b._id} value={b._id}>
+                {b.name} ({b.code})
+              </option>
+            ))}
+          </select>
+        )}
+        <textarea required rows={2} placeholder="Job description (min 20 chars)..." value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={`rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm ${branches.length > 0 ? 'sm:col-span-1' : 'sm:col-span-2'}`} />
         <div className="flex flex-col justify-between gap-2">
           <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm">
             <option value="draft">Save as Draft</option>
             <option value="pending_approval">Submit for Approval</option>
+            {canApprove && <option value="approved">Create as Approved</option>}
+            {canApprove && <option value="published">Create &amp; Publish</option>}
           </select>
-          <button type="submit" className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white">Save Job</button>
+          <button type="submit" className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white">Save Vacancy</button>
         </div>
       </form>
 
       <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-3">
-        {jobs.map((j) => (
-          <div key={j._id} className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E6E3] pb-3 last:border-0">
-            <div>
-              <p className="font-semibold">{j.title}</p>
-              <p className="text-xs text-[#5C6460]">
-                {j.category} • {j.location} • {j.workMode} • Status: <strong className="capitalize">{j.status.replace('_', ' ')}</strong>
-                {j.rejectionReason ? ` (${j.rejectionReason})` : ''}
-              </p>
-            </div>
-            {canApprove && (
-              <div className="space-x-2 text-xs">
-                {j.status === 'pending_approval' && (
+        {jobs.length === 0 ? (
+          <p className="text-xs text-[#5C6460]">No vacancies found for your branch scope.</p>
+        ) : (
+          jobs.map((j) => (
+            <div key={j._id} className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E6E3] pb-3 last:border-0">
+              <div>
+                <p className="font-semibold">
+                  {j.title}{' '}
+                  {j.branchId?.name && (
+                    <span className="ml-1 rounded-full bg-[#E6F5ED] px-2 py-0.5 text-[11px] font-medium text-[#056B3C]">
+                      {j.branchId.name}
+                    </span>
+                  )}
+                </p>
+                <p className="text-xs text-[#5C6460]">
+                  {j.category} • {j.location} • {j.workMode} • Status:{' '}
+                  <strong className="capitalize">{j.status.replace('_', ' ')}</strong>
+                  {j.createdBy?.fullName ? ` • By ${j.createdBy.fullName}` : ''}
+                  {j.approvalRemarks ? ` • Remarks: "${j.approvalRemarks}"` : ''}
+                  {!j.approvalRemarks && j.rejectionReason ? ` • Reason: "${j.rejectionReason}"` : ''}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 text-xs">
+                {['draft', 'rejected'].includes(j.status) && (
+                  <button onClick={() => handleSubmitForApproval(j._id)} className="rounded-lg border border-[#079B55] px-3 py-1 text-[#079B55]">
+                    Submit for Approval
+                  </button>
+                )}
+                {canApprove && j.status === 'pending_approval' && (
                   <>
-                    <button onClick={() => handleDecision(j._id, 'approve')} className="rounded-lg bg-[#079B55] px-3 py-1 text-white">Publish</button>
-                    <button onClick={() => handleDecision(j._id, 'reject')} className="rounded-lg border border-red-300 px-3 py-1 text-red-700">Reject</button>
+                    <button onClick={() => handleDecision(j._id, 'approve', true)} className="rounded-lg border border-[#079B55] px-3 py-1 text-[#079B55]">
+                      Approve
+                    </button>
+                    <button onClick={() => handleDecision(j._id, 'approve', false)} className="rounded-lg bg-[#079B55] px-3 py-1 text-white">
+                      Approve &amp; Publish
+                    </button>
+                    <button onClick={() => handleDecision(j._id, 'reject')} className="rounded-lg border border-red-300 px-3 py-1 text-red-700">
+                      Reject
+                    </button>
                   </>
                 )}
-                {j.status === 'published' && (
-                  <button onClick={() => handleDecision(j._id, 'pause')} className="rounded-lg border border-[#E2E6E3] px-3 py-1">Pause</button>
+                {canApprove && ['approved', 'paused'].includes(j.status) && (
+                  <button onClick={() => handleDecision(j._id, 'publish')} className="rounded-lg bg-[#079B55] px-3 py-1 text-white">
+                    Publish
+                  </button>
                 )}
-                {['published', 'paused'].includes(j.status) && (
-                  <button onClick={() => handleDecision(j._id, 'close')} className="rounded-lg border border-[#E2E6E3] px-3 py-1">Close</button>
+                {canApprove && j.status === 'published' && (
+                  <button onClick={() => handleDecision(j._id, 'pause')} className="rounded-lg border border-[#E2E6E3] px-3 py-1">
+                    Pause
+                  </button>
+                )}
+                {canApprove && ['published', 'paused', 'approved'].includes(j.status) && (
+                  <button onClick={() => handleDecision(j._id, 'close')} className="rounded-lg border border-[#E2E6E3] px-3 py-1">
+                    Close
+                  </button>
                 )}
               </div>
-            )}
-          </div>
-        ))}
+            </div>
+          ))
+        )}
       </div>
     </div>
   );

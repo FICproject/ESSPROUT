@@ -76,11 +76,22 @@ export const companyVerificationSchema = z.object({
   reason: z.string().min(3, 'Reviewer notes are required'),
 });
 
+export const companyBranchCreateSchema = z.object({
+  name: z.string().min(2, 'Branch name is required'),
+  code: z.string().min(2, 'Branch code is required'),
+  location: z.string().min(2, 'Branch location is required'),
+  address: z.string().optional(),
+  hrManagerId: z.string().optional(),
+});
+
 export const createHrAccountSchema = z.object({
   fullName: z.string().min(2, 'Full name is required'),
   email: z.string().email('Valid email is required'),
   phone: indianPhoneSchema,
   password: z.string().min(8, 'Password must be at least 8 characters'),
+  role: z.enum(['employer_hr', 'recruitment_manager']).default('employer_hr'),
+  branchId: z.string().optional(),
+  assignedBranchIds: z.array(z.string()).optional(),
 });
 
 export const jobCreateSchema = z.object({
@@ -96,16 +107,18 @@ export const jobCreateSchema = z.object({
   vacancies: z.number().int().min(1).default(1),
   location: z.string().min(2, 'Location is required'),
   locationId: z.string().optional(),
+  branchId: z.string().optional(),
   jobType: z.enum(['Full-Time', 'Part-Time', 'Internship', 'Remote', 'Hybrid', 'Contract']),
   workMode: z.enum(['On-site', 'Remote', 'Hybrid']).default('On-site'),
   classification: z.enum(['normal', 'hot']).default('normal'),
   immediateJoining: z.boolean().default(false),
   applicationDeadline: z.string().optional(),
-  status: z.enum(['draft', 'pending_approval']).default('pending_approval'),
+  status: z.enum(['draft', 'pending_approval', 'approved', 'published']).default('pending_approval'),
 });
 
 export const jobDecisionSchema = z.object({
-  action: z.enum(['submit', 'approve', 'reject', 'pause', 'expire', 'close']),
+  action: z.enum(['submit', 'approve', 'publish', 'reject', 'pause', 'expire', 'close']),
+  approveOnly: z.boolean().optional(),
   reason: z.string().optional(),
 });
 

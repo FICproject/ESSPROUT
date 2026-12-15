@@ -4,31 +4,54 @@ import { employerApi } from '../lib/api';
 
 export function HrManagerDashboardView() {
   const [overview, setOverview] = useState<any>(null);
+  const [branches, setBranches] = useState<any[]>([]);
+  const [jobSummary, setJobSummary] = useState<any>(null);
+  const [appsCount, setAppsCount] = useState<number | null>(null);
+  const [interviewsCount, setInterviewsCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    employerApi
-      .get('/recruitment/management/overview')
-      .then((res) => setOverview(res.data?.data ?? null))
-      .catch((err) => setError(err?.response?.data?.message || 'Failed to load HR Manager overview.'))
+    Promise.allSettled([
+      employerApi.get('/recruitment/management/overview'),
+      employerApi.get('/companies/branches'),
+      employerApi.get('/jobs/company/summary'),
+      employerApi.get('/applications/company'),
+      employerApi.get('/interviews/company'),
+    ])
+      .then(([ovRes, brRes, jsRes, appRes, intRes]) => {
+        if (ovRes.status === 'fulfilled') setOverview(ovRes.value.data?.data ?? null);
+        if (brRes.status === 'fulfilled') setBranches(brRes.value.data?.data ?? []);
+        if (jsRes.status === 'fulfilled') setJobSummary(jsRes.value.data?.data ?? null);
+        if (appRes.status === 'fulfilled') setAppsCount((appRes.value.data?.data ?? []).length);
+        if (intRes.status === 'fulfilled') setInterviewsCount((intRes.value.data?.data ?? []).length);
+        if (ovRes.status === 'rejected' && brRes.status === 'rejected') {
+          setError('Failed to load HR Manager overview.');
+        }
+      })
       .finally(() => setLoading(false));
   }, []);
 
   if (loading) return <p className="text-sm text-[#5C6460]">Loading HR Manager dashboard...</p>;
 
+  const branchCards = jobSummary
+    ? [
+        { label: 'Assigned Branches', value: branches.length },
+        { label: 'Total Branch Vacancies', value: jobSummary.total ?? 0 },
+        { label: 'Pending Vacancy Approvals', value: jobSummary.pendingApproval ?? 0 },
+        { label: 'Approved & Published', value: (jobSummary.approved ?? 0) + (jobSummary.published ?? 0) },
+        { label: 'Branch Applications', value: appsCount ?? 0 },
+        { label: 'Branch Interviews', value: interviewsCount ?? 0 },
+      ]
+    : [];
+
   const cards = [
+    ...branchCards,
     { label: 'Assigned Clients', value: overview?.assignedClientsCount ?? 0 },
     { label: 'Managed Requests', value: overview?.managedRequestsCount ?? 0 },
-    { label: 'Active Vacancies', value: overview?.openVacancies ?? 0 },
     { label: 'Team Members', value: overview?.teamMembersCount ?? 0 },
-    { label: 'Sourcing', value: overview?.sourcingCount ?? 0 },
-    { label: 'Counselling', value: overview?.counsellingCount ?? 0 },
-    { label: 'Screening', value: overview?.screeningCount ?? 0 },
     { label: 'Pending Employer Feedback', value: overview?.pendingEmployerFeedback ?? 0 },
-    { label: 'Interview Pipeline', value: overview?.interviewPipelineCount ?? 0 },
     { label: 'Overdue Tasks / Follow-ups', value: (overview?.overdueTasksCount ?? 0) + (overview?.overdueFollowUps ?? 0) },
-    { label: 'Completed Tasks', value: overview?.completedTasksCount ?? 0 },
     { label: 'Placements', value: overview?.placementsCount ?? 0 },
   ];
 
@@ -38,14 +61,23 @@ export function HrManagerDashboardView() {
         <div>
           <h1 className="font-serif text-2xl font-bold text-[#151515]">HR Manager Workspace</h1>
           <p className="mt-1 text-sm text-[#5C6460]">
-            {overview?.department || 'Recruitment'} • Team: {overview?.team || 'All Teams'}
+            {branches.length > 0
+              ? `Assigned Branches: ${branches.map((b) => `${b.name} (${b.code})`).join(', ')}`
+              : `${overview?.department || 'Recruitment'} • Team: ${overview?.team || 'All Teams'}`}
           </p>
         </div>
-        <div className="flex gap-2">
-          <Link to="/internal/recruitment" className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white">
-            Vacancies &amp; Pipeline
-          </Link>
-          <Link to="/internal/reports" className="rounded-xl border border-[#079B55] px-4 py-2 text-xs font-semibold text-[#079B55]">
+        <div className="flex flex-wrap gap-2">
+          {branches.length > 0 && (
+            <>
+              <Link to="/employer/job-approvals" className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white">
+                Review &amp; Approve Vacancies
+              </Link>
+              <Link to="/employer/applications" className="rounded-xl border border-[#079B55] px-4 py-2 text-xs font-semibold text-[#079B55]">
+                Branch Applications
+              </Link>
+            </>
+          )}
+          <Link to="/internal/reports" className="rounded-xl border border-[#E2E6E3] bg-white px-4 py-2 text-xs font-semibold text-[#151515]">
             Team Reports
           </Link>
         </div>
