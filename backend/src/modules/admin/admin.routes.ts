@@ -600,3 +600,95 @@ adminRouter.get('/audit-logs', async (req, res, next) => {
     next(err);
   }
 });
+
+adminRouter.get('/plans', async (_req, res, next) => {
+  try {
+    const data = await SubscriptionPlan.find().sort({ priceInr: 1 }).lean();
+    res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/people', async (_req, res, next) => {
+  try {
+    const data = await UserModel.find().select('-passwordHash').sort({ createdAt: -1 }).limit(50).lean();
+    res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/hot-jobs', async (_req, res, next) => {
+  try {
+    const data = await JobModel.find({ isHotJob: true }).sort({ createdAt: -1 }).limit(50).lean();
+    res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/payments', async (_req, res, next) => {
+  try {
+    const data = await Payment.find().sort({ createdAt: -1 }).limit(50).lean();
+    res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/subscriptions', async (_req, res, next) => {
+  try {
+    const data = await Subscription.find().sort({ createdAt: -1 }).limit(50).lean();
+    res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/audit', async (_req, res, next) => {
+  try {
+    const data = await AuditLog.find().sort({ createdAt: -1 }).limit(50).lean();
+    res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/reports', async (_req, res) => {
+  res.json({ success: true, data: [] });
+});
+
+adminRouter.get('/support', async (_req, res) => {
+  res.json({ success: true, data: [] });
+});
+
+adminRouter.get('/notifications', async (_req, res) => {
+  res.json({ success: true, data: [] });
+});
+
+adminRouter.get('/cms', async (_req, res) => {
+  res.json({ success: true, data: [] });
+});
+
+adminRouter.get('/settings', async (_req, res) => {
+  res.json({ success: true, data: [] });
+});
+
+adminRouter.get('/companies', async (_req, res, next) => {
+  try {
+    const data = await CompanyModel.find().sort({ createdAt: -1 }).limit(50).lean();
+    res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/jobs', async (_req, res, next) => {
+  try {
+    const data = await JobModel.find().sort({ createdAt: -1 }).limit(50).lean();
+    res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+});

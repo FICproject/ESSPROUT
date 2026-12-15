@@ -16,10 +16,7 @@ import type { JobSummary } from '@essprout/types';
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
 
 const HERO_IMAGES = [
-  '/images/hero-1.jpg',
-  '/images/hero-2.jpg',
-  '/images/hero-3.jpg',
-  '/images/hero-4.jpg',
+  '/images/hero-main.jpg',
 ];
 
 export default function LandingPage() {
@@ -43,21 +40,21 @@ export default function LandingPage() {
       .then((res) => {
         if (res?.success && Array.isArray(res.data)) setLocations(res.data);
       })
-      .catch(() => {});
+      .catch(() => { });
 
     fetch(`${API_URL}/jobs?classification=hot&limit=4`)
       .then((r) => r.json())
       .then((res) => {
         if (res?.success && Array.isArray(res.data)) setHotJobs(res.data);
       })
-      .catch(() => {});
+      .catch(() => { });
 
     fetch(`${API_URL}/jobs?limit=6`)
       .then((r) => r.json())
       .then((res) => {
         if (res?.success && Array.isArray(res.data)) setLatestJobs(res.data);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   return (
@@ -96,7 +93,7 @@ export default function LandingPage() {
       </header>
 
       {/* Centered Editorial Hero */}
-      <section className="relative overflow-hidden pt-12 pb-20">
+      <section className="relative flex min-h-[calc(100svh-64px)] flex-col justify-center overflow-hidden py-16">
         {/* Rotating Hero Background Images */}
         <div className="pointer-events-none absolute inset-0 z-0">
           {HERO_IMAGES.map((src, idx) => (
@@ -104,12 +101,11 @@ export default function LandingPage() {
               key={src}
               src={src}
               alt=""
-              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${
-                idx === heroIndex ? 'opacity-100' : 'opacity-0'
-              }`}
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${idx === heroIndex ? 'opacity-100' : 'opacity-0'
+                }`}
             />
           ))}
-          <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px]" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/10 via-white/25 to-white/10" />
         </div>
 
         {/* Soft Emerald Glow */}
@@ -188,50 +184,86 @@ export default function LandingPage() {
               Top Hiring Companies
             </h2>
           </div>
-          <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-            {[
-              { name: 'Google', logo: 'https://cdn.simpleicons.org/google' },
-              { name: 'Microsoft', logo: 'https://cdn.simpleicons.org/microsoft' },
-              { name: 'Amazon', logo: 'https://cdn.simpleicons.org/amazon' },
-              { name: 'TCS', logo: 'https://cdn.simpleicons.org/tata' },
-              { name: 'Infosys', logo: 'https://cdn.simpleicons.org/infosys' },
-              { name: 'Accenture', logo: 'https://cdn.simpleicons.org/accenture' },
-            ].map((company) => (
-              <div
-                key={company.name}
-                className="flex items-center justify-center gap-3 rounded-2xl border border-[#E2E6E3] bg-[#F7F8F6] px-4 py-4 text-sm font-semibold text-[#151515] transition hover:border-[#079B55] hover:bg-white"
-              >
-                <img
-                  src={company.logo}
-                  alt={company.name}
-                  className="h-6 w-6 shrink-0 object-contain"
-                />
-                <span>{company.name}</span>
-              </div>
-            ))}
-          </div>
+        </div>
+        <style>{`
+            @keyframes marquee {
+              0% { transform: translateX(0); }
+              100% { transform: translateX(-50%); }
+            }
+            .animate-marquee {
+              display: flex;
+              width: max-content;
+              animation: marquee 24s linear infinite;
+            }
+            .animate-marquee:hover {
+              animation-play-state: paused;
+            }
+          `}</style>
+        <div className="mt-10 w-full overflow-hidden">
+            <div className="animate-marquee gap-4">
+              {[
+                { name: 'Google', logo: 'https://www.google.com/s2/favicons?domain=google.com&sz=64' },
+                { name: 'Microsoft', logo: 'https://www.google.com/s2/favicons?domain=microsoft.com&sz=64' },
+                { name: 'Amazon', logo: 'https://www.google.com/s2/favicons?domain=amazon.com&sz=64' },
+                { name: 'TCS', logo: 'https://www.google.com/s2/favicons?domain=tcs.com&sz=64' },
+                { name: 'Infosys', logo: 'https://cdn.simpleicons.org/infosys' },
+                { name: 'Accenture', logo: 'https://www.google.com/s2/favicons?domain=accenture.com&sz=64' },
+                { name: 'Wipro', logo: 'https://www.google.com/s2/favicons?domain=wipro.com&sz=64' },
+                { name: 'Google', logo: 'https://www.google.com/s2/favicons?domain=google.com&sz=64' },
+                { name: 'Microsoft', logo: 'https://www.google.com/s2/favicons?domain=microsoft.com&sz=64' },
+                { name: 'Amazon', logo: 'https://www.google.com/s2/favicons?domain=amazon.com&sz=64' },
+                { name: 'TCS', logo: 'https://www.google.com/s2/favicons?domain=tcs.com&sz=64' },
+                { name: 'Infosys', logo: 'https://cdn.simpleicons.org/infosys' },
+                { name: 'Accenture', logo: 'https://www.google.com/s2/favicons?domain=accenture.com&sz=64' },
+                { name: 'Wipro', logo: 'https://www.google.com/s2/favicons?domain=wipro.com&sz=64' },
+              ].map((company, idx) => (
+                <div
+                  key={`${company.name}-${idx}`}
+                  className="flex w-44 shrink-0 flex-col items-center justify-center gap-2.5 rounded-2xl border border-[#E2E6E3] bg-[#F7F8F6] px-4 py-5 text-sm font-semibold text-[#151515] transition hover:border-[#079B55] hover:bg-white"
+                >
+                  <img
+                    src={company.logo}
+                    alt={company.name}
+                    className="h-9 w-14 shrink-0 object-contain"
+                  />
+                  <span>{company.name}</span>
+                </div>
+              ))}
+            </div>
         </div>
       </section>
 
       {/* Feature Section 1: Opportunity */}
       <section className="py-20">
-        <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 lg:grid-cols-12">
-          <div className="lg:col-span-5">
-            <span className="inline-block rounded-full bg-[#FEF3C7] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#92400E]">
-              Opportunity
-            </span>
-            <h2 className="mt-4 font-serif text-4xl font-bold leading-tight text-[#151515]">
-              Find Your Next Opportunity
-            </h2>
-            <p className="mt-4 text-sm leading-relaxed text-[#5C6460]">
-              Discover verified Direct Recruitment and Managed Recruitment openings tailored to your skills and preferred Indian cities.
-            </p>
-            <Link
-              to="/jobs"
-              className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-[#151515] hover:text-[#079B55]"
-            >
-              Explore Jobs <ArrowRight className="h-4 w-4" />
-            </Link>
+        <div className="mx-auto grid max-w-6xl items-stretch gap-12 px-6 lg:grid-cols-12">
+          <div className="flex flex-col justify-between py-2 lg:col-span-5">
+            <div>
+              <span className="inline-block rounded-full bg-[#FEF3C7] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#92400E]">
+                Opportunity
+              </span>
+              <h2 className="mt-4 font-serif text-4xl font-bold leading-tight text-[#151515]">
+                Find Your Next Opportunity
+              </h2>
+              <p className="mt-4 text-sm leading-relaxed text-[#5C6460]">
+                Discover verified Direct Recruitment and Managed Recruitment openings tailored to your skills and preferred Indian cities.
+              </p>
+              <Link
+                to="/jobs"
+                className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#079B55] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#056B3C]"
+              >
+                Explore Jobs <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+            <div className="mt-8 grid grid-cols-2 gap-3 border-t border-[#E2E6E3] pt-6">
+              <div>
+                <p className="font-serif text-xl font-bold text-[#151515]">100%</p>
+                <p className="text-xs text-[#5C6460]">Verified Employers</p>
+              </div>
+              <div>
+                <p className="font-serif text-xl font-bold text-[#079B55]">Free</p>
+                <p className="text-xs text-[#5C6460]">Candidate Applications</p>
+              </div>
+            </div>
           </div>
 
           <div className="relative lg:col-span-7">
@@ -264,17 +296,24 @@ export default function LandingPage() {
       </section>
 
       {/* 5. Candidate Premium + Monthly Subscription */}
-      <section className="bg-[#F7F8F6] py-20">
-        <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 lg:grid-cols-12">
+      <section className="relative overflow-hidden bg-[#F7F8F6] py-20">
+        <div className="pointer-events-none absolute inset-0 z-0">
+          <img
+            src="/images/subscription-bg.jpg"
+            alt=""
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-white/50" />
+        </div>
+        <div className="relative z-10 mx-auto grid max-w-6xl items-stretch gap-8 px-6 lg:grid-cols-12">
           <div className="relative lg:col-span-6">
-            <div className="rounded-3xl bg-white p-8 shadow-[0_14px_34px_rgba(21,21,21,0.06)]">
+            <div className="flex h-full flex-col justify-between rounded-3xl border border-[#079B55] bg-white/25 p-8 shadow-[0_14px_34px_rgba(21,21,21,0.06)] backdrop-blur-sm">
               <div className="flex items-center justify-between">
                 <span className="rounded-full bg-[#E6F5ED] px-3 py-1 text-xs font-semibold text-[#056B3C]">
                   3-Month Free Trial
                 </span>
-                <Bookmark className="h-4 w-4 text-[#5C6460]" />
               </div>
-              <h3 className="mt-5 font-serif text-2xl font-bold text-[#151515]">
+              <h3 className="mt-5 font-serif text-3xl font-bold text-[#151515]">
                 Candidate Premium
               </h3>
               <p className="mt-2 text-sm text-[#5C6460]">
@@ -282,18 +321,18 @@ export default function LandingPage() {
               </p>
               <Link
                 to="/subscriptions"
-                className="mt-6 inline-block rounded-full bg-[#079B55] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#056B3C]"
+                className="mt-6 inline-block self-start rounded-full bg-[#079B55] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#056B3C]"
               >
                 View Plans
               </Link>
             </div>
           </div>
 
-          <div className="lg:col-span-6">
-            <span className="inline-block rounded-full bg-[#E6F5ED] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#056B3C]">
+          <div className="flex h-full flex-col justify-between rounded-3xl border border-[#079B55] bg-white/25 p-8 shadow-[0_14px_34px_rgba(21,21,21,0.06)] backdrop-blur-sm lg:col-span-6">
+            <span className="inline-block self-start rounded-full bg-[#E6F5ED] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#056B3C]">
               Offer
             </span>
-            <h2 className="mt-4 font-serif text-4xl font-bold leading-tight text-[#151515]">
+            <h2 className="mt-5 font-serif text-3xl font-bold leading-tight text-[#151515]">
               Monthly Subscriptions
             </h2>
             <p className="mt-4 text-sm leading-relaxed text-[#5C6460]">
@@ -301,7 +340,7 @@ export default function LandingPage() {
             </p>
             <Link
               to="/register"
-              className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-[#151515] hover:text-[#079B55]"
+              className="mt-6 inline-flex self-start items-center gap-2 rounded-full bg-[#079B55] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#056B3C]"
             >
               Get Started <ArrowRight className="h-4 w-4" />
             </Link>
@@ -335,8 +374,16 @@ export default function LandingPage() {
       </section>
 
       {/* 7. Browse Job Categories */}
-      <section className="bg-[#F7F8F6] py-20">
-        <div className="mx-auto max-w-6xl px-6">
+      <section className="relative overflow-hidden bg-[#F7F8F6] py-20">
+        <div className="pointer-events-none absolute inset-0 z-0">
+          <img
+            src="/images/categories-bg.jpg"
+            alt=""
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-white/80" />
+        </div>
+        <div className="relative z-10 mx-auto max-w-6xl px-6">
           <div className="text-center">
             <span className="inline-block rounded-full bg-[#FEF3C7] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#92400E]">
               Categories
@@ -370,16 +417,14 @@ export default function LandingPage() {
       {/* 8. Featured & Hot Jobs */}
       <section className="bg-white py-20">
         <div className="mx-auto max-w-6xl px-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <span className="inline-block rounded-full bg-[#E6F5ED] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#056B3C]">
-                Hot &amp; Featured
-              </span>
-              <h2 className="mt-3 font-serif text-4xl font-bold text-[#151515]">
-                Featured &amp; Hot Jobs
-              </h2>
-            </div>
-            <Link to="/jobs" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#079B55] hover:underline">
+          <div className="text-center">
+            <span className="inline-block rounded-full bg-[#E6F5ED] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#056B3C]">
+              Hot &amp; Featured
+            </span>
+            <h2 className="mt-3 font-serif text-4xl font-bold text-[#151515]">
+              Featured &amp; Hot Jobs
+            </h2>
+            <Link to="/jobs" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[#079B55] hover:underline">
               View All Jobs <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
@@ -387,10 +432,10 @@ export default function LandingPage() {
             {(hotJobs.length > 0
               ? hotJobs.slice(0, 3)
               : [
-                  { _id: '1', title: 'Senior Full-Stack Engineer', location: 'Bengaluru', jobType: 'Full-Time' },
-                  { _id: '2', title: 'Product Designer', location: 'Mumbai', jobType: 'Hybrid' },
-                  { _id: '3', title: 'Talent Acquisition Lead', location: 'Hyderabad', jobType: 'Full-Time' },
-                ]
+                { _id: '1', title: 'Senior Full-Stack Engineer', location: 'Bengaluru', jobType: 'Full-Time' },
+                { _id: '2', title: 'Product Designer', location: 'Mumbai', jobType: 'Hybrid' },
+                { _id: '3', title: 'Talent Acquisition Lead', location: 'Hyderabad', jobType: 'Full-Time' },
+              ]
             ).map((job: any) => (
               <Link
                 key={job._id}

@@ -1,4 +1,6 @@
+import bcrypt from 'bcryptjs';
 import { PERMISSIONS, getRolePermissions } from '@essprout/permissions';
+import { UserModel } from '../database/models/User.js';
 import { JOB_CATEGORIES } from '@essprout/constants';
 import type { UserRole } from '@essprout/types';
 import { PermissionModel, RoleModel } from '../database/models/Identity.js';
@@ -260,4 +262,29 @@ export async function seedBaselineRbacAndMasterData(): Promise<void> {
       },
     }))
   );
+
+  // 8. Seed Baseline Demo Users
+  const demoPasswordHash = await bcrypt.hash('Password@123', 10);
+  const demoUsers = [
+    { name: 'Super Admin', email: 'superadmin@essprout.com', role: 'super_admin' as const },
+    { name: 'Company Owner', email: 'owner@essprout.com', role: 'company_owner' as const },
+    { name: 'Employer HR', email: 'hr@essprout.com', role: 'employer_hr' as const },
+    { name: 'Candidate Demo', email: 'candidate@essprout.com', role: 'candidate' as const },
+  ];
+  for (const u of demoUsers) {
+    await UserModel.updateOne(
+      { email: u.email },
+      {
+        $setOnInsert: {
+          fullName: u.name,
+          email: u.email,
+          passwordHash: demoPasswordHash,
+          role: u.role,
+          isEmailVerified: true,
+          isActive: true,
+        },
+      },
+      { upsert: true }
+    );
+  }
 }

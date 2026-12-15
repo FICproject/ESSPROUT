@@ -167,6 +167,26 @@ export default function JobsPage() {
             </span>
             <span className="text-lg font-bold">ESSPROUT</span>
           </Link>
+          <nav className="hidden items-center gap-7 text-sm font-medium text-[#151515] md:flex">
+            <Link to="/" className="hover:text-[#079B55]">
+              Home
+            </Link>
+            <Link to="/jobs" className="hover:text-[#079B55]">
+              Find Jobs
+            </Link>
+            <Link to="/jobs" className="hover:text-[#079B55]">
+              Companies
+            </Link>
+            <Link to="/jobs?classification=hot" className="hover:text-[#079B55]">
+              Hot Jobs
+            </Link>
+            <Link to="/subscriptions" className="hover:text-[#079B55]">
+              Premium
+            </Link>
+            <Link to="/#about" className="hover:text-[#079B55]">
+              About Us
+            </Link>
+          </nav>
           <div className="flex items-center gap-4 text-sm">
             <Link to="/subscriptions" className="text-[#5C6460] hover:text-[#079B55]">
               Career Services
