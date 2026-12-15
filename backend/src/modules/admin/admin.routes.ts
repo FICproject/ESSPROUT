@@ -677,7 +677,15 @@ adminRouter.get('/settings', async (_req, res) => {
 
 adminRouter.get('/companies', async (_req, res, next) => {
   try {
-    const data = await CompanyModel.find().sort({ createdAt: -1 }).limit(50).lean();
+    const companies = await CompanyModel.find().sort({ createdAt: -1 }).limit(50).lean();
+    const data = companies.map((c: any) => ({
+      _id: c._id,
+      company: c.name,
+      owner: c.ownerUserId ? String(c.ownerUserId) : '—',
+      status: c.verificationStatus || 'pending',
+      subscription: c.subscriptionStatus || 'trial',
+      created: c.createdAt ? new Date(c.createdAt).toLocaleDateString() : '—',
+    }));
     res.json({ success: true, data });
   } catch (err) {
     next(err);
