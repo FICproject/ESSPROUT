@@ -369,67 +369,67 @@ export default function LandingPage() {
           ) : (
             <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {hotJobs.slice(0, 4).map((job: any) => {
-              const companyName =
-                typeof job.companyId === 'object' && job.companyId?.name
-                  ? job.companyId.name
-                  : job.companyName || 'Verified Employer';
-              const salaryLabel =
-                job.salaryMin && job.salaryMax
-                  ? `₹${Math.round(job.salaryMin / 100000)}–${Math.round(job.salaryMax / 100000)} LPA`
-                  : 'Competitive';
+                const companyName =
+                  typeof job.companyId === 'object' && job.companyId?.name
+                    ? job.companyId.name
+                    : job.companyName || 'Verified Employer';
+                const salaryLabel =
+                  job.salaryMin && job.salaryMax
+                    ? `₹${Math.round(job.salaryMin / 100000)}–${Math.round(job.salaryMax / 100000)} LPA`
+                    : 'Competitive';
 
-              return (
-                <div
-                  key={job._id}
-                  className="flex flex-col justify-between rounded-2xl border border-[#E2E6E3] bg-white p-6 shadow-sm transition hover:border-[#079B55] hover:shadow-md"
-                >
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E2E6E3] bg-[#F7F8F6] text-sm font-bold text-[#079B55]">
-                        {companyName.charAt(0).toUpperCase()}
-                      </span>
+                return (
+                  <div
+                    key={job._id}
+                    className="flex flex-col justify-between rounded-2xl border border-[#E2E6E3] bg-white p-6 shadow-sm transition hover:border-[#079B55] hover:shadow-md"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E2E6E3] bg-[#F7F8F6] text-sm font-bold text-[#079B55]">
+                          {companyName.charAt(0).toUpperCase()}
+                        </span>
+                        <Link
+                          to="/jobs"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#E2E6E3] px-2.5 py-1 text-xs font-medium text-[#5C6460] hover:border-[#079B55] hover:text-[#079B55]"
+                        >
+                          Save <Bookmark className="h-3.5 w-3.5" />
+                        </Link>
+                      </div>
+
+                      <div className="mt-4 flex items-center gap-2">
+                        <span className="text-xs font-semibold text-[#151515]">{companyName}</span>
+                        <span className="rounded-full bg-[#E6F5ED] px-2 py-0.5 text-[10px] font-semibold text-[#056B3C]">
+                          Hot Job
+                        </span>
+                      </div>
+
+                      <h3 className="mt-1.5 text-lg font-bold text-[#151515]">{job.title}</h3>
+
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <span className="rounded-md bg-[#F3F4F6] px-2.5 py-1 text-xs font-medium text-[#374151]">
+                          {job.jobType || 'Full-Time'}
+                        </span>
+                        <span className="rounded-md bg-[#F3F4F6] px-2.5 py-1 text-xs font-medium text-[#374151]">
+                          {job.workMode || 'On-site'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-6 flex items-center justify-between border-t border-[#E2E6E3] pt-4">
+                      <div>
+                        <p className="text-sm font-bold text-[#151515]">{salaryLabel}</p>
+                        <p className="text-xs text-[#5C6460]">{job.location || 'India'}</p>
+                      </div>
                       <Link
-                        to="/jobs"
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#E2E6E3] px-2.5 py-1 text-xs font-medium text-[#5C6460] hover:border-[#079B55] hover:text-[#079B55]"
+                        to="/jobs?classification=hot"
+                        className="rounded-lg bg-[#079B55] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#056B3C]"
                       >
-                        Save <Bookmark className="h-3.5 w-3.5" />
+                        Apply now
                       </Link>
                     </div>
-
-                    <div className="mt-4 flex items-center gap-2">
-                      <span className="text-xs font-semibold text-[#151515]">{companyName}</span>
-                      <span className="rounded-full bg-[#E6F5ED] px-2 py-0.5 text-[10px] font-semibold text-[#056B3C]">
-                        Hot Job
-                      </span>
-                    </div>
-
-                    <h3 className="mt-1.5 text-lg font-bold text-[#151515]">{job.title}</h3>
-
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <span className="rounded-md bg-[#F3F4F6] px-2.5 py-1 text-xs font-medium text-[#374151]">
-                        {job.jobType || 'Full-Time'}
-                      </span>
-                      <span className="rounded-md bg-[#F3F4F6] px-2.5 py-1 text-xs font-medium text-[#374151]">
-                        {job.workMode || 'On-site'}
-                      </span>
-                    </div>
                   </div>
-
-                  <div className="mt-6 flex items-center justify-between border-t border-[#E2E6E3] pt-4">
-                    <div>
-                      <p className="text-sm font-bold text-[#151515]">{salaryLabel}</p>
-                      <p className="text-xs text-[#5C6460]">{job.location || 'India'}</p>
-                    </div>
-                    <Link
-                      to="/jobs?classification=hot"
-                      className="rounded-lg bg-[#079B55] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#056B3C]"
-                    >
-                      Apply now
-                    </Link>
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })}
             </div>
           )}
         </div>
@@ -498,54 +498,56 @@ export default function LandingPage() {
       </section>
 
       {/* 5. Candidate Premium + Monthly Subscription */}
-      <section className="relative overflow-hidden bg-[#F7F8F6] py-20">
-        <div className="pointer-events-none absolute inset-0 z-0">
-          <img
-            src="/images/subscription-bg.jpg"
-            alt=""
-            className="h-full w-full object-cover"
-          />
-          <div className="absolute inset-0 bg-white/50" />
-        </div>
-        <div className="relative z-10 mx-auto grid max-w-6xl items-stretch gap-8 px-6 lg:grid-cols-12">
-          <div className="relative lg:col-span-6">
-            <div className="flex h-full flex-col justify-between rounded-3xl border border-[#079B55] bg-[#E6F5ED]/90 p-8 shadow-[0_14px_34px_rgba(21,21,21,0.06)] backdrop-blur-sm">
-              <div className="flex items-center justify-between">
-                <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#056B3C]">
-                  3-Month Free Trial
-                </span>
+      <section className="bg-[#F7F8F6] py-20">
+        <div className="mx-auto max-w-6xl px-6">
+          <div className="mb-10 text-center">
+            <span className="inline-block rounded-full bg-[#E6F5ED] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#056B3C]">
+              Plans &amp; Pricing
+            </span>
+            <h2 className="mt-3 font-serif text-4xl font-bold text-[#151515]">
+              Premium Plans &amp; Subscriptions
+            </h2>
+          </div>
+          <div className="grid items-stretch gap-8 lg:grid-cols-12">
+            <div className="relative lg:col-span-6">
+              <div className="flex h-full flex-col justify-between rounded-3xl border border-[#079B55] bg-[#E6F5ED]/90 p-8 shadow-[0_14px_34px_rgba(21,21,21,0.06)] backdrop-blur-sm">
+                <div className="flex items-center justify-between">
+                  <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#056B3C]">
+                    3-Month Free Trial
+                  </span>
+                </div>
+                <h3 className="mt-5 font-serif text-3xl font-bold text-[#151515]">
+                  Candidate Premium
+                </h3>
+                <p className="mt-2 text-sm text-[#5C6460]">
+                  Priority profile visibility, advanced job alerts, and career insights. Job applications always remain free.
+                </p>
+                <Link
+                  to="/subscriptions"
+                  className="mt-6 inline-block self-start rounded-full bg-[#079B55] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#056B3C]"
+                >
+                  View Plans
+                </Link>
               </div>
-              <h3 className="mt-5 font-serif text-3xl font-bold text-[#151515]">
-                Candidate Premium
-              </h3>
-              <p className="mt-2 text-sm text-[#5C6460]">
-                Priority profile visibility, advanced job alerts, and career insights. Job applications always remain free.
+            </div>
+
+            <div className="flex h-full flex-col justify-between rounded-3xl border border-[#079B55] bg-[#E6F5ED]/90 p-8 shadow-[0_14px_34px_rgba(21,21,21,0.06)] backdrop-blur-sm lg:col-span-6">
+              <span className="inline-block self-start rounded-full bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#056B3C]">
+                Offer
+              </span>
+              <h2 className="mt-5 font-serif text-3xl font-bold leading-tight text-[#151515]">
+                Monthly Subscriptions
+              </h2>
+              <p className="mt-4 text-sm leading-relaxed text-[#5C6460]">
+                Start with a 3-month complimentary trial upon registration. Upgrade anytime to unlock priority visibility and career services.
               </p>
               <Link
-                to="/subscriptions"
-                className="mt-6 inline-block self-start rounded-full bg-[#079B55] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#056B3C]"
+                to="/register"
+                className="mt-6 inline-flex self-start items-center gap-2 rounded-full bg-[#079B55] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#056B3C]"
               >
-                View Plans
+                Get Started <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
-          </div>
-
-          <div className="flex h-full flex-col justify-between rounded-3xl border border-[#079B55] bg-[#E6F5ED]/90 p-8 shadow-[0_14px_34px_rgba(21,21,21,0.06)] backdrop-blur-sm lg:col-span-6">
-            <span className="inline-block self-start rounded-full bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#056B3C]">
-              Offer
-            </span>
-            <h2 className="mt-5 font-serif text-3xl font-bold leading-tight text-[#151515]">
-              Monthly Subscriptions
-            </h2>
-            <p className="mt-4 text-sm leading-relaxed text-[#5C6460]">
-              Start with a 3-month complimentary trial upon registration. Upgrade anytime to unlock priority visibility and career services.
-            </p>
-            <Link
-              to="/register"
-              className="mt-6 inline-flex self-start items-center gap-2 rounded-full bg-[#079B55] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#056B3C]"
-            >
-              Get Started <ArrowRight className="h-4 w-4" />
-            </Link>
           </div>
         </div>
       </section>
