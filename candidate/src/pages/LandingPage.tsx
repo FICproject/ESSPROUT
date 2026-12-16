@@ -524,9 +524,9 @@ export default function LandingPage() {
                 </p>
                 <Link
                   to="/subscriptions"
-                  className="mt-6 inline-block self-start rounded-full bg-[#079B55] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#056B3C]"
+                  className="mt-6 inline-flex self-start items-center gap-2 rounded-full bg-[#079B55] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#056B3C]"
                 >
-                  View Plans
+                  View Plans <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
             </div>
