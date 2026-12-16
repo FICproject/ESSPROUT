@@ -22,6 +22,12 @@ export function UsersView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
+
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = setTimeout(() => setFeedback(''), 5000);
+    return () => clearTimeout(timer);
+  }, [feedback]);
   const [selectedUser, setSelectedUser] = useState<Record<string, any> | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState({

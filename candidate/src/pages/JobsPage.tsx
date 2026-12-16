@@ -51,6 +51,10 @@ export default function JobsPage() {
   }
 
   useEffect(() => {
+    setClassification(searchParams.get('classification') || '');
+  }, [searchParams]);
+
+  useEffect(() => {
     candidateApi
       .get('/jobs/locations')
       .then((res) => {
@@ -83,6 +87,10 @@ export default function JobsPage() {
         .catch(() => {});
     }
   }, []);
+
+  useEffect(() => {
+    setClassification(searchParams.get('classification') || '');
+  }, [searchParams]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -175,10 +183,10 @@ export default function JobsPage() {
             <Link to="/jobs" className="hover:text-[#079B55]">
               Find Jobs
             </Link>
-            <Link to="/jobs" className="hover:text-[#079B55]">
+            <Link to="/companies" className="hover:text-[#079B55]">
               Companies
             </Link>
-            <Link to="/jobs?classification=hot" className="hover:text-[#079B55]">
+            <Link to="/hot-jobs" className="hover:text-[#079B55]">
               Hot Jobs
             </Link>
             <Link to="/subscriptions" className="hover:text-[#079B55]">
@@ -189,9 +197,6 @@ export default function JobsPage() {
             </Link>
           </nav>
           <div className="flex items-center gap-4 text-sm">
-            <Link to="/subscriptions" className="text-[#5C6460] hover:text-[#079B55]">
-              Career Services
-            </Link>
             {user ? (
               <Link
                 to="/dashboard"

@@ -24,6 +24,8 @@ import {
   UserCheck,
   ShieldCheck,
   Layers,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import {
   API_URL,
@@ -61,6 +63,8 @@ import './index.css';
 interface PortalSessionUser extends AuthUser {
   companyApproved?: boolean;
   companyName?: string;
+  verificationStatus?: string;
+  rejectionReason?: string;
 }
 
 function userHasPermission(user: AuthUser, permission: Permission): boolean {
@@ -96,6 +100,7 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [error, setError] = useState('');
@@ -113,6 +118,8 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
         ...baseUser,
         companyApproved: status === 'approved' || status === 'verified',
         companyName: data?.data?.name,
+        verificationStatus: status,
+        rejectionReason: data?.data?.rejectionReason,
       };
     } catch {
       return { ...baseUser, companyApproved: false };
@@ -140,6 +147,19 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
         }
         setSession(data.data);
         const enriched = await hydrateEmployerApproval(loggedUser);
+        if (isEmployerRole(enriched.role) && !enriched.companyApproved) {
+          clearSession();
+          if (enriched.verificationStatus === 'rejected') {
+            setError(
+              `Your company is not approved (Rejected)${enriched.rejectionReason ? `: ${enriched.rejectionReason}` : '.'}`
+            );
+          } else {
+            setError(
+              'Your company is not approved yet (Pending Admin Approval). Please wait for Admin approval to access your dashboard.'
+            );
+          }
+          return;
+        }
         onLogin(enriched);
       } else if (mode === 'register') {
         const { data } = await employerApi.post('/auth/register', {
@@ -156,7 +176,8 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
           setError(data?.message || 'Registration failed');
           return;
         }
-        setInfo(data?.message || 'Company registered. Please verify the 6-digit OTP.');
+        const devOtpHint = data?.data?.devOtp ? ` (Dev OTP: ${data.data.devOtp})` : '';
+        setInfo((data?.message || 'Company registered. Please verify the 6-digit OTP.') + devOtpHint);
         setMode('otp');
       } else if (mode === 'otp') {
         const { data } = await employerApi.post('/auth/otp/verify', { email, otp });
@@ -319,15 +340,25 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
           {(mode === 'login' || mode === 'register') && (
             <div>
               <label className="block text-xs font-semibold text-[#151515]">Password</label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="mt-1.5 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm text-[#151515] focus:border-[#079B55] focus:outline-none"
-              />
+              <div className="relative mt-1.5">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 pr-10 text-sm text-[#151515] focus:border-[#079B55] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-[#5C6460] hover:text-[#151515]"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
           )}
 
@@ -927,19 +958,41 @@ function App() {
   }
 
   if (isEmployerRole(user.role) && !user.companyApproved) {
+    const isRejected = user.verificationStatus === 'rejected';
+    const isDocsRequested = user.verificationStatus === 'docs_requested';
     return (
       <div className="min-h-screen bg-[#F7F8F6] p-6 text-[#151515]">
         <div className="mx-auto max-w-4xl space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5">
+          <div
+            className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 ${
+              isRejected
+                ? 'border-red-200 bg-red-50'
+                : 'border-amber-200 bg-amber-50'
+            }`}
+          >
             <div>
-              <span className="inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
-                Pending Admin Approval
+              <span
+                className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${
+                  isRejected
+                    ? 'bg-red-100 text-red-800'
+                    : 'bg-amber-100 text-amber-800'
+                }`}
+              >
+                {isRejected
+                  ? 'Company Verification Rejected'
+                  : isDocsRequested
+                    ? 'Additional Information Required'
+                    : 'Pending Admin Approval'}
               </span>
               <h1 className="mt-2 font-serif text-xl font-bold">
-                Complete Company Verification ({user.email})
+                {isRejected
+                  ? `Verification Rejected (${user.email})`
+                  : `Complete Company Verification (${user.email})`}
               </h1>
               <p className="mt-1 text-xs text-[#5C6460]">
-                Hiring operations are restricted until Super Admin / Admin approves your company.
+                {isRejected && user.rejectionReason
+                  ? `Reason: ${user.rejectionReason}. Please update your company details/documents below and click Resubmit for Admin Verification.`
+                  : 'Hiring operations are restricted until Super Admin / Admin approves your company.'}
               </p>
             </div>
             <div className="flex items-center gap-3">

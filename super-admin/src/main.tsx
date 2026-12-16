@@ -54,7 +54,7 @@ function hasPerm(user: AuthUser, perm?: Permission): boolean {
 
 function AdminLogin({ onLogin }: { onLogin: (user: AuthUser) => void }) {
   const [mode, setMode] = useState<'login' | 'forgot' | 'reset'>('login');
-  const [email, setEmail] = useState('superadmin@essprout.com');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');

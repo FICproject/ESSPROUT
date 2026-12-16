@@ -71,18 +71,26 @@ export default function SubscriptionsPage() {
 
   return (
     <div className="min-h-screen bg-[#F7F8F6] text-[#151515]">
-      <header className="border-b border-[#E2E6E3] bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <Link to="/" className="font-bold text-[#079B55]">
-            ESSPROUT
+      <header className="sticky top-0 z-40 border-b border-[#E2E6E3] bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
+          <Link to="/" className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#079B55] text-sm font-bold text-white">
+              E
+            </span>
+            <span className="text-lg font-bold tracking-tight">ESSPROUT</span>
           </Link>
+          <nav className="hidden items-center gap-7 text-sm font-medium text-[#151515] md:flex">
+            <Link to="/" className="hover:text-[#079B55]">Home</Link>
+            <Link to="/jobs" className="hover:text-[#079B55]">Find Jobs</Link>
+            <Link to="/companies" className="hover:text-[#079B55]">Companies</Link>
+            <Link to="/hot-jobs" className="hover:text-[#079B55]">Hot Jobs</Link>
+            <Link to="/subscriptions" className="font-semibold text-[#079B55]">Premium</Link>
+            <Link to="/about" className="hover:text-[#079B55]">About Us</Link>
+          </nav>
           <div className="flex items-center gap-4 text-sm">
-            <Link to="/jobs" className="text-[#5C6460] hover:text-[#079B55]">
-              Find Jobs (Free)
-            </Link>
             <Link
               to={user ? '/dashboard' : '/login'}
-              className="rounded-full bg-[#079B55] px-4 py-2 font-semibold text-white"
+              className="rounded-full bg-[#079B55] px-4 py-2 font-semibold text-white hover:bg-[#056B3C]"
             >
               {user ? 'Dashboard' : 'Login'}
             </Link>

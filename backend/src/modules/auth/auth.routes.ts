@@ -158,6 +158,7 @@ authRouter.post('/register', async (req: RequestWithId, res, next) => {
         fullName: user.fullName,
         email: user.email,
         phone: user.phone,
+        ...(process.env.NODE_ENV !== 'production' ? { devOtp: otpCode } : {}),
         role: user.role,
         isVerified: user.isVerified,
         ...(env.NODE_ENV === 'test' ? { devOtp: otpCode } : {}),

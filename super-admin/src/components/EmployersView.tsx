@@ -222,30 +222,38 @@ export function EmployersView() {
               className="w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2 text-sm"
             />
             <div className="flex flex-wrap gap-2">
-              <button
-                onClick={() => handleDecision(detail.company._id, 'approved')}
-                className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white"
-              >
-                Approve
-              </button>
-              <button
-                onClick={() => handleDecision(detail.company._id, 'docs_requested')}
-                className="rounded-xl border border-amber-300 px-4 py-2 text-xs font-semibold text-amber-800"
-              >
-                Request More Info
-              </button>
-              <button
-                onClick={() => handleDecision(detail.company._id, 'rejected')}
-                className="rounded-xl border border-red-300 px-4 py-2 text-xs font-semibold text-red-700"
-              >
-                Reject
-              </button>
-              <button
-                onClick={() => handleDecision(detail.company._id, 'suspended')}
-                className="rounded-xl border border-red-500 px-4 py-2 text-xs font-semibold text-red-800"
-              >
-                Suspend
-              </button>
+              {detail.company.verificationStatus !== 'approved' && (
+                <button
+                  onClick={() => handleDecision(detail.company._id, 'approved')}
+                  className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white"
+                >
+                  Approve
+                </button>
+              )}
+              {detail.company.verificationStatus !== 'docs_requested' && (
+                <button
+                  onClick={() => handleDecision(detail.company._id, 'docs_requested')}
+                  className="rounded-xl border border-amber-300 px-4 py-2 text-xs font-semibold text-amber-800"
+                >
+                  Request More Info
+                </button>
+              )}
+              {detail.company.verificationStatus !== 'rejected' && (
+                <button
+                  onClick={() => handleDecision(detail.company._id, 'rejected')}
+                  className="rounded-xl border border-red-300 px-4 py-2 text-xs font-semibold text-red-700"
+                >
+                  Reject
+                </button>
+              )}
+              {detail.company.verificationStatus !== 'suspended' && (
+                <button
+                  onClick={() => handleDecision(detail.company._id, 'suspended')}
+                  className="rounded-xl border border-red-500 px-4 py-2 text-xs font-semibold text-red-800"
+                >
+                  Suspend
+                </button>
+              )}
             </div>
           </div>
         </div>
