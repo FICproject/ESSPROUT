@@ -12,6 +12,7 @@ import { CompanyModel } from '../../database/models/Company.js';
 import { CandidateProfile } from '../../database/models/CandidateProfile.js';
 import { DuplicateFlagModel } from '../../database/models/DuplicateFlag.js';
 import { JobModel } from '../../database/models/Job.js';
+import { HotJobPackageModel } from '../../database/models/HotJobPackage.js';
 import { ApplicationModel } from '../../database/models/Application.js';
 import { Payment } from '../../database/models/Payment.js';
 import { Subscription, SubscriptionPlan } from '../../database/models/Subscription.js';
@@ -899,6 +900,60 @@ adminRouter.get('/jobs', async (req, res, next) => {
       .limit(100)
       .lean();
     res.json({ success: true, message: 'All jobs fetched', data: jobs });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const hotPackageSchema = z.object({
+  name: z.string().min(2),
+  durationDays: z.number().int().min(1),
+  priceINR: z.number().min(1),
+  description: z.string().optional(),
+  isActive: z.boolean().default(true),
+});
+
+adminRouter.get('/hot-packages', async (_req, res, next) => {
+  try {
+    const packages = await HotJobPackageModel.find().sort({ priceINR: 1 }).lean();
+    res.json({ success: true, message: 'Hot job packages fetched', data: packages });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/hot-packages', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const parsed = hotPackageSchema.parse(req.body);
+    const pkg = await HotJobPackageModel.create({ ...parsed, createdBy: req.user!.id });
+    res.status(201).json({ success: true, message: 'Hot job package created', data: pkg });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/hot-packages/:id', async (req, res, next) => {
+  try {
+    const parsed = hotPackageSchema.partial().parse(req.body);
+    const pkg = await HotJobPackageModel.findByIdAndUpdate(req.params.id, parsed, { new: true });
+    if (!pkg) {
+      res.status(404).json({ success: false, message: 'Hot job package not found' });
+      return;
+    }
+    res.json({ success: true, message: 'Hot job package updated', data: pkg });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/hot-jobs', async (_req, res, next) => {
+  try {
+    const jobs = await JobModel.find({ classification: 'hot', isDeleted: false })
+      .populate('companyId', 'name')
+      .populate('hotJobPackageId', 'name durationDays priceINR')
+      .sort({ createdAt: -1 })
+      .lean();
+    res.json({ success: true, message: 'Hot jobs fetched', data: jobs });
   } catch (err) {
     next(err);
   }

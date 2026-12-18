@@ -1,5 +1,6 @@
-import React from 'react';
-import { X, MapPin, Briefcase, Flame, IndianRupee, Building2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { X, MapPin, Briefcase, Flame, IndianRupee, Building2, Search } from 'lucide-react';
 import { formatINR } from '@essprout/utils';
 import type { JobSummary } from '@essprout/types';
 
@@ -18,7 +19,20 @@ export function HotJobsModal({
   onCancel,
   onViewAll,
 }: HotJobsModalProps) {
+  const navigate = useNavigate();
+  const [q, setQ] = useState('');
+  const [location, setLocation] = useState('');
   const displayJobs = jobs.slice(0, 3);
+  const locationOptions = Array.from(new Set(jobs.map((j) => j.location).filter(Boolean)));
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const params = new URLSearchParams({ classification: 'hot' });
+    if (q.trim()) params.set('q', q.trim());
+    if (location) params.set('location', location);
+    onCancel();
+    navigate(`/jobs?${params.toString()}`);
+  };
 
   return (
     <div
@@ -58,6 +72,44 @@ export function HotJobsModal({
             Explore trending job opportunities and find your next career move.
           </p>
         </div>
+
+        <form
+          onSubmit={handleSearch}
+          className="mt-4 flex flex-col gap-2 rounded-2xl border border-[#E2E6E3] bg-white p-2 shadow-sm sm:flex-row sm:items-center sm:rounded-full"
+        >
+          <div className="flex flex-1 items-center gap-2 px-3 py-1.5">
+            <Search className="h-4 w-4 shrink-0 text-[#5C6460]" />
+            <input
+              type="text"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Job title, skills, or keyword"
+              className="w-full text-sm text-[#151515] placeholder:text-[#5C6460] focus:outline-none"
+            />
+          </div>
+          <div className="hidden h-6 w-px bg-[#E2E6E3] sm:block" />
+          <div className="flex items-center gap-2 px-3 py-1.5 sm:w-44">
+            <MapPin className="h-4 w-4 shrink-0 text-[#5C6460]" />
+            <select
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              className="w-full bg-transparent text-sm text-[#151515] focus:outline-none"
+            >
+              <option value="">All Locations</option>
+              {locationOptions.map((loc) => (
+                <option key={loc} value={loc}>
+                  {loc}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            type="submit"
+            className="rounded-full bg-[#079B55] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#056B3C]"
+          >
+            Search Jobs
+          </button>
+        </form>
 
         <div className="mt-6">
           {loading ? (

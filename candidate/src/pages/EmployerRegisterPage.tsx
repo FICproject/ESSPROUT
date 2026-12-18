@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Building2 } from 'lucide-react';
+import { Building2, Eye, EyeOff } from 'lucide-react';
 import { candidateApi } from '../lib/api';
 
 const EMPLOYER_PORTAL_URL = import.meta.env.VITE_EMPLOYER_URL || 'http://localhost:3001';
@@ -14,6 +14,8 @@ export default function EmployerRegisterPage() {
   const [website, setWebsite] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,6 +25,11 @@ export default function EmployerRegisterPage() {
     e.preventDefault();
     setError(null);
     setInfo(null);
+
+    if (!/^[6-9]\d{9}$/.test(phone)) {
+      setError('Phone number must be 10 digits starting with 6, 7, 8, or 9.');
+      return;
+    }
 
     if (password !== confirmPassword) {
       setError('Passwords do not match.');
@@ -42,7 +49,8 @@ export default function EmployerRegisterPage() {
         privacyAccepted: true,
       });
       if (data?.success) {
-        setInfo(data.message || 'Employer account created. Verify your 6-digit OTP.');
+        const devOtpHint = data?.data?.devOtp ? ` (Dev OTP: ${data.data.devOtp})` : '';
+        setInfo((data.message || 'Employer account created. Verify your 6-digit OTP.') + devOtpHint);
         setStep('otp');
       } else {
         setError(data?.message || 'Registration failed.');
@@ -83,14 +91,8 @@ export default function EmployerRegisterPage() {
     <div className="flex min-h-screen items-center justify-center bg-[#F7F8F6] px-4 py-10 text-[#151515]">
       <div className="w-full max-w-lg rounded-3xl border border-[#E2E6E3] bg-white p-8 shadow-[0_20px_60px_rgba(21,21,21,0.08)]">
         <div className="flex items-center justify-between">
-          <Link to="/" className="text-xs font-semibold text-[#079B55] hover:underline">
+          <a href={EMPLOYER_PORTAL_URL} className="text-xs font-semibold text-[#079B55] hover:underline">
             ← Back to ESSPROUT
-          </Link>
-          <a
-            href={EMPLOYER_PORTAL_URL}
-            className="text-xs font-semibold text-[#079B55] hover:underline"
-          >
-            Existing Employer? Sign In →
           </a>
         </div>
 
@@ -169,9 +171,12 @@ export default function EmployerRegisterPage() {
                 <input
                   type="tel"
                   required
+                  maxLength={10}
+                  pattern="[6-9][0-9]{9}"
+                  title="Enter a valid 10-digit mobile number starting with 6-9"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="+91 9876543210"
+                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                  placeholder="9876543210"
                   className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm focus:border-[#079B55] focus:outline-none"
                 />
               </div>
@@ -193,29 +198,49 @@ export default function EmployerRegisterPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-[#151515]">Password</label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Min 8 characters"
-                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm focus:border-[#079B55] focus:outline-none"
-                />
+                <div className="relative mt-1">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={8}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Min 8 characters"
+                    className="w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 pr-10 text-sm focus:border-[#079B55] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute inset-y-0 right-0 flex items-center pr-3 text-[#5C6460] hover:text-[#151515]"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#151515]">
                   Confirm Password
                 </label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Re-enter password"
-                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm focus:border-[#079B55] focus:outline-none"
-                />
+                <div className="relative mt-1">
+                  <input
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    required
+                    minLength={8}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter password"
+                    className="w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 pr-10 text-sm focus:border-[#079B55] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((prev) => !prev)}
+                    aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                    className="absolute inset-y-0 right-0 flex items-center pr-3 text-[#5C6460] hover:text-[#151515]"
+                  >
+                    {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
             </div>
 

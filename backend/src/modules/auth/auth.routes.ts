@@ -77,6 +77,7 @@ authRouter.post('/register', async (req: RequestWithId, res, next) => {
       phone: normalizedPhone,
       passwordHash,
       role: parsed.role,
+      designation: parsed.designation,
       isVerified: false,
       otpCode: hashToken(otpCode),
       otpExpiresAt,
@@ -373,6 +374,32 @@ authRouter.post('/login', async (req: RequestWithId, res, next) => {
         message: 'Account is not verified. Please verify your OTP.',
       });
       return;
+    }
+
+    if (
+      user.companyId &&
+      ['company_owner', 'employer_hr', 'recruitment_manager'].includes(user.role)
+    ) {
+      const company = await CompanyModel.findById(user.companyId)
+        .select('verificationStatus verificationReason')
+        .lean();
+      if (!company || company.verificationStatus !== 'approved') {
+        if (company?.verificationStatus === 'rejected') {
+          res.status(403).json({
+            success: false,
+            code: 'COMPANY_REJECTED',
+            message: `Your company registration was rejected${company.verificationReason ? `: ${company.verificationReason}` : '.'}`,
+          });
+          return;
+        }
+        res.status(403).json({
+          success: false,
+          code: 'COMPANY_PENDING_APPROVAL',
+          message:
+            'Your company registration is pending admin approval. You will be able to log in once your account is approved.',
+        });
+        return;
+      }
     }
 
     const { accessToken, refreshToken } = issueTokens({

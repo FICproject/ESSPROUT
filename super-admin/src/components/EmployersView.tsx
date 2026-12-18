@@ -19,6 +19,12 @@ export function EmployersView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
+
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = setTimeout(() => setFeedback(''), 5000);
+    return () => clearTimeout(timer);
+  }, [feedback]);
   const [detail, setDetail] = useState<any>(null);
   const [reason, setReason] = useState('');
 

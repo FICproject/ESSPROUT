@@ -14,7 +14,6 @@ import { JOB_CATEGORIES } from '@essprout/constants';
 import type { JobSummary } from '@essprout/types';
 import { RoleSelectionModal } from '../components/RoleSelectionModal';
 import { HotJobsModal } from '../components/HotJobsModal';
-import { PremiumCareerServicesSection } from '../components/PremiumCareerServicesSection';
 import { getSession } from '../lib/api';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
@@ -143,7 +142,7 @@ export default function LandingPage() {
 
   const handleViewAllHotJobs = () => {
     setShowHotJobsModal(false);
-    navigate('/jobs?classification=hot');
+    navigate('/hot-jobs');
   };
 
   return (
@@ -618,9 +617,6 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
-
-      {/* 8. Premium & Career Services */}
-      <PremiumCareerServicesSection />
 
       {/* 9. Why Choose ESSPROUT? */}
       <section className="bg-[#F7F8F6] py-20">

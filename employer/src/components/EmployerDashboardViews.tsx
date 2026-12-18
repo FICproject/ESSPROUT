@@ -337,7 +337,7 @@ export function CompanyProfileView({
   );
 }
 
-export function HrManagementView() {
+export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: boolean }) {
   const [users, setUsers] = useState<any[]>([]);
   const [branches, setBranches] = useState<any[]>([]);
   const [branchForm, setBranchForm] = useState({ name: '', code: '', location: '', address: '' });
@@ -351,6 +351,8 @@ export function HrManagementView() {
   });
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [showBranchForm, setShowBranchForm] = useState(false);
 
   const load = () => {
     Promise.all([
@@ -376,6 +378,7 @@ export function HrManagementView() {
       await employerApi.post('/companies/branches', branchForm);
       setFeedback(`Branch "${branchForm.name}" created.`);
       setBranchForm({ name: '', code: '', location: '', address: '' });
+      setShowBranchForm(false);
       load();
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Failed to create branch.');
@@ -417,6 +420,7 @@ export function HrManagementView() {
       await employerApi.post('/companies/hr-accounts', payload);
       setFeedback(`Added ${form.role === 'recruitment_manager' ? 'Branch HR Manager' : 'HR Employee'} ${form.email}.`);
       setForm({ fullName: '', email: '', phone: '', password: '', role: 'employer_hr', branchId: '' });
+      setShowAddForm(false);
       load();
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Failed to add HR user.');
@@ -437,24 +441,40 @@ export function HrManagementView() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <div>
-        <h1 className="font-serif text-2xl font-bold">Branch &amp; HR User Management</h1>
-        <p className="mt-1 text-sm text-[#5C6460]">
-          Create company branches, assign a dedicated HR Manager to each branch, and manage branch HR employees.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-serif text-2xl font-bold">Branch &amp; HR User Management</h1>
+          <p className="mt-1 text-sm text-[#5C6460]">
+            {isCompanyOwner
+              ? 'Create company branches, assign a dedicated HR Manager to each branch, and manage branch HR employees.'
+              : 'Add and manage HR employees for your assigned branch.'}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {isCompanyOwner && (
+            <button
+              type="button"
+              onClick={() => setShowBranchForm(true)}
+              className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white hover:bg-[#056B3C]"
+            >
+              + Add Branch
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowAddForm((prev) => !prev)}
+            className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white hover:bg-[#056B3C]"
+          >
+            {showAddForm ? 'Close' : '+ Add HR'}
+          </button>
+        </div>
       </div>
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
       {feedback && <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] p-3 text-xs text-[#056B3C]">{feedback}</div>}
 
-      <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-4">
-        <h2 className="font-serif text-lg font-bold">Company Branches</h2>
-        <form onSubmit={handleCreateBranch} className="grid gap-3 sm:grid-cols-5">
-          <input required placeholder="Branch Name (e.g. Bengaluru HQ)" value={branchForm.name} onChange={(e) => setBranchForm({ ...branchForm, name: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-          <input required placeholder="Code (e.g. BLR-01)" value={branchForm.code} onChange={(e) => setBranchForm({ ...branchForm, code: e.target.value.toUpperCase() })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-          <input required placeholder="City / Location" value={branchForm.location} onChange={(e) => setBranchForm({ ...branchForm, location: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-          <input placeholder="Address (optional)" value={branchForm.address} onChange={(e) => setBranchForm({ ...branchForm, address: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-          <button type="submit" className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white">+ Add Branch</button>
-        </form>
+      {isCompanyOwner && (
+        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-4">
+          <h2 className="font-serif text-lg font-bold">Company Branches</h2>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -497,17 +517,72 @@ export function HrManagementView() {
             </tbody>
           </table>
         </div>
-      </div>
+        </div>
+      )}
 
-      <form onSubmit={handleAddHr} className="grid gap-3 rounded-2xl border border-[#E2E6E3] bg-white p-5 sm:grid-cols-6">
+      {showBranchForm && isCompanyOwner && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl border border-[#E2E6E3] bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif text-xl font-bold text-[#151515]">Add Company Branch</h2>
+              <button
+                type="button"
+                onClick={() => setShowBranchForm(false)}
+                className="rounded-lg px-2 py-1 text-xs text-[#5C6460] hover:bg-[#F7F8F6]"
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleCreateBranch} className="mt-4 grid gap-3 sm:grid-cols-2">
+              <input required placeholder="Branch Name (e.g. Bengaluru HQ)" value={branchForm.name} onChange={(e) => setBranchForm({ ...branchForm, name: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input required placeholder="Code (e.g. BLR-01)" value={branchForm.code} onChange={(e) => setBranchForm({ ...branchForm, code: e.target.value.toUpperCase() })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input required placeholder="City / Location" value={branchForm.location} onChange={(e) => setBranchForm({ ...branchForm, location: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input placeholder="Address (optional)" value={branchForm.address} onChange={(e) => setBranchForm({ ...branchForm, address: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowBranchForm(false)}
+                  className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-xs font-semibold text-[#5C6460]"
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="rounded-xl bg-[#079B55] px-5 py-2 text-xs font-semibold text-white hover:bg-[#056B3C]">
+                  Add Branch
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showAddForm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl border border-[#E2E6E3] bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif text-xl font-bold text-[#151515]">
+                {isCompanyOwner ? 'Add HR / Branch Manager' : 'Add HR Employee'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowAddForm(false)}
+                className="rounded-lg px-2 py-1 text-xs text-[#5C6460] hover:bg-[#F7F8F6]"
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleAddHr} className="mt-4 grid gap-3 sm:grid-cols-2">
         <input required placeholder="Full Name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
         <input required type="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
         <input required placeholder="Phone (+91)" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
         <input required type="password" minLength={8} placeholder="Password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-        <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as any })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs">
-          <option value="employer_hr">HR Employee</option>
-          <option value="recruitment_manager">Branch HR Manager</option>
-        </select>
+        {isCompanyOwner ? (
+          <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as any })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs">
+            <option value="employer_hr">HR Employee</option>
+            <option value="recruitment_manager">Branch HR Manager</option>
+          </select>
+        ) : (
+          <input readOnly value="HR Employee" className="rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] px-3 py-2 text-xs text-[#5C6460]" />
+        )}
         <div className="flex gap-2">
           <select value={form.branchId} onChange={(e) => setForm({ ...form, branchId: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-2 py-2 text-xs">
             <option value="">Assign Branch...</option>
@@ -515,9 +590,23 @@ export function HrManagementView() {
               <option key={b._id} value={b._id}>{b.name}</option>
             ))}
           </select>
-          <button type="submit" className="shrink-0 rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white">+ Add</button>
         </div>
-      </form>
+        <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setShowAddForm(false)}
+              className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-xs font-semibold text-[#5C6460]"
+            >
+              Cancel
+            </button>
+            <button type="submit" className="rounded-xl bg-[#079B55] px-5 py-2 text-xs font-semibold text-white hover:bg-[#056B3C]">
+              Add HR
+            </button>
+          </div>
+        </form>
+          </div>
+        </div>
+      )}
 
       <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 overflow-x-auto">
         <table className="w-full text-left text-sm">

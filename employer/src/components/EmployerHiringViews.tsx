@@ -1,8 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { formatDateTimeIST, formatINR } from '@essprout/utils';
 import { employerApi } from '../lib/api';
+import { VacancyWizardModal } from './VacancyWizardModal';
 
-export function JobPostingsView({ canApprove }: { canApprove: boolean }) {
+export function JobPostingsView({
+  canApprove,
+  approvalsOnly = false,
+}: {
+  canApprove: boolean;
+  approvalsOnly?: boolean;
+}) {
   const [jobs, setJobs] = useState<any[]>([]);
   const [branches, setBranches] = useState<any[]>([]);
   const [form, setForm] = useState({
@@ -18,11 +25,14 @@ export function JobPostingsView({ canApprove }: { canApprove: boolean }) {
     location: 'Bengaluru',
     jobType: 'Full-Time',
     workMode: 'On-site',
+    classification: 'normal' as 'normal' | 'hot',
     branchId: '',
     status: 'pending_approval',
   });
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [selectedJob, setSelectedJob] = useState<any>(null);
 
   const load = () => {
     Promise.all([
@@ -33,7 +43,7 @@ export function JobPostingsView({ canApprove }: { canApprove: boolean }) {
         setJobs(jRes.data?.data ?? []);
         const branchList = bRes.data?.data ?? [];
         setBranches(branchList);
-        if (branchList.length === 1) {
+        if (branchList.length > 0) {
           setForm((prev) => (prev.branchId ? prev : { ...prev, branchId: branchList[0]._id }));
         }
       })
@@ -60,6 +70,7 @@ export function JobPostingsView({ canApprove }: { canApprove: boolean }) {
       });
       setFeedback('Vacancy saved.');
       setForm((prev) => ({ ...prev, title: '', description: '', skillsText: '' }));
+      setShowCreateModal(false);
       load();
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Failed to save vacancy.');
@@ -98,74 +109,87 @@ export function JobPostingsView({ canApprove }: { canApprove: boolean }) {
     }
   };
 
+  const visibleJobs = approvalsOnly
+    ? jobs.filter((j) => ['pending_approval', 'approved', 'rejected'].includes(j.status))
+    : jobs;
+
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <div>
-        <h1 className="font-serif text-2xl font-bold">Branch Vacancies &amp; Approval Workflow</h1>
-        <p className="mt-1 text-sm text-[#5C6460]">
-          Create branch-linked vacancies, submit for HR Manager approval, and publish approved openings.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-serif text-2xl font-bold">
+            {approvalsOnly ? 'Vacancy Approvals Queue' : 'Branch Vacancies & Approval Workflow'}
+          </h1>
+          <p className="mt-1 text-sm text-[#5C6460]">
+            {approvalsOnly
+              ? 'Review HR-submitted vacancies, add remarks, approve, reject, or publish.'
+              : 'Create branch-linked vacancies, submit for HR Manager approval, and publish approved openings.'}
+          </p>
+        </div>
+        {!approvalsOnly && (
+          <button
+            type="button"
+            onClick={() => setShowCreateModal(true)}
+            className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white hover:bg-[#056B3C]"
+          >
+            + Add Job
+          </button>
+        )}
       </div>
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
       {feedback && <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] p-3 text-xs text-[#056B3C]">{feedback}</div>}
 
-      <form onSubmit={handleCreate} className="grid gap-3 rounded-2xl border border-[#E2E6E3] bg-white p-5 sm:grid-cols-3">
-        <input required placeholder="Job Title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-        <input required placeholder="Category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-        <input required placeholder="Location" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-        <input required placeholder="Skills (comma separated)" value={form.skillsText} onChange={(e) => setForm({ ...form, skillsText: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-        <input required placeholder="Qualification" value={form.qualification} onChange={(e) => setForm({ ...form, qualification: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-        <select value={form.workMode} onChange={(e) => setForm({ ...form, workMode: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm">
-          <option value="On-site">On-site</option>
-          <option value="Hybrid">Hybrid</option>
-          <option value="Remote">Remote</option>
-        </select>
-        {branches.length > 0 && (
-          <select value={form.branchId} onChange={(e) => setForm({ ...form, branchId: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm">
-            <option value="">Select Branch...</option>
-            {branches.map((b) => (
-              <option key={b._id} value={b._id}>
-                {b.name} ({b.code})
-              </option>
-            ))}
-          </select>
-        )}
-        <textarea required rows={2} placeholder="Job description (min 20 chars)..." value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={`rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm ${branches.length > 0 ? 'sm:col-span-1' : 'sm:col-span-2'}`} />
-        <div className="flex flex-col justify-between gap-2">
-          <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm">
-            <option value="draft">Save as Draft</option>
-            <option value="pending_approval">Submit for Approval</option>
-            {canApprove && <option value="approved">Create as Approved</option>}
-            {canApprove && <option value="published">Create &amp; Publish</option>}
-          </select>
-          <button type="submit" className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white">Save Vacancy</button>
-        </div>
-      </form>
+      {!approvalsOnly && showCreateModal && (
+        <VacancyWizardModal
+          branches={branches}
+          canApprove={canApprove}
+          onClose={() => setShowCreateModal(false)}
+          onSaved={(msg) => {
+            setFeedback(msg);
+            load();
+          }}
+          onError={(msg) => setError(msg)}
+        />
+      )}
 
-      <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-3">
-        {jobs.length === 0 ? (
+      {visibleJobs.length === 0 ? (
+        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-6">
           <p className="text-xs text-[#5C6460]">No vacancies found for your branch scope.</p>
-        ) : (
-          jobs.map((j) => (
-            <div key={j._id} className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E6E3] pb-3 last:border-0">
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {visibleJobs.map((j) => (
+            <div key={j._id} className="flex flex-col justify-between gap-3 rounded-2xl border border-[#E2E6E3] bg-white p-5">
               <div>
-                <p className="font-semibold">
-                  {j.title}{' '}
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-semibold text-[#151515]">{j.title}</p>
                   {j.branchId?.name && (
-                    <span className="ml-1 rounded-full bg-[#E6F5ED] px-2 py-0.5 text-[11px] font-medium text-[#056B3C]">
+                    <span className="shrink-0 rounded-full bg-[#E6F5ED] px-2 py-0.5 text-[11px] font-medium text-[#056B3C]">
                       {j.branchId.name}
                     </span>
                   )}
+                </div>
+                <p className="mt-1.5 text-xs text-[#5C6460]">
+                  {j.category} • {j.location} • {j.workMode}
                 </p>
-                <p className="text-xs text-[#5C6460]">
-                  {j.category} • {j.location} • {j.workMode} • Status:{' '}
-                  <strong className="capitalize">{j.status.replace('_', ' ')}</strong>
+                <p className="mt-1 text-xs text-[#5C6460]">
+                  Status: <strong className="capitalize text-[#151515]">{j.status.replace('_', ' ')}</strong>
                   {j.createdBy?.fullName ? ` • By ${j.createdBy.fullName}` : ''}
-                  {j.approvalRemarks ? ` • Remarks: "${j.approvalRemarks}"` : ''}
-                  {!j.approvalRemarks && j.rejectionReason ? ` • Reason: "${j.rejectionReason}"` : ''}
                 </p>
+                {(j.approvalRemarks || j.rejectionReason) && (
+                  <p className="mt-1 text-xs text-[#5C6460]">
+                    {j.approvalRemarks ? `Remarks: "${j.approvalRemarks}"` : `Reason: "${j.rejectionReason}"`}
+                  </p>
+                )}
               </div>
-              <div className="flex flex-wrap gap-2 text-xs">
+              <div className="flex flex-wrap gap-2 border-t border-[#E2E6E3] pt-3 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setSelectedJob(j)}
+                  className="rounded-lg border border-[#E2E6E3] px-3 py-1 text-[#151515] hover:border-[#079B55]"
+                >
+                  View Details
+                </button>
                 {['draft', 'rejected'].includes(j.status) && (
                   <button onClick={() => handleSubmitForApproval(j._id)} className="rounded-lg border border-[#079B55] px-3 py-1 text-[#079B55]">
                     Submit for Approval
@@ -173,9 +197,6 @@ export function JobPostingsView({ canApprove }: { canApprove: boolean }) {
                 )}
                 {canApprove && j.status === 'pending_approval' && (
                   <>
-                    <button onClick={() => handleDecision(j._id, 'approve', true)} className="rounded-lg border border-[#079B55] px-3 py-1 text-[#079B55]">
-                      Approve
-                    </button>
                     <button onClick={() => handleDecision(j._id, 'approve', false)} className="rounded-lg bg-[#079B55] px-3 py-1 text-white">
                       Approve &amp; Publish
                     </button>
@@ -201,9 +222,51 @@ export function JobPostingsView({ canApprove }: { canApprove: boolean }) {
                 )}
               </div>
             </div>
-          ))
-        )}
-      </div>
+          ))}
+        </div>
+      )}
+
+      {selectedJob && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E2E6E3] bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4 border-b border-[#E2E6E3] pb-3">
+              <div>
+                <h2 className="font-serif text-xl font-bold text-[#151515]">{selectedJob.title}</h2>
+                <p className="text-xs text-[#5C6460]">
+                  {selectedJob.category}{selectedJob.department ? ` • ${selectedJob.department}` : ''} • {selectedJob.jobType} • {selectedJob.workMode}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedJob(null)}
+                className="rounded-lg px-2 py-1 text-xs text-[#5C6460] hover:bg-[#F7F8F6]"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="mt-4 grid gap-3 text-xs sm:grid-cols-2">
+              <div><strong>Branch:</strong> {selectedJob.branchId?.name || '—'}</div>
+              <div><strong>Status:</strong> <span className="capitalize">{selectedJob.status?.replace('_', ' ')}</span></div>
+              <div><strong>Listing Type:</strong> {selectedJob.classification === 'hot' ? 'Hot Job (Sponsored)' : 'Normal Job (Free)'}</div>
+              <div><strong>Openings:</strong> {selectedJob.vacancies ?? 1}</div>
+              <div><strong>Location:</strong> {selectedJob.locationDetails?.city || selectedJob.location}{selectedJob.locationDetails?.state ? `, ${selectedJob.locationDetails.state}` : ''}</div>
+              <div><strong>Experience:</strong> {selectedJob.experienceMin}–{selectedJob.experienceMax} yrs</div>
+              <div><strong>Qualification:</strong> {selectedJob.qualification}</div>
+              <div><strong>Salary:</strong> {selectedJob.salaryMin ? `${formatINR(selectedJob.salaryMin)} – ${formatINR(selectedJob.salaryMax || 0)}` : 'Not disclosed'}</div>
+              <div className="sm:col-span-2"><strong>Required Skills:</strong> {(selectedJob.skills ?? []).join(', ') || '—'}</div>
+              {selectedJob.benefits?.length > 0 && (
+                <div className="sm:col-span-2"><strong>Benefits:</strong> {selectedJob.benefits.join(', ')}</div>
+              )}
+              <div className="sm:col-span-2"><strong>Description:</strong> {selectedJob.description}</div>
+              <div><strong>Interview Mode:</strong> {selectedJob.interviewMode || 'Online'} ({selectedJob.interviewRoundsCount ?? 2} rounds)</div>
+              <div><strong>Created By:</strong> {selectedJob.createdBy?.fullName || '—'}</div>
+              {selectedJob.approvalRemarks && (
+                <div className="sm:col-span-2"><strong>Remarks:</strong> {selectedJob.approvalRemarks}</div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -213,6 +276,8 @@ export function ApplicationsView() {
   const [selected, setSelected] = useState<any>(null);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [selectedJob, setSelectedJob] = useState<any>(null);
 
   const load = () => {
     employerApi
@@ -309,6 +374,8 @@ export function InterviewsOutcomesView() {
   const [placements, setPlacements] = useState<any[]>([]);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [selectedJob, setSelectedJob] = useState<any>(null);
 
   const load = () => {
     Promise.allSettled([
@@ -440,6 +507,8 @@ export function ManagedRequestsView() {
   });
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [selectedJob, setSelectedJob] = useState<any>(null);
 
   const load = () => {
     Promise.all([

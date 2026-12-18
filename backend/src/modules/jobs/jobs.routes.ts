@@ -4,8 +4,10 @@ import { JOB_TRANSITIONS } from '@essprout/constants';
 import { PERMISSIONS, hasPermission } from '@essprout/permissions';
 import type { JobStatus } from '@essprout/types';
 import { JobModel } from '../../database/models/Job.js';
+import { HotJobPackageModel } from '../../database/models/HotJobPackage.js';
 import { CompanyModel } from '../../database/models/Company.js';
 import { CompanyBranchModel } from '../../database/models/CompanyBranch.js';
+import { UserModel } from '../../database/models/User.js';
 import { JobApprovalModel } from '../../database/models/EmployerExtras.js';
 import { LocationModel } from '../../database/models/Location.js';
 import {
@@ -20,6 +22,34 @@ import { dispatchNotification } from '../../services/notification.service.js';
 import { getAuthorizedCompanyBranchIds } from '../../services/rbac.service.js';
 
 export const jobsRouter = Router();
+
+async function notifyManagersAndOwner(
+  companyId: string,
+  title: string,
+  message: string,
+  eventKey = 'JOB_PENDING_APPROVAL'
+) {
+  const recipients = await UserModel.find({
+    companyId,
+    role: { $in: ['recruitment_manager', 'company_owner'] },
+    isActive: true,
+    isDeleted: false,
+  })
+    .select('_id')
+    .lean();
+
+  await Promise.all(
+    recipients.map((u) =>
+      dispatchNotification({
+        userId: u._id.toString(),
+        eventKey,
+        title,
+        message,
+        type: 'system',
+      })
+    )
+  );
+}
 
 jobsRouter.get('/', async (req, res, next) => {
   try {
@@ -70,7 +100,16 @@ jobsRouter.get('/', async (req, res, next) => {
     if (category) filter.category = String(category);
     if (jobType) filter.jobType = String(jobType);
     if (workMode) filter.workMode = String(workMode);
-    if (classification) filter.classification = String(classification);
+    if (classification) {
+      filter.classification = String(classification);
+      if (String(classification) === 'hot') {
+        filter.hotJobPaymentStatus = 'paid';
+        filter.$and = [
+          ...(Array.isArray(filter.$and) ? (filter.$and as unknown[]) : []),
+          { $or: [{ hotJobExpiresAt: { $gt: new Date() } }, { hotJobExpiresAt: null }] },
+        ];
+      }
+    }
     if (hiringChannel) filter.hiringChannel = String(hiringChannel);
 
     const pageNum = Math.max(1, Number(page));
@@ -98,6 +137,17 @@ jobsRouter.get('/', async (req, res, next) => {
         totalPages: Math.ceil(total / limitNum),
       },
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+jobsRouter.get('/hot-packages', async (_req, res, next) => {
+  try {
+    const packages = await HotJobPackageModel.find({ isActive: true })
+      .sort({ priceINR: 1 })
+      .lean();
+    res.json({ success: true, message: 'Hot job packages fetched', data: packages });
   } catch (err) {
     next(err);
   }
@@ -314,9 +364,41 @@ jobsRouter.post(
         }
       }
 
+      let hotJobPackageId: string | undefined;
+      let hotJobAmountINR: number | undefined;
+      let hotJobPaymentStatus: 'not_required' | 'pending' = 'not_required';
+
+      if (parsed.classification === 'hot') {
+        if (!parsed.hotJobPackageId) {
+          res.status(400).json({ success: false, message: 'Hot Job promotion package is required' });
+          return;
+        }
+        const pkg = await HotJobPackageModel.findOne({
+          _id: parsed.hotJobPackageId,
+          isActive: true,
+        }).lean();
+        if (!pkg) {
+          res.status(404).json({ success: false, message: 'Hot Job promotion package not found' });
+          return;
+        }
+        if (requestedStatus === 'published') {
+          res.status(400).json({
+            success: false,
+            message: 'Hot Jobs require payment and HR Manager approval before publishing',
+          });
+          return;
+        }
+        hotJobPackageId = pkg._id.toString();
+        hotJobAmountINR = pkg.priceINR;
+        hotJobPaymentStatus = 'pending';
+      }
+
       const now = new Date();
       const job = await JobModel.create({
         ...parsed,
+        hotJobPackageId,
+        hotJobAmountINR,
+        hotJobPaymentStatus,
         branchId: resolvedBranchId,
         hiringChannel: 'direct',
         companyId: req.user.companyId,
@@ -351,6 +433,14 @@ jobsRouter.post(
         targetId: job.id,
         metadata: { companyId: req.user.companyId, branchId: resolvedBranchId, status: job.status },
       });
+
+      if (job.status === 'pending_approval') {
+        await notifyManagersAndOwner(
+          req.user.companyId,
+          'New Job Pending Approval',
+          `A new job "${job.title}" was submitted by HR and is pending approval.`
+        );
+      }
 
       res.status(201).json({
         success: true,
@@ -473,7 +563,125 @@ jobsRouter.patch(
         afterSummary: { status: 'pending_approval' },
       });
 
+      await notifyManagersAndOwner(
+        job.companyId.toString(),
+        'New Job Pending Approval',
+        `Job "${job.title}" was submitted by HR and is pending approval.`
+      );
+
       res.json({ success: true, message: 'Job submitted for HR Manager approval', data: job });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+jobsRouter.post(
+  '/:id/convert-to-hot',
+  authenticate,
+  requirePermission(PERMISSIONS.APPROVE_JOBS),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const job = await JobModel.findOne({ _id: req.params.id, isDeleted: false });
+      if (!job) {
+        res.status(404).json({ success: false, message: 'Job not found' });
+        return;
+      }
+      if (job.companyId.toString() !== req.user?.companyId) {
+        res.status(403).json({ success: false, message: 'Forbidden: company scope mismatch' });
+        return;
+      }
+      const authorizedBranches = await getAuthorizedCompanyBranchIds(req.user!);
+      if (
+        authorizedBranches !== null &&
+        (!job.branchId || !authorizedBranches.includes(job.branchId.toString()))
+      ) {
+        res.status(403).json({
+          success: false,
+          message: 'Forbidden: cannot convert vacancy outside your assigned branch',
+        });
+        return;
+      }
+      if (job.status !== 'published' || job.classification !== 'normal') {
+        res.status(400).json({
+          success: false,
+          message: 'Only published Normal Jobs can be converted to Hot Jobs',
+        });
+        return;
+      }
+      const packageId = req.body?.hotJobPackageId;
+      if (!packageId) {
+        res.status(400).json({ success: false, message: 'Hot Job promotion package is required' });
+        return;
+      }
+      const pkg = await HotJobPackageModel.findOne({ _id: packageId, isActive: true }).lean();
+      if (!pkg) {
+        res.status(404).json({ success: false, message: 'Hot Job promotion package not found' });
+        return;
+      }
+
+      const now = new Date();
+      job.classification = 'hot';
+      job.hotJobPackageId = pkg._id;
+      job.hotJobAmountINR = pkg.priceINR;
+      job.hotJobPaymentStatus = 'paid';
+      job.hotJobStartAt = now;
+      job.hotJobExpiresAt = new Date(now.getTime() + pkg.durationDays * 86400000);
+      await job.save();
+
+      await recordAuditLog({
+        actorId: req.user!.id,
+        action: 'JOB_CONVERTED_TO_HOT',
+        targetType: 'Job',
+        targetId: job.id,
+        metadata: { packageId: pkg._id.toString(), durationDays: pkg.durationDays, priceINR: pkg.priceINR },
+      });
+
+      res.json({ success: true, message: 'Job converted to Hot Job', data: job });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+jobsRouter.post(
+  '/:id/hot-payment',
+  authenticate,
+  requirePermission(PERMISSIONS.CREATE_JOBS),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const job = await JobModel.findOne({ _id: req.params.id, isDeleted: false });
+      if (!job) {
+        res.status(404).json({ success: false, message: 'Job not found' });
+        return;
+      }
+      if (job.companyId.toString() !== req.user?.companyId) {
+        res.status(403).json({ success: false, message: 'Forbidden: company scope mismatch' });
+        return;
+      }
+      if (job.classification !== 'hot') {
+        res.status(400).json({ success: false, message: 'Payment is only required for Hot Jobs' });
+        return;
+      }
+      const failed = Boolean(req.body?.simulateFailure);
+      job.hotJobPaymentStatus = failed ? 'failed' : 'paid';
+      await job.save();
+
+      await recordAuditLog({
+        actorId: req.user!.id,
+        action: failed ? 'HOT_JOB_PAYMENT_FAILED' : 'HOT_JOB_PAYMENT_COMPLETED',
+        targetType: 'Job',
+        targetId: job.id,
+        metadata: { amountINR: job.hotJobAmountINR, status: job.hotJobPaymentStatus },
+      });
+
+      res.json({
+        success: !failed,
+        message: failed
+          ? 'Hot Job payment failed. Please retry payment.'
+          : 'Hot Job payment completed. Job remains pending HR Manager approval.',
+        data: job,
+      });
     } catch (err) {
       next(err);
     }
@@ -542,6 +750,13 @@ jobsRouter.patch(
           });
           return;
         }
+        if (job.classification === 'hot' && job.hotJobPaymentStatus !== 'paid') {
+          res.status(400).json({
+            success: false,
+            message: 'Hot Job payment must be completed before publishing',
+          });
+          return;
+        }
       }
 
       if (parsed.action === 'reject' && !parsed.reason?.trim()) {
@@ -565,9 +780,27 @@ jobsRouter.patch(
         job.approvedBy = job.approvedBy ?? (req.user!.id as unknown as typeof job.approvedBy);
         job.publishedBy = req.user!.id as unknown as typeof job.publishedBy;
         job.publishedAt = now;
+        if (job.classification === 'hot') {
+          const pkg = job.hotJobPackageId
+            ? await HotJobPackageModel.findById(job.hotJobPackageId).lean()
+            : null;
+          const durationDays = pkg?.durationDays ?? 7;
+          job.hotJobStartAt = now;
+          job.hotJobExpiresAt = new Date(now.getTime() + durationDays * 86400000);
+        }
       }
       if (targetStatus === 'rejected') {
         job.rejectedBy = req.user!.id as unknown as typeof job.rejectedBy;
+        if (job.classification === 'hot' && job.hotJobPaymentStatus === 'paid') {
+          job.hotJobPaymentStatus = 'refunded';
+          await recordAuditLog({
+            actorId: req.user!.id,
+            action: 'HOT_JOB_REFUND_TRIGGERED',
+            targetType: 'Job',
+            targetId: job.id,
+            metadata: { amountINR: job.hotJobAmountINR },
+          });
+        }
       }
       if (parsed.reason) {
         job.approvalRemarks = parsed.reason;
@@ -604,11 +837,13 @@ jobsRouter.patch(
       });
 
       if (['published', 'rejected'].includes(targetStatus) && job.createdBy) {
+        const reasonSuffix =
+          targetStatus === 'rejected' && parsed.reason ? ` Reason: ${parsed.reason}` : '';
         await dispatchNotification({
           userId: job.createdBy.toString(),
           eventKey: `JOB_${targetStatus.toUpperCase()}`,
-          title: `Job ${targetStatus === 'published' ? 'Published' : 'Rejected'}`,
-          message: `Your job "${job.title}" is now ${targetStatus}.`,
+          title: `Job ${targetStatus === 'published' ? 'Approved & Published' : 'Rejected'}`,
+          message: `Your job "${job.title}" is now ${targetStatus}.${reasonSuffix}`,
           type: 'system',
         });
       }

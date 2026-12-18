@@ -73,7 +73,7 @@ export function RoleSelectionModal({
             <button
               type="button"
               onClick={onSelectEmployer}
-              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#079B55] bg-white px-4 py-2.5 text-xs font-semibold text-[#079B55] transition hover:bg-[#079B55] hover:text-white"
+              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#079B55] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#056B3C]"
             >
               Continue as Employer
               <ArrowRight className="h-3.5 w-3.5" />

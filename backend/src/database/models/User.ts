@@ -13,6 +13,7 @@ export interface IUser extends Document {
   isVerified: boolean;
   isActive: boolean;
   isDeleted: boolean;
+  designation?: string;
   refreshTokenHash?: string;
   otpCode?: string;
   otpExpiresAt?: Date;
@@ -44,6 +45,7 @@ const UserSchema = new Schema<IUser>(
     isVerified: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
     isDeleted: { type: Boolean, default: false, index: true },
+    designation: { type: String, trim: true },
     refreshTokenHash: { type: String },
     otpCode: { type: String },
     otpExpiresAt: { type: Date },

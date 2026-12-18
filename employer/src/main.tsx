@@ -458,7 +458,7 @@ function getNavItems(user: PortalSessionUser): NavItem[] {
         name: 'Job Approvals',
         href: '/employer/job-approvals',
         icon: CheckCircle2,
-        allowed: userHasPermission(user, PERMISSIONS.APPROVE_JOBS),
+        allowed: false,
       },
       {
         name: 'Applications',
@@ -493,6 +493,12 @@ function getNavItems(user: PortalSessionUser): NavItem[] {
 
   return [
     { name: 'Overview', href: homePath, icon: Layers, allowed: true },
+    {
+      name: 'HR Employee Management',
+      href: '/employer/hr-management',
+      icon: Users,
+      allowed: isManager && hasCompanyBranches,
+    },
     {
       name: 'Branch Vacancies',
       href: '/employer/job-postings',
@@ -678,15 +684,6 @@ function DashboardLayout({
             <span className="ml-3 text-xs text-[#5C6460]">{user.email}</span>
           </div>
           <div className="flex items-center gap-3">
-            {isEmployer && userHasPermission(user, PERMISSIONS.CREATE_JOBS) && (
-              <Link
-                to="/employer/job-postings"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#079B55] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#056B3C]"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Post New Job
-              </Link>
-            )}
             <button
               onClick={onLogout}
               className="rounded-lg border border-[#E2E6E3] px-3 py-2 text-xs font-medium text-[#151515] md:hidden"
@@ -1054,10 +1051,13 @@ function App() {
             path="/employer/hr-management"
             element={
               <RoleGuard
-                allowed={isEmployer && userHasPermission(user, PERMISSIONS.MANAGE_HR_ACCOUNTS)}
+                allowed={
+                  (isEmployer && userHasPermission(user, PERMISSIONS.MANAGE_HR_ACCOUNTS)) ||
+                  (isManager && Boolean(user.companyId))
+                }
                 fallback={defaultRoute}
               >
-                <HrManagementView />
+                <HrManagementView isCompanyOwner={user.role === 'company_owner'} />
               </RoleGuard>
             }
           />
@@ -1072,7 +1072,7 @@ function App() {
                 fallback={defaultRoute}
               >
                 <JobPostingsView
-                  canApprove={userHasPermission(user, PERMISSIONS.APPROVE_JOBS)}
+                  canApprove={user.role === 'recruitment_manager'}
                 />
               </RoleGuard>
             }
@@ -1087,7 +1087,7 @@ function App() {
                 }
                 fallback={defaultRoute}
               >
-                <JobPostingsView canApprove />
+                <JobPostingsView canApprove approvalsOnly />
               </RoleGuard>
             }
           />

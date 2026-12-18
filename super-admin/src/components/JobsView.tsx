@@ -18,6 +18,64 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
+  const [packages, setPackages] = useState<any[]>([]);
+  const [pkgForm, setPkgForm] = useState({ name: '', durationDays: 7, priceINR: 499 });
+
+  const loadPackages = () => {
+    if (!hotOnly) return;
+    adminApi
+      .get('/admin/hot-packages')
+      .then((res) => setPackages(res.data?.data ?? []))
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadPackages();
+  }, [hotOnly]);
+
+  const handleCreatePackage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await adminApi.post('/admin/hot-packages', {
+        name: pkgForm.name,
+        durationDays: Number(pkgForm.durationDays),
+        priceINR: Number(pkgForm.priceINR),
+        isActive: true,
+      });
+      setPkgForm({ name: '', durationDays: 7, priceINR: 499 });
+      setFeedback('Hot Job package created.');
+      loadPackages();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to create package.');
+    }
+  };
+
+  const handleEditPackage = async (pkg: any) => {
+    const priceStr = window.prompt(`New price (INR) for ${pkg.name}:`, String(pkg.priceINR));
+    if (!priceStr) return;
+    const daysStr = window.prompt(`New duration (days) for ${pkg.name}:`, String(pkg.durationDays));
+    if (!daysStr) return;
+    try {
+      await adminApi.patch(`/admin/hot-packages/${pkg._id}`, {
+        priceINR: Number(priceStr),
+        durationDays: Number(daysStr),
+      });
+      setFeedback(`Updated ${pkg.name}.`);
+      loadPackages();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to update package.');
+    }
+  };
+
+  const handleTogglePackage = async (pkg: any) => {
+    try {
+      await adminApi.patch(`/admin/hot-packages/${pkg._id}`, { isActive: !pkg.isActive });
+      setFeedback(`${pkg.name} ${pkg.isActive ? 'deactivated' : 'activated'}.`);
+      loadPackages();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to update package.');
+    }
+  };
 
   const loadJobs = () => {
     setLoading(true);
@@ -69,6 +127,47 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
       {feedback && (
         <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] px-4 py-3 text-xs text-[#056B3C]">
           {feedback}
+        </div>
+      )}
+
+      {hotOnly && (
+        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-4">
+          <h2 className="font-serif text-lg font-bold text-[#151515]">Hot Job Promotion Packages</h2>
+          <form onSubmit={handleCreatePackage} className="grid gap-3 sm:grid-cols-4">
+            <input required placeholder="Package Name (e.g. 7-Day Boost)" value={pkgForm.name} onChange={(e) => setPkgForm({ ...pkgForm, name: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+            <input required type="number" min={1} placeholder="Duration (Days)" value={pkgForm.durationDays} onChange={(e) => setPkgForm({ ...pkgForm, durationDays: Number(e.target.value) })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+            <input required type="number" min={1} placeholder="Price (INR)" value={pkgForm.priceINR} onChange={(e) => setPkgForm({ ...pkgForm, priceINR: Number(e.target.value) })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+            <button type="submit" className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white hover:bg-[#056B3C]">+ Add Package</button>
+          </form>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-[#E2E6E3] text-xs uppercase text-[#5C6460]">
+                  <th className="px-3 py-2">Package</th>
+                  <th className="px-3 py-2">Duration</th>
+                  <th className="px-3 py-2">Price</th>
+                  <th className="px-3 py-2">Status</th>
+                  <th className="px-3 py-2">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {packages.map((p) => (
+                  <tr key={p._id} className="border-b border-[#E2E6E3] last:border-0">
+                    <td className="px-3 py-2 font-medium">{p.name}</td>
+                    <td className="px-3 py-2 text-xs">{p.durationDays} Days</td>
+                    <td className="px-3 py-2 text-xs font-semibold">₹{p.priceINR}</td>
+                    <td className="px-3 py-2 text-xs">{p.isActive ? 'Active' : 'Inactive'}</td>
+                    <td className="px-3 py-2 text-xs space-x-2">
+                      <button type="button" onClick={() => handleEditPackage(p)} className="rounded-lg border border-[#E2E6E3] px-2.5 py-1">Edit</button>
+                      <button type="button" onClick={() => handleTogglePackage(p)} className="rounded-lg border border-[#E2E6E3] px-2.5 py-1">
+                        {p.isActive ? 'Deactivate' : 'Activate'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

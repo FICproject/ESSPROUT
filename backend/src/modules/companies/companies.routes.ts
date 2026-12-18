@@ -179,15 +179,25 @@ companiesRouter.post(
         return;
       }
       const prevStatus = company.verificationStatus;
-      if (['docs_requested', 'rejected'].includes(prevStatus)) {
+      if (['pending', 'docs_requested', 'rejected'].includes(prevStatus)) {
         company.verificationStatus = 'pending';
         company.verificationHistory.push({
           status: 'pending',
           reviewedBy: req.user!.id as unknown as typeof company.ownerId,
           reviewedAt: new Date(),
-          reason: 'Employer submitted updated details/documents for verification',
+          reason:
+            prevStatus === 'pending'
+              ? 'Employer submitted company profile for Admin verification'
+              : 'Employer resubmitted updated details/documents for verification',
         });
         await company.save();
+        await dispatchNotification({
+          userId: req.user!.id,
+          eventKey: 'COMPANY_SUBMITTED_FOR_VERIFICATION',
+          title: 'Company Submitted for Verification',
+          message: `Your company "${company.name}" has been submitted for Admin verification.`,
+          type: 'system',
+        });
       }
       res.json({ success: true, message: 'Company submitted for Admin verification', data: company });
     } catch (err) {
@@ -430,6 +440,13 @@ companiesRouter.post(
         return;
       }
       const parsed = createHrAccountSchema.parse(req.body);
+      if (req.user.role === 'recruitment_manager' && parsed.role !== 'employer_hr') {
+        res.status(403).json({
+          success: false,
+          message: 'HR Managers can only add HR employees',
+        });
+        return;
+      }
       const existing = await UserModel.findOne({ email: parsed.email.toLowerCase() });
       if (existing) {
         res.status(409).json({ success: false, message: 'Email already registered' });
@@ -507,7 +524,7 @@ companiesRouter.patch(
         {
           _id: req.params.userId,
           companyId: req.user.companyId,
-          role: 'employer_hr',
+          role: { $in: ['employer_hr', 'recruitment_manager'] },
           isDeleted: false,
         },
         {

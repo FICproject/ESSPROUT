@@ -4,6 +4,7 @@ import type { HiringChannel, JobClassification, JobStatus } from '@essprout/type
 export interface IJob extends Document {
   title: string;
   category: string;
+  department?: string;
   description: string;
   skills: string[];
   experienceMin: number;
@@ -19,8 +20,35 @@ export interface IJob extends Document {
     state?: string;
     district?: string;
     city?: string;
+    area?: string;
+    workAddress?: string;
     pincode?: string;
   };
+  salaryPeriod?: string;
+  salaryType?: string;
+  salaryCurrency?: string;
+  incentives?: string;
+  benefits?: string[];
+  showSalaryToCandidates?: boolean;
+  preferredQualification?: string;
+  preferredSkills?: string[];
+  ageCriteria?: string;
+  languages?: string[];
+  certifications?: string[];
+  responsibilities?: string[];
+  dailyActivities?: string;
+  softSkills?: string[];
+  toolsAndTech?: string[];
+  additionalRequirements?: string;
+  expectedJoiningDate?: Date;
+  resumeRequired?: boolean;
+  additionalDocuments?: string;
+  applicationInstructions?: string;
+  interviewMode?: string;
+  interviewRoundsCount?: number;
+  interviewLocation?: string;
+  interviewInstructions?: string;
+  preferredInterviewProcess?: string;
   screeningQuestions?: Array<{
     id: string;
     prompt: string;
@@ -30,6 +58,11 @@ export interface IJob extends Document {
   jobType: string;
   workMode: string;
   classification: JobClassification;
+  hotJobPackageId?: mongoose.Types.ObjectId;
+  hotJobPaymentStatus: 'not_required' | 'pending' | 'paid' | 'failed' | 'refunded';
+  hotJobAmountINR?: number;
+  hotJobStartAt?: Date;
+  hotJobExpiresAt?: Date;
   hiringChannel: HiringChannel;
   isFeatured: boolean;
   immediateJoining: boolean;
@@ -61,6 +94,7 @@ const JobSchema = new Schema<IJob>(
   {
     title: { type: String, required: true, trim: true, index: true },
     category: { type: String, required: true, index: true },
+    department: { type: String, trim: true },
     description: { type: String, required: true },
     skills: [{ type: String, index: true }],
     experienceMin: { type: Number, default: 0 },
@@ -76,8 +110,35 @@ const JobSchema = new Schema<IJob>(
       state: { type: String },
       district: { type: String },
       city: { type: String },
+      area: { type: String },
+      workAddress: { type: String },
       pincode: { type: String },
     },
+    salaryPeriod: { type: String, default: 'Annual' },
+    salaryType: { type: String, default: 'Fixed' },
+    salaryCurrency: { type: String, default: 'INR' },
+    incentives: { type: String },
+    benefits: [{ type: String }],
+    showSalaryToCandidates: { type: Boolean, default: true },
+    preferredQualification: { type: String },
+    preferredSkills: [{ type: String }],
+    ageCriteria: { type: String },
+    languages: [{ type: String }],
+    certifications: [{ type: String }],
+    responsibilities: [{ type: String }],
+    dailyActivities: { type: String },
+    softSkills: [{ type: String }],
+    toolsAndTech: [{ type: String }],
+    additionalRequirements: { type: String },
+    expectedJoiningDate: { type: Date },
+    resumeRequired: { type: Boolean, default: true },
+    additionalDocuments: { type: String },
+    applicationInstructions: { type: String },
+    interviewMode: { type: String, default: 'Online' },
+    interviewRoundsCount: { type: Number, default: 2 },
+    interviewLocation: { type: String },
+    interviewInstructions: { type: String },
+    preferredInterviewProcess: { type: String },
     screeningQuestions: [
       {
         id: { type: String, required: true },
@@ -89,6 +150,16 @@ const JobSchema = new Schema<IJob>(
     jobType: { type: String, required: true, index: true },
     workMode: { type: String, required: true, index: true },
     classification: { type: String, enum: ['normal', 'hot'], default: 'normal', index: true },
+    hotJobPackageId: { type: Schema.Types.ObjectId, ref: 'HotJobPackage' },
+    hotJobPaymentStatus: {
+      type: String,
+      enum: ['not_required', 'pending', 'paid', 'failed', 'refunded'],
+      default: 'not_required',
+      index: true,
+    },
+    hotJobAmountINR: { type: Number },
+    hotJobStartAt: { type: Date },
+    hotJobExpiresAt: { type: Date, index: true },
     hiringChannel: { type: String, enum: ['direct', 'managed'], default: 'direct', index: true },
     isFeatured: { type: Boolean, default: false, index: true },
     immediateJoining: { type: Boolean, default: false },
