@@ -13,6 +13,7 @@ import { CandidateProfile } from '../../database/models/CandidateProfile.js';
 import { DuplicateFlagModel } from '../../database/models/DuplicateFlag.js';
 import { JobModel } from '../../database/models/Job.js';
 import { HotJobPackageModel } from '../../database/models/HotJobPackage.js';
+import { CandidateLeadModel } from '../../database/models/CandidateLead.js';
 import { ApplicationModel } from '../../database/models/Application.js';
 import { Payment } from '../../database/models/Payment.js';
 import { Subscription, SubscriptionPlan } from '../../database/models/Subscription.js';
@@ -1029,6 +1030,131 @@ adminRouter.get('/plans', async (_req, res, next) => {
   try {
     const data = await SubscriptionPlan.find().sort({ priceMonthlyINR: 1 }).lean();
     res.json({ success: true, message: 'Subscription plans fetched', data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const leadSchema = z.object({
+  fullName: z.string().min(2),
+  email: z.string().email(),
+  phone: z.string().min(6),
+  qualification: z.string().default('Graduate'),
+  skills: z.array(z.string()).default([]),
+  experienceYears: z.number().min(0).default(0),
+  category: z.string().default('General'),
+  location: z.string().default('India'),
+  resumeName: z.string().optional(),
+  source: z.enum(['excel', 'pdf', 'resume', 'manual']).default('manual'),
+  isActive: z.boolean().default(true),
+});
+
+adminRouter.get('/leads', async (req, res, next) => {
+  try {
+    const filter: Record<string, unknown> = {};
+    if (req.query.q) {
+      const rx = { $regex: String(req.query.q), $options: 'i' };
+      filter.$or = [{ fullName: rx }, { email: rx }, { skills: rx }, { location: rx }, { category: rx }];
+    }
+    if (req.query.isActive !== undefined && req.query.isActive !== '') {
+      filter.isActive = String(req.query.isActive) === 'true';
+    }
+    const leads = await CandidateLeadModel.find(filter).sort({ createdAt: -1 }).limit(200).lean();
+    res.json({ success: true, message: 'Candidate leads fetched', data: leads });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/leads', async (req: AuthenticatedRequest & RequestWithId, res, next) => {
+  try {
+    const parsed = leadSchema.parse(req.body);
+    const existing = await CandidateLeadModel.findOne({ email: parsed.email.toLowerCase() }).lean();
+    if (existing) {
+      res.status(409).json({ success: false, message: 'A candidate lead with this email already exists' });
+      return;
+    }
+    const lead = await CandidateLeadModel.create({
+      ...parsed,
+      email: parsed.email.toLowerCase(),
+      uploadedBy: req.user!.id,
+    });
+    res.status(201).json({ success: true, message: 'Candidate lead added', data: lead });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/leads/analytics', async (_req, res, next) => {
+  try {
+    const [total, approved, pending, rejected, manual, excel, pdf, ocr] = await Promise.all([
+      CandidateLeadModel.countDocuments(),
+      CandidateLeadModel.countDocuments({ approvalStatus: 'approved' }),
+      CandidateLeadModel.countDocuments({ approvalStatus: 'pending' }),
+      CandidateLeadModel.countDocuments({ approvalStatus: 'rejected' }),
+      CandidateLeadModel.countDocuments({ source: 'manual' }),
+      CandidateLeadModel.countDocuments({ source: { $in: ['excel', 'csv'] } }),
+      CandidateLeadModel.countDocuments({ source: 'pdf' }),
+      CandidateLeadModel.countDocuments({ source: { $in: ['ocr', 'image', 'resume'] } }),
+    ]);
+    res.json({
+      success: true,
+      message: 'Lead analytics fetched',
+      data: { total, approved, pending, rejected, manual, excel, pdf, ocr },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/leads/:id/approval', async (req, res, next) => {
+  try {
+    const parsed = z
+      .object({
+        approvalStatus: z.enum(['approved', 'rejected']),
+        rejectionReason: z.string().optional(),
+      })
+      .parse(req.body);
+    const lead = await CandidateLeadModel.findByIdAndUpdate(
+      req.params.id,
+      {
+        approvalStatus: parsed.approvalStatus,
+        rejectionReason: parsed.rejectionReason,
+      },
+      { new: true }
+    );
+    if (!lead) {
+      res.status(404).json({ success: false, message: 'Candidate lead not found' });
+      return;
+    }
+    res.json({ success: true, message: `Lead ${parsed.approvalStatus}`, data: lead });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/leads/:id', async (req, res, next) => {
+  try {
+    const parsed = leadSchema.partial().parse(req.body);
+    const lead = await CandidateLeadModel.findByIdAndUpdate(req.params.id, parsed, { new: true });
+    if (!lead) {
+      res.status(404).json({ success: false, message: 'Candidate lead not found' });
+      return;
+    }
+    res.json({ success: true, message: 'Candidate lead updated', data: lead });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/leads/:id', async (req, res, next) => {
+  try {
+    const lead = await CandidateLeadModel.findByIdAndDelete(req.params.id);
+    if (!lead) {
+      res.status(404).json({ success: false, message: 'Candidate lead not found' });
+      return;
+    }
+    res.json({ success: true, message: 'Candidate lead deleted' });
   } catch (err) {
     next(err);
   }

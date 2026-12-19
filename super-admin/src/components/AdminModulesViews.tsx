@@ -454,9 +454,18 @@ export function SettingsView() {
       adminApi.get('/locations'),
       adminApi.get('/master-data/roles'),
     ]).then(([c, l, r]) => {
-      if (c.status === 'fulfilled') setConfigs(c.value.data?.data ?? []);
-      if (l.status === 'fulfilled') setLocations(l.value.data?.data ?? []);
-      if (r.status === 'fulfilled') setRoles(r.value.data?.data ?? []);
+      if (c.status === 'fulfilled') {
+        const d = c.value.data?.data;
+        setConfigs(Array.isArray(d) ? d : Array.isArray(d?.items) ? d.items : []);
+      }
+      if (l.status === 'fulfilled') {
+        const d = l.value.data?.data;
+        setLocations(Array.isArray(d) ? d : Array.isArray(d?.items) ? d.items : []);
+      }
+      if (r.status === 'fulfilled') {
+        const d = r.value.data?.data;
+        setRoles(Array.isArray(d) ? d : Array.isArray(d?.items) ? d.items : []);
+      }
     });
   };
 

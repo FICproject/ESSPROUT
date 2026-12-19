@@ -26,6 +26,7 @@ const BENEFITS_LIST = [
 interface VacancyWizardModalProps {
   branches: any[];
   canApprove: boolean;
+  initialJob?: any;
   onClose: () => void;
   onSaved: (msg: string) => void;
   onError: (msg: string) => void;
@@ -43,6 +44,7 @@ function Field({ label, children, span2 }: { label: string; children: React.Reac
 export function VacancyWizardModal({
   branches,
   canApprove,
+  initialJob,
   onClose,
   onSaved,
   onError,
@@ -53,54 +55,54 @@ export function VacancyWizardModal({
 
   const defaultBranch = branches[0];
   const [form, setForm] = useState({
-    title: '',
-    category: 'Engineering',
-    department: 'Technology',
-    description: '',
-    vacancies: 1,
-    jobType: 'Full-Time',
-    workMode: 'On-site',
-    branchId: defaultBranch?._id || '',
-    location: defaultBranch?.location || 'Bengaluru',
-    state: defaultBranch?.state || 'Karnataka',
-    city: defaultBranch?.city || defaultBranch?.location || 'Bengaluru',
-    area: '',
-    workAddress: defaultBranch?.address || '',
-    pincode: defaultBranch?.pinCode || '',
-    salaryMin: 600000,
-    salaryMax: 1200000,
-    salaryPeriod: 'Annual',
-    salaryType: 'Fixed',
-    incentives: '',
-    benefits: [] as string[],
-    showSalaryToCandidates: true,
-    experienceMin: 1,
-    experienceMax: 5,
-    qualification: 'Graduate',
-    preferredQualification: '',
-    skillsText: '',
-    preferredSkillsText: '',
-    ageCriteria: '',
-    languagesText: 'English',
-    certificationsText: '',
-    responsibilitiesText: '',
-    dailyActivities: '',
-    softSkillsText: '',
-    toolsAndTechText: '',
-    additionalRequirements: '',
-    applicationDeadline: '',
-    expectedJoiningDate: '',
-    resumeRequired: true,
-    additionalDocuments: '',
-    applicationInstructions: '',
-    interviewMode: 'Online',
-    interviewRoundsCount: 2,
-    interviewLocation: '',
-    interviewInstructions: '',
-    preferredInterviewProcess: '',
-    classification: 'normal' as 'normal' | 'hot',
-    hotJobPackageId: '',
-    status: 'pending_approval',
+    title: initialJob?.title || '',
+    category: initialJob?.category || 'Engineering',
+    department: initialJob?.department || 'Technology',
+    description: initialJob?.description || '',
+    vacancies: initialJob?.vacancies ?? 1,
+    jobType: initialJob?.jobType || 'Full-Time',
+    workMode: initialJob?.workMode || 'On-site',
+    branchId: initialJob?.branchId?._id || initialJob?.branchId || defaultBranch?._id || '',
+    location: initialJob?.location || defaultBranch?.location || 'Bengaluru',
+    state: initialJob?.locationDetails?.state || defaultBranch?.state || 'Karnataka',
+    city: initialJob?.locationDetails?.city || initialJob?.location || defaultBranch?.location || 'Bengaluru',
+    area: initialJob?.locationDetails?.area || '',
+    workAddress: initialJob?.locationDetails?.workAddress || defaultBranch?.address || '',
+    pincode: initialJob?.locationDetails?.pincode || defaultBranch?.pinCode || '',
+    salaryMin: initialJob?.salaryMin ?? 600000,
+    salaryMax: initialJob?.salaryMax ?? 1200000,
+    salaryPeriod: initialJob?.salaryPeriod || 'Annual',
+    salaryType: initialJob?.salaryType || 'Fixed',
+    incentives: initialJob?.incentives || '',
+    benefits: (initialJob?.benefits ?? []) as string[],
+    showSalaryToCandidates: initialJob?.showSalaryToCandidates ?? true,
+    experienceMin: initialJob?.experienceMin ?? 1,
+    experienceMax: initialJob?.experienceMax ?? 5,
+    qualification: initialJob?.qualification || 'Graduate',
+    preferredQualification: initialJob?.preferredQualification || '',
+    skillsText: (initialJob?.skills ?? []).join(', '),
+    preferredSkillsText: (initialJob?.preferredSkills ?? []).join(', '),
+    ageCriteria: initialJob?.ageCriteria || '',
+    languagesText: (initialJob?.languages ?? ['English']).join(', '),
+    certificationsText: (initialJob?.certifications ?? []).join(', '),
+    responsibilitiesText: (initialJob?.responsibilities ?? []).join(', '),
+    dailyActivities: initialJob?.dailyActivities || '',
+    softSkillsText: (initialJob?.softSkills ?? []).join(', '),
+    toolsAndTechText: (initialJob?.toolsAndTech ?? []).join(', '),
+    additionalRequirements: initialJob?.additionalRequirements || '',
+    applicationDeadline: initialJob?.applicationDeadline ? String(initialJob.applicationDeadline).slice(0, 10) : '',
+    expectedJoiningDate: initialJob?.expectedJoiningDate ? String(initialJob.expectedJoiningDate).slice(0, 10) : '',
+    resumeRequired: initialJob?.resumeRequired ?? true,
+    additionalDocuments: initialJob?.additionalDocuments || '',
+    applicationInstructions: initialJob?.applicationInstructions || '',
+    interviewMode: initialJob?.interviewMode || 'Online',
+    interviewRoundsCount: initialJob?.interviewRoundsCount ?? 2,
+    interviewLocation: initialJob?.interviewLocation || '',
+    interviewInstructions: initialJob?.interviewInstructions || '',
+    preferredInterviewProcess: initialJob?.preferredInterviewProcess || '',
+    classification: (initialJob?.classification || 'normal') as 'normal' | 'hot',
+    hotJobPackageId: initialJob?.hotJobPackageId?._id || initialJob?.hotJobPackageId || '',
+    status: initialJob?.status || 'pending_approval',
   });
 
   useEffect(() => {
@@ -182,8 +184,13 @@ export function VacancyWizardModal({
         hotJobPackageId: form.classification === 'hot' ? form.hotJobPackageId || undefined : undefined,
         status: targetStatus,
       };
-      await employerApi.post('/jobs', payload);
-      onSaved(targetStatus === 'draft' ? 'Vacancy saved as draft.' : 'Vacancy submitted.');
+      if (initialJob?._id) {
+        await employerApi.put(`/jobs/${initialJob._id}`, payload);
+        onSaved('Vacancy updated.');
+      } else {
+        await employerApi.post('/jobs', payload);
+        onSaved(targetStatus === 'draft' ? 'Vacancy saved as draft.' : 'Vacancy submitted.');
+      }
       onClose();
     } catch (err: any) {
       onError(err?.response?.data?.message || 'Failed to save vacancy.');

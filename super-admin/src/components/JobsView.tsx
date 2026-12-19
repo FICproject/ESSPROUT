@@ -241,12 +241,14 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
                     </td>
                     <td className="px-3 py-3 text-xs capitalize">{j.status.replace('_', ' ')}</td>
                     <td className="px-3 py-3 space-x-2 text-xs">
-                      <button
-                        onClick={() => handleDecision(j._id, 'approve')}
-                        className="rounded-lg border border-[#079B55] px-2.5 py-1 text-[#079B55]"
-                      >
-                        Approve/Publish
-                      </button>
+                      {j.classification !== 'hot' && (
+                        <button
+                          onClick={() => handleDecision(j._id, 'approve')}
+                          className="rounded-lg border border-[#079B55] px-2.5 py-1 text-[#079B55]"
+                        >
+                          Approve/Publish
+                        </button>
+                      )}
                       <button
                         onClick={() => handleDecision(j._id, 'pause')}
                         className="rounded-lg border border-[#E2E6E3] px-2.5 py-1"

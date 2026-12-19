@@ -164,7 +164,8 @@ export function EmployersView() {
       </div>
 
       {detail?.company && (
-        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-6 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E2E6E3] bg-white p-6 shadow-xl space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-serif text-xl font-bold">
               {detail.company.name} — {detail.company.verificationStatus}
@@ -261,6 +262,7 @@ export function EmployersView() {
                 </button>
               )}
             </div>
+          </div>
           </div>
         </div>
       )}

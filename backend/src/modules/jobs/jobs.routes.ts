@@ -142,6 +142,22 @@ jobsRouter.get('/', async (req, res, next) => {
   }
 });
 
+jobsRouter.get('/category-counts', async (_req, res, next) => {
+  try {
+    const rows = await JobModel.aggregate([
+      { $match: { status: 'published', isDeleted: false } },
+      { $group: { _id: '$category', count: { $sum: 1 } } },
+    ]);
+    const counts: Record<string, number> = {};
+    for (const r of rows) {
+      if (r._id) counts[String(r._id)] = Number(r.count);
+    }
+    res.json({ success: true, message: 'Category counts fetched', data: counts });
+  } catch (err) {
+    next(err);
+  }
+});
+
 jobsRouter.get('/hot-packages', async (_req, res, next) => {
   try {
     const packages = await HotJobPackageModel.find({ isActive: true })
@@ -698,6 +714,18 @@ jobsRouter.patch(
       const job = await JobModel.findOne({ _id: req.params.id, isDeleted: false });
       if (!job) {
         res.status(404).json({ success: false, message: 'Job not found' });
+        return;
+      }
+
+      if (
+        ['admin', 'super_admin'].includes(req.user!.role) &&
+        job.classification === 'hot' &&
+        ['approve', 'publish'].includes(parsed.action)
+      ) {
+        res.status(403).json({
+          success: false,
+          message: 'Admins cannot approve or publish Hot Jobs. Only the assigned HR Manager can approve them.',
+        });
         return;
       }
 

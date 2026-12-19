@@ -17,6 +17,7 @@ import { normalizeIndianPhone } from '@essprout/utils';
 import { z } from 'zod';
 import { CompanyModel } from '../../database/models/Company.js';
 import { CompanyBranchModel } from '../../database/models/CompanyBranch.js';
+import { CandidateLeadModel } from '../../database/models/CandidateLead.js';
 import { EmployerDocumentModel, EmployerUserModel } from '../../database/models/EmployerExtras.js';
 import { CandidateSubmission } from '../../database/models/ManagedRecruitment.js';
 import { RecruitmentRequestModel } from '../../database/models/RecruitmentRequest.js';
@@ -817,6 +818,32 @@ companiesRouter.patch(
       });
 
       res.json({ success: true, message: 'Recruitment request status updated', data: item });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+companiesRouter.get(
+  '/leads',
+  authenticate,
+  authorizeRoles('company_owner', 'employer_hr', 'recruitment_manager'),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      if (!req.user?.companyId) {
+        res.status(400).json({ success: false, message: 'Company context required' });
+        return;
+      }
+      const filter: Record<string, unknown> = { isActive: true, approvalStatus: 'approved' };
+      if (req.query.q) {
+        const rx = { $regex: String(req.query.q), $options: 'i' };
+        filter.$or = [{ fullName: rx }, { skills: rx }, { location: rx }, { qualification: rx }, { category: rx }];
+      }
+      if (req.query.location) {
+        filter.location = { $regex: String(req.query.location), $options: 'i' };
+      }
+      const leads = await CandidateLeadModel.find(filter).sort({ createdAt: -1 }).limit(100).lean();
+      res.json({ success: true, message: 'Candidate leads fetched', data: leads });
     } catch (err) {
       next(err);
     }

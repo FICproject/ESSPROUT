@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Eye, EyeOff } from 'lucide-react';
 import { formatDateTimeIST, formatINR } from '@essprout/utils';
 import { employerApi } from '../lib/api';
 
@@ -73,7 +74,7 @@ export function EmployerDashboardView() {
         {stats.map((s) => (
           <div key={s.label} className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
             <p className="text-xs font-medium text-[#5C6460]">{s.label}</p>
-            <p className="mt-2 font-serif text-2xl font-bold text-[#151515]">{s.value}</p>
+            <p className="mt-2 font-sans text-2xl font-bold text-[#151515]">{s.value}</p>
           </div>
         ))}
       </div>
@@ -353,6 +354,7 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
   const [feedback, setFeedback] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
   const [showBranchForm, setShowBranchForm] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const load = () => {
     Promise.all([
@@ -574,7 +576,17 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
         <input required placeholder="Full Name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
         <input required type="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
         <input required placeholder="Phone (+91)" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-        <input required type="password" minLength={8} placeholder="Password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+        <div className="relative">
+          <input required type={showPassword ? 'text' : 'password'} minLength={8} placeholder="Password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 pr-10 text-sm" />
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            className="absolute inset-y-0 right-0 flex items-center pr-3 text-[#5C6460] hover:text-[#151515]"
+          >
+            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        </div>
         {isCompanyOwner ? (
           <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as any })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs">
             <option value="employer_hr">HR Employee</option>

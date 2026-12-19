@@ -32,6 +32,7 @@ export function JobPostingsView({
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [editingJob, setEditingJob] = useState<any>(null);
   const [selectedJob, setSelectedJob] = useState<any>(null);
 
   const load = () => {
@@ -89,6 +90,18 @@ export function JobPostingsView({
     }
   };
 
+  const handleHotPayment = async (jobId: string) => {
+    setError('');
+    setFeedback('');
+    try {
+      const { data } = await employerApi.post(`/jobs/${jobId}/hot-payment`, {});
+      setFeedback(data?.message || 'Hot Job payment completed.');
+      load();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Hot Job payment failed.');
+    }
+  };
+
   const handleDecision = async (
     jobId: string,
     action: 'submit' | 'approve' | 'publish' | 'reject' | 'pause' | 'close',
@@ -139,11 +152,15 @@ export function JobPostingsView({
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
       {feedback && <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] p-3 text-xs text-[#056B3C]">{feedback}</div>}
 
-      {!approvalsOnly && showCreateModal && (
+      {!approvalsOnly && (showCreateModal || editingJob) && (
         <VacancyWizardModal
           branches={branches}
           canApprove={canApprove}
-          onClose={() => setShowCreateModal(false)}
+          initialJob={editingJob}
+          onClose={() => {
+            setShowCreateModal(false);
+            setEditingJob(null);
+          }}
           onSaved={(msg) => {
             setFeedback(msg);
             load();
@@ -190,9 +207,27 @@ export function JobPostingsView({
                 >
                   View Details
                 </button>
+                {!approvalsOnly && (
+                  <button
+                    type="button"
+                    onClick={() => setEditingJob(j)}
+                    className="rounded-lg border border-[#079B55] px-3 py-1 text-[#079B55] hover:bg-[#E6F5ED]"
+                  >
+                    Edit
+                  </button>
+                )}
                 {['draft', 'rejected'].includes(j.status) && (
                   <button onClick={() => handleSubmitForApproval(j._id)} className="rounded-lg border border-[#079B55] px-3 py-1 text-[#079B55]">
                     Submit for Approval
+                  </button>
+                )}
+                {j.classification === 'hot' && j.hotJobPaymentStatus !== 'paid' && j.hotJobPaymentStatus !== 'refunded' && (
+                  <button
+                    type="button"
+                    onClick={() => handleHotPayment(j._id)}
+                    className="rounded-lg bg-amber-500 px-3 py-1 font-semibold text-white hover:bg-amber-600"
+                  >
+                    Pay {j.hotJobAmountINR ? formatINR(j.hotJobAmountINR) : 'Hot Job'}
                   </button>
                 )}
                 {canApprove && j.status === 'pending_approval' && (
@@ -249,16 +284,39 @@ export function JobPostingsView({
               <div><strong>Status:</strong> <span className="capitalize">{selectedJob.status?.replace('_', ' ')}</span></div>
               <div><strong>Listing Type:</strong> {selectedJob.classification === 'hot' ? 'Hot Job (Sponsored)' : 'Normal Job (Free)'}</div>
               <div><strong>Openings:</strong> {selectedJob.vacancies ?? 1}</div>
-              <div><strong>Location:</strong> {selectedJob.locationDetails?.city || selectedJob.location}{selectedJob.locationDetails?.state ? `, ${selectedJob.locationDetails.state}` : ''}</div>
+              <div><strong>Location:</strong> {selectedJob.locationDetails?.city || selectedJob.location}{selectedJob.locationDetails?.state ? `, ${selectedJob.locationDetails.state}` : ''}{selectedJob.locationDetails?.pincode ? ` - ${selectedJob.locationDetails.pincode}` : ''}</div>
+              {selectedJob.locationDetails?.area && <div><strong>Area:</strong> {selectedJob.locationDetails.area}</div>}
+              {selectedJob.locationDetails?.workAddress && <div className="sm:col-span-2"><strong>Work Address:</strong> {selectedJob.locationDetails.workAddress}</div>}
               <div><strong>Experience:</strong> {selectedJob.experienceMin}–{selectedJob.experienceMax} yrs</div>
-              <div><strong>Qualification:</strong> {selectedJob.qualification}</div>
-              <div><strong>Salary:</strong> {selectedJob.salaryMin ? `${formatINR(selectedJob.salaryMin)} – ${formatINR(selectedJob.salaryMax || 0)}` : 'Not disclosed'}</div>
+              <div><strong>Qualification:</strong> {selectedJob.qualification}{selectedJob.preferredQualification ? ` (Preferred: ${selectedJob.preferredQualification})` : ''}</div>
+              <div><strong>Salary:</strong> {selectedJob.salaryMin ? `${formatINR(selectedJob.salaryMin)} – ${formatINR(selectedJob.salaryMax || 0)} (${selectedJob.salaryPeriod || 'Annual'}, ${selectedJob.salaryType || 'Fixed'})` : 'Not disclosed'}</div>
+              {selectedJob.incentives && <div><strong>Incentives:</strong> {selectedJob.incentives}</div>}
+              {selectedJob.classification === 'hot' && (
+                <div><strong>Hot Job Payment:</strong> <span className="capitalize">{selectedJob.hotJobPaymentStatus || 'pending'}</span></div>
+              )}
               <div className="sm:col-span-2"><strong>Required Skills:</strong> {(selectedJob.skills ?? []).join(', ') || '—'}</div>
+              {selectedJob.preferredSkills?.length > 0 && <div className="sm:col-span-2"><strong>Preferred Skills:</strong> {selectedJob.preferredSkills.join(', ')}</div>}
+              {selectedJob.languages?.length > 0 && <div><strong>Languages:</strong> {selectedJob.languages.join(', ')}</div>}
+              {selectedJob.ageCriteria && <div><strong>Age Criteria:</strong> {selectedJob.ageCriteria}</div>}
+              {selectedJob.certifications?.length > 0 && <div className="sm:col-span-2"><strong>Certifications:</strong> {selectedJob.certifications.join(', ')}</div>}
               {selectedJob.benefits?.length > 0 && (
                 <div className="sm:col-span-2"><strong>Benefits:</strong> {selectedJob.benefits.join(', ')}</div>
               )}
               <div className="sm:col-span-2"><strong>Description:</strong> {selectedJob.description}</div>
+              {selectedJob.responsibilities?.length > 0 && <div className="sm:col-span-2"><strong>Responsibilities:</strong> {selectedJob.responsibilities.join(', ')}</div>}
+              {selectedJob.dailyActivities && <div className="sm:col-span-2"><strong>Daily Activities:</strong> {selectedJob.dailyActivities}</div>}
+              {selectedJob.softSkills?.length > 0 && <div className="sm:col-span-2"><strong>Soft Skills:</strong> {selectedJob.softSkills.join(', ')}</div>}
+              {selectedJob.toolsAndTech?.length > 0 && <div className="sm:col-span-2"><strong>Tools &amp; Tech:</strong> {selectedJob.toolsAndTech.join(', ')}</div>}
+              {selectedJob.additionalRequirements && <div className="sm:col-span-2"><strong>Additional Requirements:</strong> {selectedJob.additionalRequirements}</div>}
+              {selectedJob.applicationDeadline && <div><strong>Application Deadline:</strong> {String(selectedJob.applicationDeadline).slice(0, 10)}</div>}
+              {selectedJob.expectedJoiningDate && <div><strong>Expected Joining:</strong> {String(selectedJob.expectedJoiningDate).slice(0, 10)}</div>}
+              <div><strong>Resume Required:</strong> {selectedJob.resumeRequired === false ? 'No' : 'Yes'}</div>
+              {selectedJob.additionalDocuments && <div><strong>Additional Documents:</strong> {selectedJob.additionalDocuments}</div>}
+              {selectedJob.applicationInstructions && <div className="sm:col-span-2"><strong>Application Instructions:</strong> {selectedJob.applicationInstructions}</div>}
               <div><strong>Interview Mode:</strong> {selectedJob.interviewMode || 'Online'} ({selectedJob.interviewRoundsCount ?? 2} rounds)</div>
+              {selectedJob.interviewLocation && <div><strong>Interview Location:</strong> {selectedJob.interviewLocation}</div>}
+              {selectedJob.preferredInterviewProcess && <div className="sm:col-span-2"><strong>Interview Process:</strong> {selectedJob.preferredInterviewProcess}</div>}
+              {selectedJob.interviewInstructions && <div className="sm:col-span-2"><strong>Interview Instructions:</strong> {selectedJob.interviewInstructions}</div>}
               <div><strong>Created By:</strong> {selectedJob.createdBy?.fullName || '—'}</div>
               {selectedJob.approvalRemarks && (
                 <div className="sm:col-span-2"><strong>Remarks:</strong> {selectedJob.approvalRemarks}</div>
@@ -277,6 +335,7 @@ export function ApplicationsView() {
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [editingJob, setEditingJob] = useState<any>(null);
   const [selectedJob, setSelectedJob] = useState<any>(null);
 
   const load = () => {
@@ -375,6 +434,7 @@ export function InterviewsOutcomesView() {
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [editingJob, setEditingJob] = useState<any>(null);
   const [selectedJob, setSelectedJob] = useState<any>(null);
 
   const load = () => {
@@ -508,6 +568,7 @@ export function ManagedRequestsView() {
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [editingJob, setEditingJob] = useState<any>(null);
   const [selectedJob, setSelectedJob] = useState<any>(null);
 
   const load = () => {

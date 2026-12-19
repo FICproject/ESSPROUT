@@ -89,7 +89,7 @@ export function HrManagerDashboardView() {
         {cards.map((c) => (
           <div key={c.label} className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
             <p className="text-xs font-medium text-[#5C6460]">{c.label}</p>
-            <p className="mt-2 font-serif text-2xl font-bold text-[#151515]">{c.value}</p>
+            <p className="mt-2 font-sans text-2xl font-bold text-[#151515]">{c.value}</p>
           </div>
         ))}
       </div>

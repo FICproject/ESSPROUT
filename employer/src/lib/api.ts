@@ -1,7 +1,11 @@
 import { createApiClient, type AuthSessionTokens } from '@essprout/api-client';
 import type { AuthUser } from '@essprout/types';
 
-export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
+export const API_URL =
+  import.meta.env.VITE_API_URL ||
+  (typeof window !== 'undefined'
+    ? `${window.location.protocol}//${window.location.hostname}:5000/api/v1`
+    : 'http://localhost:5000/api/v1');
 const STORAGE_KEY = 'essprout_employer_session';
 
 export function getSession(): AuthSessionTokens | null {

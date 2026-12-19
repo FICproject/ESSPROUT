@@ -380,15 +380,25 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
           {mode === 'reset' && (
             <div>
               <label className="block text-xs font-semibold text-[#151515]">New Password</label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="••••••••"
-                className="mt-1.5 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm text-[#151515] focus:border-[#079B55] focus:outline-none"
-              />
+              <div className="relative mt-1.5">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 pr-10 text-sm text-[#151515] focus:border-[#079B55] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-[#5C6460] hover:text-[#151515]"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
           )}
 
@@ -722,7 +732,7 @@ function EmployerHome({ user }: { user: PortalSessionUser }) {
         {stats.map((s) => (
           <div key={s.label} className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
             <p className="text-xs font-medium text-[#5C6460]">{s.label}</p>
-            <p className="mt-2 font-serif text-2xl font-bold text-[#151515]">{s.value}</p>
+            <p className="mt-2 font-sans text-2xl font-bold text-[#151515]">{s.value}</p>
           </div>
         ))}
       </div>
@@ -779,19 +789,19 @@ function InternalHrHome({ user }: { user: PortalSessionUser }) {
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
           <p className="text-xs font-medium text-[#5C6460]">Scoped Employees</p>
-          <p className="mt-2 font-serif text-2xl font-bold text-[#151515]">{counts.employees}</p>
+          <p className="mt-2 font-sans text-2xl font-bold text-[#151515]">{counts.employees}</p>
         </div>
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
           <p className="text-xs font-medium text-[#5C6460]">Scoped Tasks</p>
-          <p className="mt-2 font-serif text-2xl font-bold text-[#151515]">{counts.tasks}</p>
+          <p className="mt-2 font-sans text-2xl font-bold text-[#151515]">{counts.tasks}</p>
         </div>
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
           <p className="text-xs font-medium text-[#5C6460]">Leave Requests</p>
-          <p className="mt-2 font-serif text-2xl font-bold text-[#151515]">{counts.leaves}</p>
+          <p className="mt-2 font-sans text-2xl font-bold text-[#151515]">{counts.leaves}</p>
         </div>
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
           <p className="text-xs font-medium text-[#5C6460]">Managed Vacancies</p>
-          <p className="mt-2 font-serif text-2xl font-bold text-[#151515]">{counts.requirements}</p>
+          <p className="mt-2 font-sans text-2xl font-bold text-[#151515]">{counts.requirements}</p>
         </div>
       </div>
 

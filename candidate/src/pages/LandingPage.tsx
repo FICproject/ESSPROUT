@@ -9,12 +9,22 @@ import {
   Bookmark,
   Briefcase,
   TrendingUp,
+  Code2,
+  Landmark,
+  Stethoscope,
+  GraduationCap,
+  Factory,
+  Wallet,
+  Megaphone,
+  Users,
+  Wrench,
+  LayoutGrid,
 } from 'lucide-react';
 import { JOB_CATEGORIES } from '@essprout/constants';
 import type { JobSummary } from '@essprout/types';
 import { RoleSelectionModal } from '../components/RoleSelectionModal';
 import { HotJobsModal } from '../components/HotJobsModal';
-import { getSession } from '../lib/api';
+import { candidateApi, getSession } from '../lib/api';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
 
@@ -32,6 +42,14 @@ export default function LandingPage() {
   const [showHotJobsModal, setShowHotJobsModal] = useState(false);
   const [hotJobsLoading, setHotJobsLoading] = useState(true);
   const [hotJobsError, setHotJobsError] = useState<string | null>(null);
+  const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    candidateApi
+      .get('/jobs/category-counts')
+      .then((res) => setCategoryCounts(res.data?.data ?? {}))
+      .catch(() => {});
+  }, []);
   const [premiumActive, setPremiumActive] = useState(false);
 
   const scrollToPremium = () => {
@@ -128,12 +146,13 @@ export default function LandingPage() {
   const handleSelectJobSeeker = () => {
     localStorage.setItem('essprout_entry_role', 'job_seeker');
     setShowRoleModal(false);
+    navigate('/plans/candidate');
   };
 
   const handleSelectEmployer = () => {
     localStorage.setItem('essprout_entry_role', 'employer');
     setShowRoleModal(false);
-    navigate('/employer/register');
+    navigate('/plans/employer');
   };
 
   const handleCancelHotJobs = () => {
@@ -377,40 +396,66 @@ export default function LandingPage() {
                     ? `₹${Math.round(job.salaryMin / 100000)}–${Math.round(job.salaryMax / 100000)} LPA`
                     : 'Competitive';
 
+                const postedDate = job.publishedAt || job.createdAt
+                  ? new Date(job.publishedAt || job.createdAt).toLocaleDateString('en-GB', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    })
+                  : 'Recent';
+                const cardTags = [
+                  job.jobType || 'Full-Time',
+                  job.workMode || 'On-site',
+                  ...(Array.isArray(job.skills) ? job.skills.slice(0, 2) : []),
+                  'Hot Job',
+                ];
+
                 return (
                   <div
                     key={job._id}
-                    className="flex flex-col justify-between rounded-2xl border border-[#E2E6E3] bg-white p-6 shadow-sm transition hover:border-[#079B55] hover:shadow-md"
+                    className="flex flex-col justify-between rounded-3xl border border-[#E2E6E3] bg-white p-6 shadow-sm transition hover:border-[#079B55] hover:shadow-md"
                   >
                     <div>
                       <div className="flex items-center justify-between">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E2E6E3] bg-[#F7F8F6] text-sm font-bold text-[#079B55]">
-                          {companyName.charAt(0).toUpperCase()}
+                        <span className="rounded-full border border-[#E2E6E3] bg-[#F7F8F6] px-3.5 py-1.5 text-xs font-medium text-[#151515]">
+                          {postedDate}
                         </span>
                         <Link
-                          to="/jobs"
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#E2E6E3] px-2.5 py-1 text-xs font-medium text-[#5C6460] hover:border-[#079B55] hover:text-[#079B55]"
+                          to="/jobs?classification=hot"
+                          aria-label="Save job"
+                          className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E2E6E3] bg-white text-[#151515] transition hover:border-[#079B55] hover:text-[#079B55]"
                         >
-                          Save <Bookmark className="h-3.5 w-3.5" />
+                          <Bookmark className="h-4 w-4" />
                         </Link>
                       </div>
 
-                      <div className="mt-4 flex items-center gap-2">
-                        <span className="text-xs font-semibold text-[#151515]">{companyName}</span>
-                        <span className="rounded-full bg-[#E6F5ED] px-2 py-0.5 text-[10px] font-semibold text-[#056B3C]">
-                          Hot Job
+                      <div className="mt-5 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <span className="block truncate text-xs font-medium text-[#5C6460]">
+                            {companyName}
+                          </span>
+                          <h3 className="mt-1 text-lg font-bold leading-snug text-[#151515]">
+                            {job.title}
+                          </h3>
+                        </div>
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#E2E6E3] bg-[#E6F5ED] text-sm font-bold text-[#079B55]">
+                          {companyName.charAt(0).toUpperCase()}
                         </span>
                       </div>
 
-                      <h3 className="mt-1.5 text-lg font-bold text-[#151515]">{job.title}</h3>
-
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <span className="rounded-md bg-[#F3F4F6] px-2.5 py-1 text-xs font-medium text-[#374151]">
-                          {job.jobType || 'Full-Time'}
-                        </span>
-                        <span className="rounded-md bg-[#F3F4F6] px-2.5 py-1 text-xs font-medium text-[#374151]">
-                          {job.workMode || 'On-site'}
-                        </span>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {cardTags.map((tag, i) => (
+                          <span
+                            key={`${tag}-${i}`}
+                            className={`rounded-full border px-3 py-1 text-[11px] font-medium ${
+                              tag === 'Hot Job'
+                                ? 'border-[#079B55]/30 bg-[#E6F5ED] text-[#056B3C]'
+                                : 'border-[#E2E6E3] bg-white text-[#151515]'
+                            }`}
+                          >
+                            {tag}
+                          </span>
+                        ))}
                       </div>
                     </div>
 
@@ -421,7 +466,7 @@ export default function LandingPage() {
                       </div>
                       <Link
                         to="/jobs?classification=hot"
-                        className="rounded-lg bg-[#079B55] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#056B3C]"
+                        className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#056B3C]"
                       >
                         Apply now
                       </Link>
@@ -597,23 +642,42 @@ export default function LandingPage() {
             </h2>
           </div>
           <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-            {JOB_CATEGORIES.map((category) => (
-              <Link
-                key={category}
-                to={`/jobs?category=${encodeURIComponent(category)}`}
-                className="group flex flex-col justify-between rounded-2xl border border-[#E2E6E3] bg-white p-6 transition hover:border-[#079B55] hover:shadow-[0_12px_30px_rgba(21,21,21,0.06)]"
-              >
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#E6F5ED] text-[#079B55] transition group-hover:bg-[#079B55] group-hover:text-white">
-                  <Briefcase className="h-5 w-5" />
-                </span>
-                <div className="mt-5">
-                  <h3 className="text-base font-semibold text-[#151515]">{category}</h3>
-                  <p className="mt-1 flex items-center gap-1 text-xs font-medium text-[#5C6460] group-hover:text-[#079B55]">
-                    Explore jobs <ArrowRight className="h-3 w-3" />
-                  </p>
-                </div>
-              </Link>
-            ))}
+            {JOB_CATEGORIES.map((category) => {
+              const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
+                'IT & Software': Code2,
+                Banking: Landmark,
+                Healthcare: Stethoscope,
+                Education: GraduationCap,
+                Manufacturing: Factory,
+                Finance: Wallet,
+                Marketing: Megaphone,
+                'Human Resources': Users,
+                Engineering: Wrench,
+                Other: LayoutGrid,
+              };
+              const CategoryIcon = iconMap[category] ?? Briefcase;
+
+              return (
+                <Link
+                  key={category}
+                  to={`/jobs?category=${encodeURIComponent(category)}`}
+                  className="group flex flex-col justify-between rounded-2xl border border-[#E2E6E3] bg-white p-6 transition hover:border-[#079B55] hover:shadow-[0_12px_30px_rgba(21,21,21,0.06)]"
+                >
+                  <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#E6F5ED] text-[#056B3C] transition group-hover:bg-[#079B55] group-hover:text-white">
+                    <CategoryIcon className="h-6 w-6" />
+                  </span>
+                  <div className="mt-6">
+                    <h3 className="text-base font-semibold leading-snug text-[#151515]">{category}</h3>
+                    <p className="mt-1 text-xs text-[#5C6460]">
+                      {categoryCounts[category] ?? 0} open {(categoryCounts[category] ?? 0) === 1 ? 'job' : 'jobs'}
+                    </p>
+                    <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-[#5C6460] group-hover:text-[#079B55]">
+                      Explore jobs <ArrowRight className="h-3.5 w-3.5" />
+                    </p>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </div>
       </section>

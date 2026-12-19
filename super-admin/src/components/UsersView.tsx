@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { formatDateTimeIST } from '@essprout/utils';
 import { adminApi } from '../lib/api';
 
@@ -30,6 +31,7 @@ export function UsersView() {
   }, [feedback]);
   const [selectedUser, setSelectedUser] = useState<Record<string, any> | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [form, setForm] = useState({
     fullName: '',
     email: '',
@@ -50,7 +52,7 @@ export function UsersView() {
 
     adminApi
       .get('/admin/users', { params })
-      .then((res) => setUsers(res.data?.data ?? []))
+      .then((res) => setUsers((res.data?.data ?? []).filter((u: AdminUserRow) => u.role !== 'super_admin')))
       .catch((err) => setError(err?.response?.data?.message || 'Failed to load users.'))
       .finally(() => setLoading(false));
   };
@@ -175,15 +177,25 @@ export function UsersView() {
             onChange={(e) => setForm({ ...form, phone: e.target.value })}
             className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm"
           />
-          <input
-            required
-            type="password"
-            minLength={8}
-            placeholder="Password (min 8 chars)"
-            value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
-            className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm"
-          />
+          <div className="relative">
+            <input
+              required
+              type={showPassword ? 'text' : 'password'}
+              minLength={8}
+              placeholder="Password (min 8 chars)"
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 pr-10 text-sm"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute inset-y-0 right-0 flex items-center pr-3 text-[#5C6460] hover:text-[#151515]"
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
           <select
             value={form.role}
             onChange={(e) => setForm({ ...form, role: e.target.value })}
