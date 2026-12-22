@@ -33,7 +33,7 @@ export default function AboutPage() {
             <span className="text-lg font-bold tracking-tight">ESSPROUT</span>
           </Link>
           <nav className="hidden items-center gap-7 text-sm font-medium text-[#151515] md:flex">
-            <Link to="/" className="hover:text-[#079B55]">Home</Link>
+            {!user && <Link to="/" className="hover:text-[#079B55]">Home</Link>}
             <Link to="/jobs" className="hover:text-[#079B55]">Find Jobs</Link>
             <Link to="/companies" className="hover:text-[#079B55]">Companies</Link>
             <Link to="/hot-jobs" className="hover:text-[#079B55]">Hot Jobs</Link>

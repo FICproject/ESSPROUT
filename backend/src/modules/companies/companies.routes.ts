@@ -358,6 +358,64 @@ companiesRouter.post(
 );
 
 companiesRouter.patch(
+  '/branches/:branchId',
+  authenticate,
+  authorizeRoles('company_owner'),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const payload = z
+        .object({
+          name: z.string().min(1).optional(),
+          code: z.string().min(1).optional(),
+          location: z.string().min(1).optional(),
+          isActive: z.boolean().optional(),
+        })
+        .parse(req.body);
+
+      const branch = await CompanyBranchModel.findOne({
+        _id: req.params.branchId,
+        companyId: req.user!.companyId,
+      });
+      if (!branch) {
+        res.status(404).json({ success: false, message: 'Branch not found' });
+        return;
+      }
+
+      if (payload.name !== undefined) branch.name = payload.name.trim();
+      if (payload.code !== undefined) branch.code = payload.code.trim();
+      if (payload.location !== undefined) branch.location = payload.location.trim();
+      if (payload.isActive !== undefined) branch.isActive = payload.isActive;
+      await branch.save();
+
+      res.json({ success: true, message: 'Branch updated', data: branch });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+companiesRouter.delete(
+  '/branches/:branchId',
+  authenticate,
+  authorizeRoles('company_owner'),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const branch = await CompanyBranchModel.findOneAndDelete({
+        _id: req.params.branchId,
+        companyId: req.user!.companyId,
+      });
+      if (!branch) {
+        res.status(404).json({ success: false, message: 'Branch not found' });
+        return;
+      }
+      res.json({ success: true, message: 'Branch deleted', data: branch });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+companiesRouter.patch(
   '/branches/:branchId/assign-manager',
   authenticate,
   authorizeRoles('company_owner'),

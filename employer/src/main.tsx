@@ -98,6 +98,7 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
   const [companyName, setCompanyName] = useState('');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
+  const [companyLogo, setCompanyLogo] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -169,6 +170,7 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
           password,
           role: 'company_owner',
           companyName,
+          logoUrl: companyLogo || undefined,
           termsAccepted: true,
           privacyAccepted: true,
         });
@@ -299,6 +301,56 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
                   placeholder="Acme Technologies Pvt. Ltd."
                   className="mt-1.5 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm text-[#151515] focus:border-[#079B55] focus:outline-none"
                 />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#151515]">
+                  Company Logo (Optional)
+                </label>
+                <div className="mt-1.5 flex items-center gap-3">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] text-xs font-bold text-[#079B55]">
+                    {companyLogo ? (
+                      <img
+                        src={companyLogo}
+                        alt="Company logo preview"
+                        className="h-full w-full object-contain p-1"
+                      />
+                    ) : (
+                      (companyName || 'C').charAt(0).toUpperCase()
+                    )}
+                  </div>
+                  <div className="flex-1 space-y-1.5">
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        if (file.size > 2 * 1024 * 1024) {
+                          setError('Logo image must be 2 MB or smaller.');
+                          return;
+                        }
+                        setError('');
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === 'string') {
+                            setCompanyLogo(reader.result);
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                      className="block w-full text-xs text-[#5C6460] file:mr-3 file:rounded-lg file:border-0 file:bg-[#E6F5ED] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#056B3C] hover:file:bg-[#d1eedf]"
+                    />
+                    {companyLogo && (
+                      <button
+                        type="button"
+                        onClick={() => setCompanyLogo('')}
+                        className="text-[11px] font-medium text-red-600 hover:underline"
+                      >
+                        Remove logo
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#151515]">Owner Full Name</label>
@@ -540,12 +592,6 @@ function getNavItems(user: PortalSessionUser): NavItem[] {
       allowed: isManager || user.role === 'team_leader' || userHasPermission(user, PERMISSIONS.MANAGE_HRMS),
     },
     {
-      name: 'Attendance & Leaves',
-      href: '/internal/attendance-leaves',
-      icon: UserCheck,
-      allowed: true,
-    },
-    {
       name: 'Assigned Tasks',
       href: '/internal/tasks',
       icon: ClipboardList,
@@ -582,12 +628,6 @@ function getNavItems(user: PortalSessionUser): NavItem[] {
       allowed: userHasPermission(user, PERMISSIONS.MANAGE_RECRUITMENT_PIPELINE),
     },
     {
-      name: 'HRMS & Approvals',
-      href: '/internal/hrms-admin',
-      icon: ShieldCheck,
-      allowed: isManager || userHasPermission(user, PERMISSIONS.MANAGE_HRMS),
-    },
-    {
       name: 'Team Reports',
       href: '/internal/reports',
       icon: FileText,
@@ -618,27 +658,6 @@ function DashboardLayout({
               E
             </span>
             <span className="font-serif text-lg font-bold text-white">Essprout</span>
-          </div>
-
-          <div className="mt-5 rounded-xl bg-white/95 p-3 text-[#151515]">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#5C6460]">
-              {isEmployer ? 'External Company Scope' : 'Essprout Internal Org'}
-            </p>
-            <p className="mt-0.5 truncate text-xs font-bold text-[#151515]">
-              {isEmployer
-                ? user.companyName || user.email.split('@')[1] || 'Company Workspace'
-                : user.employeeScope?.department || 'Essprout HR Operations'}
-            </p>
-            {!isEmployer && user.employeeScope && (
-              <p className="mt-1 truncate text-[11px] text-[#5C6460]">
-                {[
-                  user.employeeScope.branchName && `Branch: ${user.employeeScope.branchName}`,
-                  user.employeeScope.team && `Team: ${user.employeeScope.team}`,
-                ]
-                  .filter(Boolean)
-                  .join(' • ') || user.employeeScope.employeeCode}
-              </p>
-            )}
           </div>
 
           <nav className="mt-6 space-y-1">

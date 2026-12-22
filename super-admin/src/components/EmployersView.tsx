@@ -1,15 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { formatDateTimeIST } from '@essprout/utils';
+import { Building2, MapPin, Users, Briefcase, CheckCircle2, X } from 'lucide-react';
 import { adminApi } from '../lib/api';
 
 interface CompanyRow {
   _id: string;
   name: string;
   email: string;
+  phone?: string;
+  logoUrl?: string;
   industry: string;
   location: string;
   verificationStatus: string;
   ownerId?: { fullName: string; email: string };
+  hrManagersCount?: number;
+  hrEmployeesCount?: number;
+  jobsCount?: number;
+  applicationsCount?: number;
+  selectedCount?: number;
   createdAt: string;
 }
 
@@ -112,54 +120,97 @@ export function EmployersView() {
           </button>
         </div>
 
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-[#E2E6E3] text-xs font-semibold uppercase text-[#5C6460]">
-                <th className="px-3 py-3">Company</th>
-                <th className="px-3 py-3">Owner</th>
-                <th className="px-3 py-3">Industry / Location</th>
-                <th className="px-3 py-3">Status</th>
-                <th className="px-3 py-3">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={5} className="px-3 py-8 text-center text-[#5C6460]">
-                    Loading companies...
-                  </td>
-                </tr>
-              ) : companies.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-3 py-8 text-center text-[#5C6460]">
-                    No companies found.
-                  </td>
-                </tr>
-              ) : (
-                companies.map((c) => (
-                  <tr key={c._id} className="border-b border-[#E2E6E3] last:border-0">
-                    <td className="px-3 py-3 font-medium">{c.name}</td>
-                    <td className="px-3 py-3 text-xs text-[#5C6460]">
-                      {c.ownerId?.fullName || '—'} ({c.ownerId?.email || c.email})
-                    </td>
-                    <td className="px-3 py-3 text-xs text-[#5C6460]">
-                      {c.industry} • {c.location}
-                    </td>
-                    <td className="px-3 py-3 text-xs capitalize">{c.verificationStatus.replace('_', ' ')}</td>
-                    <td className="px-3 py-3">
-                      <button
-                        onClick={() => openVerification(c._id)}
-                        className="rounded-lg border border-[#E2E6E3] px-3 py-1 text-xs font-medium hover:border-[#079B55] hover:text-[#079B55]"
-                      >
-                        Review
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+        <div className="mt-5">
+          {loading ? (
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-56 animate-pulse rounded-2xl border border-[#E2E6E3] bg-[#F7F8F6]" />
+              ))}
+            </div>
+          ) : companies.length === 0 ? (
+            <div className="rounded-2xl border border-[#E2E6E3] bg-[#F7F8F6] p-12 text-center">
+              <Building2 className="mx-auto h-10 w-10 text-[#5C6460]/40" />
+              <p className="mt-2 text-sm font-semibold text-[#151515]">No companies found.</p>
+            </div>
+          ) : (
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {companies.map((c) => {
+                const statusColor =
+                  c.verificationStatus === 'approved'
+                    ? 'bg-[#E6F5ED] text-[#056B3C]'
+                    : c.verificationStatus === 'rejected' || c.verificationStatus === 'suspended'
+                    ? 'bg-red-50 text-red-700'
+                    : 'bg-amber-50 text-amber-800';
+                return (
+                  <div
+                    key={c._id}
+                    onClick={() => openVerification(c._id)}
+                    className="flex h-full cursor-pointer flex-col justify-between rounded-2xl border border-[#E2E6E3] bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-[#079B55]/50 hover:shadow-md"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] text-base font-bold text-[#079B55]">
+                            {c.logoUrl ? (
+                              <img
+                                src={c.logoUrl}
+                                alt={c.name}
+                                className="h-full w-full object-contain p-1"
+                              />
+                            ) : (
+                              (c.name || 'C').charAt(0).toUpperCase()
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="truncate text-base font-bold text-[#151515]">{c.name}</h3>
+                            <p className="flex items-center gap-1 truncate text-xs text-[#5C6460]">
+                              <MapPin className="h-3 w-3 shrink-0" />
+                              {c.industry} • {c.location}
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold capitalize ${statusColor}`}
+                        >
+                          {c.verificationStatus.replace('_', ' ')}
+                        </span>
+                      </div>
+
+                      <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-[#F7F8F6] p-3 text-center">
+                        <div>
+                          <p className="text-sm font-bold text-[#151515]">{c.hrManagersCount ?? '—'}</p>
+                          <p className="text-[10px] text-[#5C6460]">HR Mgrs</p>
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold text-[#151515]">{c.jobsCount ?? '—'}</p>
+                          <p className="text-[10px] text-[#5C6460]">Jobs</p>
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold text-[#079B55]">{c.selectedCount ?? '—'}</p>
+                          <p className="text-[10px] text-[#5C6460]">Selected</p>
+                        </div>
+                      </div>
+
+                      <p className="mt-3 truncate text-xs text-[#5C6460]">
+                        Owner: <span className="font-medium text-[#151515]">{c.ownerId?.fullName || '—'}</span> ({c.ownerId?.email || c.email})
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openVerification(c._id);
+                      }}
+                      className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#056B3C]"
+                    >
+                      View Details
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 
@@ -167,9 +218,22 @@ export function EmployersView() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E2E6E3] bg-white p-6 shadow-xl space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-serif text-xl font-bold">
-              {detail.company.name} — {detail.company.verificationStatus}
-            </h2>
+            <div className="flex items-center gap-3">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] text-base font-bold text-[#079B55]">
+                {detail.company.logoUrl ? (
+                  <img
+                    src={detail.company.logoUrl}
+                    alt={detail.company.name}
+                    className="h-full w-full object-contain p-1"
+                  />
+                ) : (
+                  (detail.company.name || 'C').charAt(0).toUpperCase()
+                )}
+              </div>
+              <h2 className="font-serif text-xl font-bold">
+                {detail.company.name} — {detail.company.verificationStatus}
+              </h2>
+            </div>
             <button onClick={() => setDetail(null)} className="text-xs text-[#5C6460]">
               Close
             </button>
@@ -197,15 +261,131 @@ export function EmployersView() {
           </div>
 
           <div>
-            <h3 className="text-xs font-semibold uppercase text-[#5C6460]">Authorised Company Users</h3>
+            <h3 className="text-xs font-semibold uppercase text-[#5C6460]">
+              HR &amp; Recruitment Managers ({(detail.authorisedUsers ?? []).length})
+            </h3>
             <div className="mt-1 space-y-1 text-xs">
               {(detail.authorisedUsers ?? []).map((u: any) => (
-                <div key={u._id} className="flex justify-between border-b border-[#E2E6E3] pb-1">
-                  <span>{u.fullName} ({u.email})</span>
-                  <span className="capitalize">{u.role.replace('_', ' ')}</span>
+                <div key={u._id} className="flex items-center justify-between border-b border-[#E2E6E3] py-1.5">
+                  <div>
+                    <span className="font-medium text-[#151515]">{u.fullName}</span>
+                    <span className="ml-1.5 text-[#5C6460]">({u.email})</span>
+                  </div>
+                  <span className="rounded-full bg-[#E6F5ED] px-2.5 py-0.5 text-[10px] font-semibold capitalize text-[#056B3C]">
+                    {u.role.replace('_', ' ')}
+                  </span>
                 </div>
               ))}
             </div>
+          </div>
+
+          <div>
+            <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F7F8F6] p-3 text-center sm:grid-cols-5">
+              <div>
+                <p className="text-base font-bold text-[#151515]">
+                  {detail.summary?.branchesCount ?? (detail.branches ?? []).length}
+                </p>
+                <p className="text-[10px] text-[#5C6460]">Branches</p>
+              </div>
+              <div>
+                <p className="text-base font-bold text-[#151515]">
+                  {detail.summary?.jobsCount ?? (detail.jobs ?? []).length}
+                </p>
+                <p className="text-[10px] text-[#5C6460]">Jobs</p>
+              </div>
+              <div>
+                <p className="text-base font-bold text-[#151515]">
+                  {detail.summary?.totalApplied ?? 0}
+                </p>
+                <p className="text-[10px] text-[#5C6460]">Applied</p>
+              </div>
+              <div>
+                <p className="text-base font-bold text-[#079B55]">
+                  {detail.summary?.totalSelected ?? 0}
+                </p>
+                <p className="text-[10px] text-[#5C6460]">Selected</p>
+              </div>
+              <div>
+                <p className="text-base font-bold text-[#056B3C]">
+                  {detail.summary?.totalJoined ?? 0}
+                </p>
+                <p className="text-[10px] text-[#5C6460]">Joined</p>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-xs font-semibold uppercase text-[#5C6460]">
+              Company Branches ({(detail.branches ?? []).length})
+            </h3>
+            {(detail.branches ?? []).length === 0 ? (
+              <p className="mt-1 text-xs text-[#5C6460]">No branches created yet.</p>
+            ) : (
+              <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
+                {(detail.branches ?? []).map((b: any) => (
+                  <div
+                    key={b._id}
+                    className="flex items-center justify-between rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] px-3 py-2 text-xs"
+                  >
+                    <div>
+                      <p className="font-semibold text-[#151515]">{b.name}</p>
+                      <p className="text-[11px] text-[#5C6460]">
+                        {b.code} • {b.location}
+                      </p>
+                    </div>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        b.isActive === false
+                          ? 'bg-red-50 text-red-700'
+                          : 'bg-[#E6F5ED] text-[#056B3C]'
+                      }`}
+                    >
+                      {b.isActive === false ? 'Suspended' : 'Active'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold uppercase text-[#5C6460]">
+                Posted Jobs &amp; Hiring Funnel ({(detail.jobs ?? []).length})
+              </h3>
+            </div>
+            {(detail.jobs ?? []).length === 0 ? (
+              <p className="mt-1 text-xs text-[#5C6460]">No jobs posted yet.</p>
+            ) : (
+              <div className="mt-2 overflow-x-auto rounded-xl border border-[#E2E6E3]">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#F7F8F6] text-[10px] uppercase text-[#5C6460]">
+                    <tr>
+                      <th className="px-3 py-2">Job Title</th>
+                      <th className="px-3 py-2">Posted By</th>
+                      <th className="px-3 py-2 text-center">Applied</th>
+                      <th className="px-3 py-2 text-center">Selected</th>
+                      <th className="px-3 py-2 text-center">Joined</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E2E6E3]">
+                    {(detail.jobs ?? []).map((j: any) => (
+                      <tr key={j._id}>
+                        <td className="px-3 py-2 font-medium text-[#151515]">{j.title}</td>
+                        <td className="px-3 py-2 text-[#5C6460]">{j.postedBy || 'HR Team'}</td>
+                        <td className="px-3 py-2 text-center font-semibold">{j.appliedCount ?? 0}</td>
+                        <td className="px-3 py-2 text-center font-semibold text-[#079B55]">
+                          {j.selectedCount ?? 0}
+                        </td>
+                        <td className="px-3 py-2 text-center font-semibold text-[#056B3C]">
+                          {j.joinedCount ?? 0}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
           <div>

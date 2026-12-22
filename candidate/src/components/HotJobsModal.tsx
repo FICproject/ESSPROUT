@@ -164,7 +164,7 @@ export function HotJobsModal({
                             <Building2 className="h-5 w-5 text-[#079B55]" />
                           )}
                         </div>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F5ED] px-2.5 py-0.5 text-[10px] font-semibold text-[#079B55]">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#FFD1A6] bg-[#FFF4E8] px-2.5 py-0.5 text-[10px] font-semibold text-[#FF6A00]">
                           <Flame className="h-3 w-3" />
                           {job.isFeatured ? 'Featured' : 'Trending'}
                         </span>

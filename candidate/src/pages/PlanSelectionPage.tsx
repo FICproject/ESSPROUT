@@ -8,6 +8,7 @@ interface PlanCard {
   code: string;
   name: string;
   priceINR: number;
+  priceYearlyINR?: number;
   billingLabel: string;
   description: string;
   recommended?: boolean;
@@ -59,7 +60,7 @@ const DEFAULT_EMPLOYER_PLANS: PlanCard[] = [
     code: 'employer_job_posting',
     name: 'Job Posting Plan',
     priceINR: 0,
-    billingLabel: 'Configured by Admin',
+    billingLabel: 'per month',
     description: 'For companies that only want to publish job vacancies and manage hiring.',
     features: [
       'Employer account access',
@@ -77,7 +78,7 @@ const DEFAULT_EMPLOYER_PLANS: PlanCard[] = [
     code: 'employer_leads',
     name: 'Candidate Leads Plan',
     priceINR: 0,
-    billingLabel: 'Configured by Admin',
+    billingLabel: 'per month',
     description: 'For companies that want direct access to curated candidate leads from Essprout Admin.',
     features: [
       'Employer account access',
@@ -94,7 +95,7 @@ const DEFAULT_EMPLOYER_PLANS: PlanCard[] = [
     code: 'employer_combined',
     name: 'Job Posting + Candidate Leads Plan',
     priceINR: 0,
-    billingLabel: 'Configured by Admin',
+    billingLabel: 'per month',
     description: 'Complete hiring suite combining job postings and the candidate lead database.',
     recommended: true,
     features: [
@@ -121,22 +122,77 @@ export default function PlanSelectionPage() {
   const { audience } = useParams<{ audience: string }>();
   const navigate = useNavigate();
   const isEmployer = audience === 'employer';
+  const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
   const [plans, setPlans] = useState<PlanCard[]>(
     isEmployer ? DEFAULT_EMPLOYER_PLANS : DEFAULT_CANDIDATE_PLANS
   );
 
   useEffect(() => {
     const defaults = isEmployer ? DEFAULT_EMPLOYER_PLANS : DEFAULT_CANDIDATE_PLANS;
+    const targetAudience = isEmployer ? 'employer' : 'candidate';
     setPlans(defaults);
     candidateApi
-      .get('/payments/career-services/catalog')
+      .get(`/payments/plans?audience=${targetAudience}`)
+      .then((res) => {
+        const apiPlans: Array<{
+          code: string;
+          name: string;
+          priceMonthlyINR: number;
+          priceYearlyINR?: number;
+          features?: string[];
+        }> = res.data?.data ?? [];
+        if (!Array.isArray(apiPlans) || apiPlans.length === 0) return;
+
+        const apiByCode = new Map(apiPlans.map((p) => [p.code, p]));
+        const merged = defaults.map((def) => {
+          const live = apiByCode.get(def.code);
+          if (!live) return def;
+          apiByCode.delete(def.code);
+          return {
+            ...def,
+            name: live.name || def.name,
+            priceINR: Number(live.priceMonthlyINR ?? def.priceINR),
+            priceYearlyINR: Number(live.priceYearlyINR ?? 0),
+            billingLabel:
+              live.priceYearlyINR && live.priceYearlyINR > 0
+                ? `per month • ${formatINR(live.priceYearlyINR)}/year`
+                : def.billingLabel,
+            features:
+              Array.isArray(live.features) && live.features.length > 0
+                ? live.features
+                : def.features,
+          };
+        });
+
+        apiByCode.forEach((extra) => {
+          merged.push({
+            code: extra.code,
+            name: extra.name,
+            priceINR: Number(extra.priceMonthlyINR ?? 0),
+            priceYearlyINR: Number(extra.priceYearlyINR ?? 0),
+            billingLabel:
+              extra.priceYearlyINR && extra.priceYearlyINR > 0
+                ? `per month • ${formatINR(extra.priceYearlyINR)}/year`
+                : 'per month',
+            description: isEmployer
+              ? 'Admin-configured employer recruitment plan.'
+              : 'Admin-configured candidate plan.',
+            features: Array.isArray(extra.features) ? extra.features : [],
+            buttonLabel: `Choose ${extra.name}`,
+            icon: isEmployer ? 'briefcase' : 'sparkles',
+          });
+        });
+
+        setPlans(merged);
+      })
       .catch(() => null);
   }, [isEmployer]);
 
   const handleSelectPlan = (plan: PlanCard) => {
     localStorage.setItem('essprout_selected_plan', plan.code);
+    localStorage.setItem('essprout_selected_billing_cycle', billingCycle);
     if (isEmployer) {
-      navigate('/employer/register');
+      navigate(`/employer/register?plan=${encodeURIComponent(plan.code)}&billing=${billingCycle}`);
     } else if (plan.code === 'candidate_premium') {
       navigate('/subscriptions');
     } else {
@@ -180,8 +236,37 @@ export default function PlanSelectionPage() {
           </p>
         </div>
 
+        {isEmployer && (
+          <div className="mt-7 flex justify-center">
+            <div className="inline-flex rounded-full border border-[#E2E6E3] bg-white p-1 shadow-sm">
+              <button
+                type="button"
+                onClick={() => setBillingCycle('monthly')}
+                className={`rounded-full px-5 py-2 text-xs font-semibold transition ${
+                  billingCycle === 'monthly'
+                    ? 'bg-[#079B55] text-white'
+                    : 'text-[#5C6460] hover:text-[#151515]'
+                }`}
+              >
+                Monthly
+              </button>
+              <button
+                type="button"
+                onClick={() => setBillingCycle('yearly')}
+                className={`rounded-full px-5 py-2 text-xs font-semibold transition ${
+                  billingCycle === 'yearly'
+                    ? 'bg-[#079B55] text-white'
+                    : 'text-[#5C6460] hover:text-[#151515]'
+                }`}
+              >
+                Yearly
+              </button>
+            </div>
+          </div>
+        )}
+
         <div
-          className={`mt-10 grid gap-6 ${
+          className={`mt-8 grid gap-6 ${
             isEmployer ? 'md:grid-cols-3' : 'mx-auto max-w-4xl md:grid-cols-2'
           }`}
         >
@@ -207,9 +292,19 @@ export default function PlanSelectionPage() {
 
                 <div className="mt-5 border-y border-[#E2E6E3] py-4">
                   <p className="font-sans text-3xl font-bold text-[#151515]">
-                    {plan.priceINR === 0 && !isEmployer ? '₹0' : plan.priceINR > 0 ? formatINR(plan.priceINR) : 'Custom'}
+                    {formatINR(
+                      isEmployer && billingCycle === 'yearly' && (plan.priceYearlyINR ?? 0) > 0
+                        ? plan.priceYearlyINR!
+                        : plan.priceINR
+                    )}
                   </p>
-                  <p className="mt-0.5 text-xs text-[#5C6460]">{plan.billingLabel}</p>
+                  <p className="mt-0.5 text-xs text-[#5C6460]">
+                    {isEmployer
+                      ? billingCycle === 'yearly'
+                        ? 'per year'
+                        : 'per month'
+                      : plan.billingLabel}
+                  </p>
                 </div>
 
                 <ul className="mt-5 space-y-2.5">
@@ -225,11 +320,7 @@ export default function PlanSelectionPage() {
               <button
                 type="button"
                 onClick={() => handleSelectPlan(plan)}
-                className={`mt-7 w-full rounded-xl px-4 py-3 text-xs font-semibold transition ${
-                  plan.recommended
-                    ? 'bg-[#079B55] text-white hover:bg-[#056B3C]'
-                    : 'border border-[#079B55] bg-white text-[#079B55] hover:bg-[#079B55] hover:text-white'
-                }`}
+                className="mt-7 w-full rounded-xl bg-[#079B55] px-4 py-3 text-xs font-semibold text-white transition hover:bg-[#056B3C]"
               >
                 {plan.buttonLabel}
               </button>

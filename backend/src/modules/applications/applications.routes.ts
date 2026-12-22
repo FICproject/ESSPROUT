@@ -6,6 +6,7 @@ import { ApplicationModel } from '../../database/models/Application.js';
 import { CompanyModel } from '../../database/models/Company.js';
 import { JobModel } from '../../database/models/Job.js';
 import { CandidateProfile } from '../../database/models/CandidateProfile.js';
+import { UserModel } from '../../database/models/User.js';
 import { dispatchNotification } from '../../services/notification.service.js';
 import {
   authenticate,
@@ -75,8 +76,35 @@ applicationsRouter.post(
       }
 
       const profile = await CandidateProfile.findOne({ userId: req.user!.id }).lean();
+      const randomCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+      const applicationCode = `ESS-${new Date().getFullYear()}-${randomCode}`;
+      const bodyExtras = req.body as {
+        resumeFileName?: string;
+        applicantSnapshot?: {
+          fullName?: string;
+          email?: string;
+          phone?: string;
+          dateOfBirth?: string;
+          gender?: string;
+          currentLocation?: string;
+          highestQualification?: string;
+          college?: string;
+          yearOfPassing?: string;
+          experienceLevel?: 'fresher' | 'experienced';
+          currentCompany?: string;
+        };
+        additionalDetails?: {
+          expectedSalary?: string;
+          noticePeriod?: string;
+          currentCompany?: string;
+          relevantExperience?: string;
+          technicalSkills?: string;
+          interestReason?: string;
+        };
+      };
 
       const application = await ApplicationModel.create({
+        applicationCode,
         jobId: job._id,
         candidateId: req.user!.id,
         companyId: job.companyId,
@@ -85,6 +113,9 @@ applicationsRouter.post(
         status: 'applied',
         coverNote: parsed.coverNote,
         resumeKey: parsed.resumeKey ?? profile?.resumeS3Key,
+        resumeFileName: bodyExtras.resumeFileName,
+        applicantSnapshot: bodyExtras.applicantSnapshot,
+        additionalDetails: bodyExtras.additionalDetails,
         questionAnswers: parsed.questionAnswers,
         applicationConsent: parsed.applicationConsent,
         history: [
@@ -101,10 +132,37 @@ applicationsRouter.post(
         userId: req.user!.id,
         eventKey: 'APPLICATION_SUBMITTED',
         title: 'Application Submitted',
-        message: `Your free application for ${job.title} has been submitted.`,
+        message: `Your free application (${applicationCode}) for ${job.title} has been submitted.`,
         type: 'application',
         link: '/dashboard',
       });
+
+      // Notify company HR / owner team
+      try {
+        const hrUsers = await UserModel.find({
+          companyId: job.companyId,
+          role: {
+            $in: ['company_owner', 'employer_hr', 'recruitment_manager', 'hr_head', 'hr_operations_manager'],
+          },
+          isActive: true,
+        })
+          .select('_id')
+          .lean();
+        await Promise.all(
+          hrUsers.map((hr) =>
+            dispatchNotification({
+              userId: hr._id.toString(),
+              eventKey: 'NEW_APPLICATION_RECEIVED',
+              title: 'New Application Received',
+              message: `${bodyExtras.applicantSnapshot?.fullName || 'A candidate'} applied for ${job.title} (${applicationCode}).`,
+              type: 'application',
+              link: '/applications',
+            })
+          )
+        );
+      } catch {
+        // Non-blocking notification fanout
+      }
 
       await recordAuditLog({
         actorId: req.user!.id,

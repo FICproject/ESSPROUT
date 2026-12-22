@@ -22,6 +22,7 @@ import { paymentsRouter } from './modules/payments/payments.routes.js';
 import { notificationsRouter } from './modules/notifications/notifications.routes.js';
 import { reportsRouter } from './modules/reports/reports.routes.js';
 import { adminRouter } from './modules/admin/admin.routes.js';
+import { siteContentRouter } from './modules/site-content/site-content.routes.js';
 import { errorHandler } from './middleware/error.middleware.js';
 
 export function createApp() {
@@ -71,6 +72,7 @@ export function createApp() {
   app.use(`${API_PREFIX}/notifications`, notificationsRouter);
   app.use(`${API_PREFIX}/reports`, reportsRouter);
   app.use(`${API_PREFIX}/admin`, adminRouter);
+  app.use(`${API_PREFIX}/site-content`, siteContentRouter);
 
   app.use(errorHandler);
   return app;

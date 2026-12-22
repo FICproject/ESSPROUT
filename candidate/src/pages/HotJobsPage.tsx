@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Flame, MapPin, Briefcase } from 'lucide-react';
+import { Flame, MapPin, Briefcase, Building2 } from 'lucide-react';
 import { formatINR } from '@essprout/utils';
 import type { JobSummary } from '@essprout/types';
 import { candidateApi, getStoredUser } from '../lib/api';
@@ -29,12 +29,12 @@ export default function HotJobsPage() {
             <span className="text-lg font-bold tracking-tight">ESSPROUT</span>
           </Link>
           <nav className="hidden items-center gap-7 text-sm font-medium text-[#151515] md:flex">
-            <Link to="/" className="hover:text-[#079B55]">Home</Link>
+            {!user && <Link to="/" className="hover:text-[#079B55]">Home</Link>}
             <Link to="/jobs" className="hover:text-[#079B55]">Find Jobs</Link>
             <Link to="/companies" className="hover:text-[#079B55]">Companies</Link>
             <Link to="/hot-jobs" className="font-semibold text-[#079B55]">Hot Jobs</Link>
             <Link to="/subscriptions" className="hover:text-[#079B55]">Premium</Link>
-            <Link to="/#about" className="hover:text-[#079B55]">About Us</Link>
+            <Link to="/about" className="hover:text-[#079B55]">About Us</Link>
           </nav>
           <div className="flex items-center gap-4 text-sm">
             {user ? (
@@ -63,8 +63,8 @@ export default function HotJobsPage() {
 
         <div className="mt-6">
           {loading ? (
-            <div className="grid gap-4 md:grid-cols-2">
-              {[1, 2, 3, 4].map((i) => (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[1, 2, 3, 4, 5, 6].map((i) => (
                 <div key={i} className="h-44 animate-pulse rounded-2xl border border-[#E2E6E3] bg-white p-6" />
               ))}
             </div>
@@ -81,21 +81,38 @@ export default function HotJobsPage() {
               </Link>
             </div>
           ) : (
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {jobs.map((job) => {
                 const companyName =
                   typeof job.companyId === 'object' && job.companyId?.name
                     ? job.companyId.name
                     : job.companyName || 'Verified Employer';
+                const logoUrl =
+                  typeof job.companyId === 'object' && job.companyId !== null
+                    ? (job.companyId as { logoUrl?: string }).logoUrl
+                    : undefined;
                 return (
                   <div key={job._id} className="flex flex-col justify-between rounded-2xl border border-[#E2E6E3] bg-white p-6">
                     <div>
                       <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <span className="text-xs font-medium text-[#5C6460]">{companyName}</span>
-                          <h2 className="mt-0.5 text-lg font-semibold text-[#151515]">{job.title}</h2>
+                        <div className="flex items-start gap-3">
+                          <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-white">
+                            {logoUrl ? (
+                              <img
+                                src={logoUrl}
+                                alt={companyName}
+                                className="h-full w-full object-contain p-1"
+                              />
+                            ) : (
+                              <Building2 className="h-5 w-5 text-[#079B55]" />
+                            )}
+                          </div>
+                          <div>
+                            <span className="text-xs font-medium text-[#5C6460]">{companyName}</span>
+                            <h2 className="mt-0.5 text-lg font-semibold text-[#151515]">{job.title}</h2>
+                          </div>
                         </div>
-                        <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-semibold text-[#92400E]">
+                        <span className="shrink-0 rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-semibold text-[#92400E]">
                           Hot Job
                         </span>
                       </div>

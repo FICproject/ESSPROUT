@@ -24,7 +24,8 @@ import { JOB_CATEGORIES } from '@essprout/constants';
 import type { JobSummary } from '@essprout/types';
 import { RoleSelectionModal } from '../components/RoleSelectionModal';
 import { HotJobsModal } from '../components/HotJobsModal';
-import { candidateApi, getSession } from '../lib/api';
+import RotatingHeadline from '../components/RotatingHeadline';
+import { candidateApi, getSession, getStoredUser } from '../lib/api';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
 
@@ -34,6 +35,7 @@ const HERO_IMAGES = [
 
 export default function LandingPage() {
   const navigate = useNavigate();
+  const user = getStoredUser();
   const [showRoleModal, setShowRoleModal] = useState<boolean>(() => {
     const existingRole = localStorage.getItem('essprout_entry_role');
     const session = getSession();
@@ -43,11 +45,16 @@ export default function LandingPage() {
   const [hotJobsLoading, setHotJobsLoading] = useState(true);
   const [hotJobsError, setHotJobsError] = useState<string | null>(null);
   const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({});
+  const [siteContent, setSiteContent] = useState<Record<string, any>>({});
 
   useEffect(() => {
     candidateApi
       .get('/jobs/category-counts')
       .then((res) => setCategoryCounts(res.data?.data ?? {}))
+      .catch(() => {});
+    candidateApi
+      .get('/site-content')
+      .then((res) => setSiteContent(res.data?.data ?? {}))
       .catch(() => {});
   }, []);
   const [premiumActive, setPremiumActive] = useState(false);
@@ -192,7 +199,7 @@ export default function LandingPage() {
           </Link>
 
           <nav className="hidden items-center gap-8 text-sm font-medium text-[#5C6460] md:flex">
-            <Link to="/" className="text-[#151515] hover:text-[#079B55]">Home</Link>
+            {!user && <Link to="/" className="font-semibold text-[#079B55]">Home</Link>}
             <Link to="/jobs" className="hover:text-[#079B55]">Find Jobs</Link>
             <Link to="/companies" className="hover:text-[#079B55]">Companies</Link>
             <Link to="/hot-jobs" className="hover:text-[#079B55]">Hot Jobs</Link>
@@ -203,15 +210,26 @@ export default function LandingPage() {
           </nav>
 
           <div className="flex items-center gap-4">
-            <Link to="/login" className="text-sm font-medium text-[#151515] hover:text-[#079B55]">
-              Login
-            </Link>
-            <Link
-              to="/register"
-              className="rounded-full bg-[#079B55] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#056B3C]"
-            >
-              Register
-            </Link>
+            {user ? (
+              <Link
+                to="/dashboard"
+                className="rounded-full bg-[#079B55] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#056B3C]"
+              >
+                Dashboard
+              </Link>
+            ) : (
+              <>
+                <Link to="/login" className="text-sm font-medium text-[#151515] hover:text-[#079B55]">
+                  Login
+                </Link>
+                <Link
+                  to="/register"
+                  className="rounded-full bg-[#079B55] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#056B3C]"
+                >
+                  Register
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -240,15 +258,12 @@ export default function LandingPage() {
 
         <div className="relative z-10 mx-auto max-w-5xl px-6 text-center">
           <p className="text-xs font-semibold tracking-wide text-[#5C6460]">
-            India-First Recruitment &amp; Career Ecosystem
+            {siteContent.heroBadge || 'India-First Recruitment & Career Ecosystem'}
           </p>
-          <h1 className="mt-4 font-serif text-5xl font-bold leading-[1.1] tracking-tight text-[#151515] sm:text-6xl">
-            Find Your <span className="text-[#079B55]">Dream Job.</span>
-            <br />
-            Build Your Future.
-          </h1>
+          <RotatingHeadline headlines={siteContent.heroHeadlines} />
           <p className="mx-auto mt-5 max-w-xl text-base text-[#5C6460]">
-            A platform where you can discover verified opportunities, track applications, and grow your career without any hassle.
+            {siteContent.heroSubtitle ||
+              'A platform where you can discover verified opportunities, track applications, and grow your career without any hassle.'}
           </p>
 
           {/* Pill Search Bar */}
@@ -302,10 +317,10 @@ export default function LandingPage() {
         <div className="mx-auto max-w-6xl px-6">
           <div className="text-center">
             <span className="inline-block rounded-full bg-[#E6F5ED] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#056B3C]">
-              Trusted Employers
+              {siteContent.topCompaniesBadge || 'Trusted Employers'}
             </span>
             <h2 className="mt-3 font-serif text-3xl font-bold text-[#151515]">
-              Top Hiring Companies
+              {siteContent.topCompaniesTitle || 'Top Hiring Companies'}
             </h2>
           </div>
         </div>
@@ -325,22 +340,21 @@ export default function LandingPage() {
           `}</style>
         <div className="mt-10 w-full overflow-hidden">
           <div className="animate-marquee gap-4">
-            {[
-              { name: 'Google', logo: 'https://www.google.com/s2/favicons?domain=google.com&sz=64' },
-              { name: 'Microsoft', logo: 'https://www.google.com/s2/favicons?domain=microsoft.com&sz=64' },
-              { name: 'Amazon', logo: 'https://www.google.com/s2/favicons?domain=amazon.com&sz=64' },
-              { name: 'TCS', logo: 'https://www.google.com/s2/favicons?domain=tcs.com&sz=64' },
-              { name: 'Infosys', logo: 'https://cdn.simpleicons.org/infosys' },
-              { name: 'Accenture', logo: 'https://www.google.com/s2/favicons?domain=accenture.com&sz=64' },
-              { name: 'Wipro', logo: 'https://www.google.com/s2/favicons?domain=wipro.com&sz=64' },
-              { name: 'Google', logo: 'https://www.google.com/s2/favicons?domain=google.com&sz=64' },
-              { name: 'Microsoft', logo: 'https://www.google.com/s2/favicons?domain=microsoft.com&sz=64' },
-              { name: 'Amazon', logo: 'https://www.google.com/s2/favicons?domain=amazon.com&sz=64' },
-              { name: 'TCS', logo: 'https://www.google.com/s2/favicons?domain=tcs.com&sz=64' },
-              { name: 'Infosys', logo: 'https://cdn.simpleicons.org/infosys' },
-              { name: 'Accenture', logo: 'https://www.google.com/s2/favicons?domain=accenture.com&sz=64' },
-              { name: 'Wipro', logo: 'https://www.google.com/s2/favicons?domain=wipro.com&sz=64' },
-            ].map((company, idx) => (
+            {(() => {
+              const baseCompanies =
+                Array.isArray(siteContent.topCompanies) && siteContent.topCompanies.length > 0
+                  ? siteContent.topCompanies
+                  : [
+                      { name: 'Google', logo: 'https://www.google.com/s2/favicons?domain=google.com&sz=64' },
+                      { name: 'Microsoft', logo: 'https://www.google.com/s2/favicons?domain=microsoft.com&sz=64' },
+                      { name: 'Amazon', logo: 'https://www.google.com/s2/favicons?domain=amazon.com&sz=64' },
+                      { name: 'TCS', logo: 'https://www.google.com/s2/favicons?domain=tcs.com&sz=64' },
+                      { name: 'Infosys', logo: 'https://cdn.simpleicons.org/infosys' },
+                      { name: 'Accenture', logo: 'https://www.google.com/s2/favicons?domain=accenture.com&sz=64' },
+                      { name: 'Wipro', logo: 'https://www.google.com/s2/favicons?domain=wipro.com&sz=64' },
+                    ];
+              return [...baseCompanies, ...baseCompanies];
+            })().map((company: { name: string; logo: string }, idx: number) => (
               <div
                 key={`${company.name}-${idx}`}
                 className="flex w-44 shrink-0 flex-col items-center justify-center gap-2.5 rounded-2xl border border-[#E2E6E3] bg-[#F7F8F6] px-4 py-5 text-sm font-semibold text-[#151515] transition hover:border-[#079B55] hover:bg-white"
@@ -358,14 +372,14 @@ export default function LandingPage() {
       </section>
 
       {/* Featured & Hot Jobs */}
-      <section className="bg-white py-20">
+      <section className="bg-gray-100 py-20">
         <div className="mx-auto max-w-6xl px-6">
           <div className="relative text-center">
             <span className="inline-block rounded-full bg-[#E6F5ED] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#056B3C]">
-              Hot &amp; Featured
+              {siteContent.featuredJobsBadge || 'Hot & Featured'}
             </span>
             <h2 className="mt-3 font-serif text-4xl font-bold text-[#151515]">
-              Featured &amp; Hot Jobs
+              {siteContent.featuredJobsTitle || 'Featured & Hot Jobs'}
             </h2>
             <Link
               to="/jobs"

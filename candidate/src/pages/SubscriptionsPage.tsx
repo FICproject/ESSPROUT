@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatINR } from '@essprout/utils';
 import { candidateApi, getStoredUser } from '../lib/api';
+import { openRazorpayCheckout } from '../lib/razorpay';
 
 interface CatalogItem {
   code?: string;
@@ -50,22 +51,76 @@ export default function SubscriptionsPage() {
       return;
     }
     try {
-      const idempotencyKey = `${user.id}-${purpose}-${serviceType || 'prem'}-${Date.now()}`;
-      const { data: orderRes } = await candidateApi.post('/payments/create-order', {
-        purpose,
-        amountINR,
-        serviceType,
-        termsAccepted,
-        idempotencyKey,
-      });
-      const orderId = orderRes?.data?.razorpayOrderId;
-      if (orderId) {
-        setStatusMsg(
-          `Order ${orderId} created for ${formatINR(amountINR)}. Complete Razorpay checkout to activate.`
-        );
+      const { data: cfgRes } = await candidateApi.get('/payments/razorpay/config');
+      const keyId = cfgRes?.data?.keyId;
+      if (!cfgRes?.data?.configured || !keyId) {
+        setStatusMsg('Razorpay is not configured yet in backend/.env.');
+        return;
       }
-    } catch {
-      setStatusMsg('Could not initiate payment order.');
+
+      const idempotencyKey = `${user.id}-${purpose}-${serviceType || 'prem'}-${Date.now()}`;
+      const [localOrderRes, rzpOrderRes] = await Promise.all([
+        candidateApi.post('/payments/create-order', {
+          purpose,
+          amountINR,
+          serviceType,
+          termsAccepted,
+          idempotencyKey,
+        }),
+        candidateApi.post('/payments/razorpay/order', {
+          amountINR,
+          receipt: idempotencyKey.slice(0, 40),
+          notes: { purpose, serviceType: serviceType || '' },
+        }),
+      ]);
+
+      const rzpOrder = rzpOrderRes?.data?.data;
+      const localPayment = localOrderRes?.data?.data;
+      if (!rzpOrder?.id) {
+        setStatusMsg('Could not create Razorpay order.');
+        return;
+      }
+
+      await openRazorpayCheckout({
+        keyId,
+        orderId: rzpOrder.id,
+        amountPaise: rzpOrder.amount || Math.round(amountINR * 100),
+        description:
+          purpose === 'candidate_premium'
+            ? 'ESSPROUT Candidate Premium'
+            : `Career Service: ${serviceType || 'Service'}`,
+        prefill: {
+          name: user.fullName,
+          email: user.email,
+        },
+        onSuccess: async (resp) => {
+          try {
+            await candidateApi.post('/payments/verify', {
+              razorpayOrderId: resp.razorpay_order_id,
+              razorpayPaymentId: resp.razorpay_payment_id,
+              razorpaySignature: resp.razorpay_signature,
+              paymentId: localPayment?._id,
+            });
+            setStatusMsg(`Payment successful! ID: ${resp.razorpay_payment_id}`);
+            const meRes = await candidateApi.get('/payments/me').catch(() => null);
+            setOrders(meRes?.data?.data?.serviceOrders ?? []);
+          } catch {
+            setStatusMsg(
+              `Payment received (${resp.razorpay_payment_id}), but verification failed. Please contact support.`
+            );
+          }
+        },
+        onDismiss: () => {
+          setStatusMsg('Payment cancelled.');
+        },
+      });
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data
+          ?.message ||
+        (err as { message?: string })?.message ||
+        'Could not initiate payment order.';
+      setStatusMsg(msg);
     }
   }
 
@@ -80,7 +135,7 @@ export default function SubscriptionsPage() {
             <span className="text-lg font-bold tracking-tight">ESSPROUT</span>
           </Link>
           <nav className="hidden items-center gap-7 text-sm font-medium text-[#151515] md:flex">
-            <Link to="/" className="hover:text-[#079B55]">Home</Link>
+            {!user && <Link to="/" className="hover:text-[#079B55]">Home</Link>}
             <Link to="/jobs" className="hover:text-[#079B55]">Find Jobs</Link>
             <Link to="/companies" className="hover:text-[#079B55]">Companies</Link>
             <Link to="/hot-jobs" className="hover:text-[#079B55]">Hot Jobs</Link>

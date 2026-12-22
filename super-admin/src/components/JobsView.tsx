@@ -21,6 +21,15 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
   const [packages, setPackages] = useState<any[]>([]);
   const [pkgForm, setPkgForm] = useState({ name: '', durationDays: 7, priceINR: 499 });
 
+  useEffect(() => {
+    if (!feedback && !error) return;
+    const timer = setTimeout(() => {
+      setFeedback('');
+      setError('');
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [feedback, error]);
+
   const loadPackages = () => {
     if (!hotOnly) return;
     adminApi

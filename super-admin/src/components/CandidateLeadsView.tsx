@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import * as XLSX from 'xlsx';
 import { adminApi } from '../lib/api';
 
 interface LeadRow {
@@ -71,6 +72,12 @@ export function CandidateLeadsView() {
     load();
   }, []);
 
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = setTimeout(() => setFeedback(''), 5000);
+    return () => clearTimeout(timer);
+  }, [feedback]);
+
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -107,13 +114,171 @@ export function CandidateLeadsView() {
     }
   };
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const parseCsvLine = (line: string): string[] => {
+    const result: string[] = [];
+    let current = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i += 1) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          current += '"';
+          i += 1;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === ',' && !inQuotes) {
+        result.push(current.trim());
+        current = '';
+      } else {
+        current += ch;
+      }
+    }
+    result.push(current.trim());
+    return result;
+  };
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setError('');
+    setFeedback('');
+
     const ext = file.name.split('.').pop()?.toLowerCase();
     const source = ext === 'xlsx' || ext === 'xls' || ext === 'csv' ? 'excel' : ext === 'pdf' ? 'pdf' : 'resume';
     setForm((prev) => ({ ...prev, source, resumeName: file.name }));
-    setFeedback(`Attached "${file.name}". Review or enter candidate details below and click Add Lead.`);
+
+    if (ext === 'csv' || ext === 'xlsx' || ext === 'xls') {
+      try {
+        let rows: Array<Record<string, unknown>> = [];
+        if (ext === 'csv') {
+          const text = await file.text();
+          const wb = XLSX.read(text, { type: 'string' });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: '' });
+        } else {
+          const buffer = await file.arrayBuffer();
+          const wb = XLSX.read(buffer, { type: 'array' });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: '' });
+        }
+
+        if (rows.length === 0) {
+          setError(`"${file.name}" does not contain any candidate rows.`);
+          e.target.value = '';
+          return;
+        }
+
+        const getVal = (row: Record<string, unknown>, keys: string[]) => {
+          for (const [k, v] of Object.entries(row)) {
+            const norm = k.toLowerCase().replace(/[^a-z0-9]/g, '');
+            if (keys.includes(norm) && v !== undefined && v !== null && String(v).trim() !== '') {
+              return String(v).trim();
+            }
+          }
+          return '';
+        };
+
+        let added = 0;
+        let skipped = 0;
+        let failed = 0;
+        let lastError = '';
+
+        for (let idx = 0; idx < rows.length; idx += 1) {
+          const row = rows[idx];
+          const rawCandidate = getVal(row, ['fullname', 'name', 'candidate', 'candidatename', 'studentname', 'applicantname']);
+          let email = getVal(row, ['email', 'emailid', 'emailaddress', 'mail', 'mailid']);
+          let phone = getVal(row, ['phone', 'phoneno', 'phonenumber', 'mobile', 'mobileno', 'mobilenumber', 'contact', 'contactno', 'contactnumber', 'whatsapp']);
+
+          // If email/phone are embedded inside Candidate cell, extract them
+          if (!email && rawCandidate) {
+            const emailMatch = rawCandidate.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+            if (emailMatch) email = emailMatch[0];
+          }
+          if (!phone && rawCandidate) {
+            const phoneMatch = rawCandidate.match(/(\+?\d[\d\s-]{8,14}\d)/);
+            if (phoneMatch) phone = phoneMatch[0].replace(/\s+/g, '');
+          }
+
+          let fullName = rawCandidate;
+          if (fullName) {
+            fullName = fullName
+              .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '')
+              .replace(/(\+?\d[\d\s-]{8,14}\d)/g, '')
+              .replace(/[•|,\-–—]+/g, ' ')
+              .replace(/\s+/g, ' ')
+              .trim();
+          }
+
+          if (!fullName) {
+            failed += 1;
+            if (!lastError) {
+              const found = Object.keys(row).filter(Boolean).join(', ');
+              lastError = `Missing candidate name. Found columns: ${found}`;
+            }
+            continue;
+          }
+
+          if (!email) {
+            const slug = fullName.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '') || 'candidate';
+            email = `${slug}.${idx + 1}@lead.essprout.local`;
+          }
+          if (!phone || phone.length < 6) {
+            phone = '0000000000';
+          }
+
+          const skillsRaw = getVal(row, ['skills', 'skill', 'keyskills', 'technicalskills', 'skillset']);
+          const expRaw = getVal(row, ['experience', 'experienceyears', 'exp', 'years', 'totalexperience', 'expyrs']);
+          const rawSource = getVal(row, ['source']).toLowerCase();
+          const source: 'excel' | 'pdf' | 'resume' | 'manual' =
+            rawSource === 'pdf' ? 'pdf' : rawSource === 'resume' ? 'resume' : rawSource === 'manual' ? 'manual' : 'excel';
+
+          const payload = {
+            fullName,
+            email,
+            phone,
+            qualification: getVal(row, ['qualification', 'education', 'degree', 'highestqualification']) || 'Graduate',
+            skills: skillsRaw ? skillsRaw.split(/[;|,]/).map((s) => s.trim()).filter(Boolean) : [],
+            experienceYears: Number.parseFloat(expRaw) || 0,
+            category: getVal(row, ['category', 'domain', 'department', 'role', 'jobrole']) || 'IT & Software',
+            location: getVal(row, ['location', 'city', 'address', 'currentlocation', 'preferredlocation']) || 'Bengaluru',
+            source,
+            resumeName: file.name,
+          };
+
+          try {
+            await adminApi.post('/admin/leads', payload);
+            added += 1;
+          } catch (err: any) {
+            if (err?.response?.status === 409) {
+              skipped += 1;
+            } else {
+              failed += 1;
+              if (!lastError) {
+                lastError = err?.response?.data?.message || err?.message || 'Request failed';
+              }
+            }
+          }
+        }
+
+        const parts = [`Uploaded "${file.name}": ${added} added`];
+        if (skipped > 0) parts.push(`${skipped} duplicate(s) skipped`);
+        if (failed > 0) parts.push(`${failed} invalid/failed`);
+        if (added === 0 && lastError) {
+          setError(`${parts.join(', ')}. Reason: ${lastError}`);
+        } else {
+          setFeedback(`${parts.join(', ')}.`);
+        }
+        load();
+      } catch (err: any) {
+        setError(err?.message || `Failed to read "${file.name}".`);
+      } finally {
+        e.target.value = '';
+      }
+      return;
+    }
+
+    setFeedback(`Attached "${file.name}". Automatic bulk import supports .xlsx, .xls, and .csv files — for PDF/DOC resumes, enter candidate details above and click + Add Lead.`);
   };
 
   const handleToggle = async (lead: LeadRow) => {
@@ -136,16 +301,13 @@ export function CandidateLeadsView() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 max-w-full space-y-6">
       <div>
         <h1 className="font-serif text-3xl font-bold text-[#151515]">Candidate Leads Management</h1>
         <p className="mt-1 text-sm text-[#5C6460]">
           Upload candidate leads from Excel, PDF, or resumes and manage access for subscribed employers.
         </p>
       </div>
-
-      {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">{error}</div>}
-      {feedback && <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] px-4 py-3 text-xs text-[#056B3C]">{feedback}</div>}
 
       {analytics && (
         <div className="grid gap-3 sm:grid-cols-4 lg:grid-cols-8">
@@ -174,9 +336,11 @@ export function CandidateLeadsView() {
             type="file"
             accept=".xlsx,.xls,.csv,.pdf,.doc,.docx"
             onChange={handleFileSelect}
-            className="text-xs text-[#5C6460]"
+            className="max-w-full text-xs text-[#5C6460] file:mr-2 file:cursor-pointer file:rounded-lg file:border file:border-[#E2E6E3] file:bg-[#F7F8F6] file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-[#151515] hover:file:bg-[#E6F5ED]"
           />
         </div>
+        {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700">{error}</div>}
+        {feedback && <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] px-4 py-2.5 text-xs text-[#056B3C]">{feedback}</div>}
         <div className="grid gap-3 sm:grid-cols-4">
           <input required placeholder="Full Name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
           <input required type="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
@@ -194,7 +358,7 @@ export function CandidateLeadsView() {
         </div>
       </form>
 
-      <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-4">
+      <div className="min-w-0 max-w-full rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-4">
         <div className="flex flex-wrap items-center gap-3">
           <input
             type="text"
@@ -241,7 +405,10 @@ export function CandidateLeadsView() {
                     <td className="px-3 py-2 text-xs">{l.qualification} ({l.experienceYears} yrs)</td>
                     <td className="px-3 py-2 text-xs text-[#5C6460]">{(l.skills ?? []).join(', ') || '—'}</td>
                     <td className="px-3 py-2 text-xs">{l.location}</td>
-                    <td className="px-3 py-2 text-xs uppercase">{l.source}</td>
+                    <td className="px-3 py-2 text-xs">
+                      <span className="uppercase">{l.source}</span>
+                      {l.resumeName && <p className="text-[11px] text-[#5C6460] truncate max-w-[140px]" title={l.resumeName}>{l.resumeName}</p>}
+                    </td>
                     <td className="px-3 py-2 text-xs capitalize">
                       <span
                         className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${

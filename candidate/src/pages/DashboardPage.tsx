@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { formatDate, formatDateTimeIST, formatINR } from '@essprout/utils';
 import { candidateApi, clearSession, getStoredUser } from '../lib/api';
 
@@ -39,9 +39,14 @@ interface ApplicationItem {
 
 export default function DashboardPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const user = getStoredUser();
 
-  const [tab, setTab] = useState<'profile' | 'recommended' | 'applications' | 'saved' | 'interviews' | 'offers' | 'notifications' | 'support' | 'privacy'>('profile');
+  const initialTab = searchParams.get('tab');
+  const validTabs = ['profile', 'recommended', 'applications', 'saved', 'interviews', 'offers', 'notifications', 'support', 'privacy'];
+  const [tab, setTab] = useState<'profile' | 'recommended' | 'applications' | 'saved' | 'interviews' | 'offers' | 'notifications' | 'support' | 'privacy'>(
+    (initialTab && validTabs.includes(initialTab) ? initialTab : 'profile') as 'profile'
+  );
   const [recommendedJobs, setRecommendedJobs] = useState<Array<{ _id: string; title: string; location: string; jobType: string; companyId?: { name: string } }>>([]);
   const [profile, setProfile] = useState<CandidateProfileData | null>(null);
   const [applications, setApplications] = useState<ApplicationItem[]>([]);

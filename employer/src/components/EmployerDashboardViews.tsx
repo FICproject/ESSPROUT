@@ -387,6 +387,18 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
     }
   };
 
+  const [editingBranch, setEditingBranch] = useState<any | null>(null);
+  const [editBranchForm, setEditBranchForm] = useState({ name: '', code: '', location: '' });
+
+  useEffect(() => {
+    if (!feedback && !error) return;
+    const timer = setTimeout(() => {
+      setFeedback('');
+      setError('');
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [feedback, error]);
+
   const handleAssignManager = async (branchId: string, hrManagerId: string) => {
     if (!hrManagerId) return;
     setError('');
@@ -397,6 +409,47 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
       load();
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Failed to assign HR Manager.');
+    }
+  };
+
+  const handleToggleBranchStatus = async (branch: any) => {
+    setError('');
+    setFeedback('');
+    try {
+      const nextActive = branch.isActive === false;
+      await employerApi.patch(`/companies/branches/${branch._id}`, { isActive: nextActive });
+      setFeedback(`Branch "${branch.name}" ${nextActive ? 'activated' : 'suspended'}.`);
+      load();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to update branch status.');
+    }
+  };
+
+  const handleDeleteBranch = async (branch: any) => {
+    if (!window.confirm(`Delete branch "${branch.name}" (${branch.code})?`)) return;
+    setError('');
+    setFeedback('');
+    try {
+      await employerApi.delete(`/companies/branches/${branch._id}`);
+      setFeedback(`Branch "${branch.name}" deleted.`);
+      load();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to delete branch.');
+    }
+  };
+
+  const handleSaveEditBranch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingBranch) return;
+    setError('');
+    setFeedback('');
+    try {
+      await employerApi.patch(`/companies/branches/${editingBranch._id}`, editBranchForm);
+      setFeedback(`Branch "${editBranchForm.name}" updated.`);
+      setEditingBranch(null);
+      load();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to update branch.');
     }
   };
 
@@ -485,13 +538,15 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
                 <th className="px-3 py-2">Branch</th>
                 <th className="px-3 py-2">Code</th>
                 <th className="px-3 py-2">Location</th>
+                <th className="px-3 py-2">Status</th>
                 <th className="px-3 py-2">Assigned HR Manager</th>
+                <th className="px-3 py-2 text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
               {branches.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-3 py-4 text-xs text-[#5C6460]">No branches created yet.</td>
+                  <td colSpan={6} className="px-3 py-4 text-xs text-[#5C6460]">No branches created yet.</td>
                 </tr>
               ) : (
                 branches.map((b) => (
@@ -499,6 +554,17 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
                     <td className="px-3 py-2 font-medium">{b.name}</td>
                     <td className="px-3 py-2 font-mono text-xs">{b.code}</td>
                     <td className="px-3 py-2 text-xs text-[#5C6460]">{b.location}</td>
+                    <td className="px-3 py-2 text-xs">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          b.isActive === false
+                            ? 'bg-red-50 text-red-700'
+                            : 'bg-[#E6F5ED] text-[#056B3C]'
+                        }`}
+                      >
+                        {b.isActive === false ? 'Suspended' : 'Active'}
+                      </span>
+                    </td>
                     <td className="px-3 py-2 text-xs">
                       <select
                         value={b.hrManagerId?._id ?? b.hrManagerId ?? ''}
@@ -513,12 +579,112 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
                         ))}
                       </select>
                     </td>
+                    <td className="px-3 py-2 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingBranch(b);
+                            setEditBranchForm({
+                              name: b.name || '',
+                              code: b.code || '',
+                              location: b.location || '',
+                            });
+                          }}
+                          className="rounded-lg border border-[#E2E6E3] px-2.5 py-1 text-[11px] font-semibold text-[#151515] hover:border-[#079B55] hover:text-[#079B55]"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleBranchStatus(b)}
+                          className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
+                            b.isActive === false
+                              ? 'border-[#079B55]/40 text-[#056B3C] hover:bg-[#E6F5ED]'
+                              : 'border-amber-300 text-amber-800 hover:bg-amber-50'
+                          }`}
+                        >
+                          {b.isActive === false ? 'Activate' : 'Suspend'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteBranch(b)}
+                          className="rounded-lg border border-red-200 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))
               )}
             </tbody>
           </table>
         </div>
+        </div>
+      )}
+
+      {editingBranch && isCompanyOwner && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-[#E2E6E3] bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif text-xl font-bold text-[#151515]">Edit Branch</h2>
+              <button
+                type="button"
+                onClick={() => setEditingBranch(null)}
+                className="text-xs font-semibold text-[#5C6460]"
+              >
+                Close
+              </button>
+            </div>
+            <form onSubmit={handleSaveEditBranch} className="mt-4 space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#151515]">Branch Name</label>
+                <input
+                  type="text"
+                  required
+                  value={editBranchForm.name}
+                  onChange={(e) => setEditBranchForm((p) => ({ ...p, name: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm focus:border-[#079B55] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#151515]">Branch Code</label>
+                <input
+                  type="text"
+                  required
+                  value={editBranchForm.code}
+                  onChange={(e) => setEditBranchForm((p) => ({ ...p, code: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm focus:border-[#079B55] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#151515]">Location</label>
+                <input
+                  type="text"
+                  required
+                  value={editBranchForm.location}
+                  onChange={(e) => setEditBranchForm((p) => ({ ...p, location: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm focus:border-[#079B55] focus:outline-none"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingBranch(null)}
+                  className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-xs font-semibold text-[#5C6460]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white hover:bg-[#056B3C]"
+                >
+                  Save Changes
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 
@@ -633,7 +799,10 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
             </tr>
           </thead>
           <tbody>
-            {users.map((u) => (
+            {(isCompanyOwner
+              ? users
+              : users.filter((u) => u.role !== 'recruitment_manager')
+            ).map((u) => (
               <tr key={u._id} className="border-b border-[#E2E6E3] last:border-0">
                 <td className="px-3 py-2 font-medium">{u.fullName}</td>
                 <td className="px-3 py-2 text-xs text-[#5C6460]">{u.email}</td>

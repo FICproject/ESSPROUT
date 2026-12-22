@@ -16,6 +16,8 @@ import { UsersView } from './components/UsersView';
 import { EmployersView } from './components/EmployersView';
 import { JobsView } from './components/JobsView';
 import { CandidateLeadsView } from './components/CandidateLeadsView';
+import { CandidatesManagementView } from './components/CandidatesManagementView';
+import { BannersView } from './components/BannersView';
 import { RecruitmentCrmView } from './components/RecruitmentCrmView';
 import {
   AuditLogsView,
@@ -36,11 +38,12 @@ interface SidebarItem {
 
 const SIDEBAR_MODULES: SidebarItem[] = [
   { id: 'dashboard', name: 'Dashboard', path: '/', permission: PERMISSIONS.MANAGE_PLATFORM },
-  { id: 'users', name: 'User Management', path: '/users', permission: PERMISSIONS.MANAGE_PLATFORM },
   { id: 'companies', name: 'Employer Management', path: '/company-onboarding', permission: PERMISSIONS.APPROVE_COMPANIES },
   { id: 'jobs', name: 'Job Management', path: '/job-management', permission: PERMISSIONS.APPROVE_JOBS },
   { id: 'hot-jobs', name: 'Hot Jobs', path: '/hot-jobs', permission: PERMISSIONS.APPROVE_JOBS },
   { id: 'leads', name: 'Candidate Leads', path: '/leads', permission: PERMISSIONS.MANAGE_PLATFORM },
+  { id: 'candidates', name: 'Candidates Management', path: '/candidates', permission: PERMISSIONS.MANAGE_PLATFORM },
+  { id: 'banners', name: 'Banners', path: '/banners', permission: PERMISSIONS.MANAGE_PLATFORM },
   { id: 'finance', name: 'Finance & Plans', path: '/finance', permission: PERMISSIONS.MANAGE_PAYMENTS },
   { id: 'notifications', name: 'Notifications', path: '/notifications', permission: PERMISSIONS.MANAGE_PLATFORM },
   { id: 'reports', name: 'Reports & Analytics', path: '/reports', permission: PERMISSIONS.VIEW_AUDIT_LOGS },
@@ -255,12 +258,14 @@ function AdminLayout({
 
   return (
     <div className="flex min-h-screen bg-[#F7F8F6] text-[#151515]">
-      <aside className="hidden w-64 shrink-0 flex-col justify-between bg-[#0F262A] p-5 text-white md:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col justify-between overflow-y-auto bg-[#A6101E] p-5 text-[#F6E8DA] md:flex">
         <div>
-          <Link to="/" className="flex items-center gap-2.5 px-2 text-lg font-bold text-white">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#079B55] text-xs font-bold text-white">
-              E
-            </span>
+          <Link to="/" className="flex items-center gap-2.5 px-2 text-lg font-bold text-[#F6E8DA]">
+            <img
+              src="/essprout-logo.jpg"
+              alt="Essprout Admin Logo"
+              className="h-9 w-9 shrink-0 rounded-lg bg-white object-contain p-0.5"
+            />
             Essprout Admin
           </Link>
           <nav className="mt-7 space-y-1">
@@ -272,8 +277,8 @@ function AdminLayout({
                   to={item.path}
                   className={`block rounded-lg px-3 py-2 text-sm font-medium transition ${
                     active
-                      ? 'bg-[#079B55] text-white'
-                      : 'text-white/75 hover:bg-white/10 hover:text-white'
+                      ? 'bg-[#EED8C3] text-[#7A0C16]'
+                      : 'text-[#F6E8DA]/90 hover:bg-[#EED8C3]/15 hover:text-[#F6E8DA]'
                   }`}
                 >
                   {item.name}
@@ -283,19 +288,19 @@ function AdminLayout({
           </nav>
         </div>
 
-        <div className="mt-6 border-t border-white/10 pt-4">
+        <div className="mt-6 border-t border-[#EED8C3]/25 pt-4">
           <div className="flex items-center gap-2.5 px-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#079B55]/25 text-xs font-bold text-[#4ADE80]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#EED8C3]/25 text-xs font-bold text-[#F6E8DA]">
               {user.role === 'super_admin' ? 'SA' : 'AD'}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-white">{user.fullName}</p>
-              <p className="truncate text-[11px] text-white/60">{user.email}</p>
+              <p className="truncate text-xs font-semibold text-[#F6E8DA]">{user.fullName}</p>
+              <p className="truncate text-[11px] text-[#F6E8DA]/70">{user.email}</p>
             </div>
           </div>
           <button
             onClick={onLogout}
-            className="mt-3 w-full rounded-lg border border-white/15 px-3 py-2 text-left text-xs font-medium text-white/80 hover:bg-white/10 hover:text-white"
+            className="mt-3 w-full rounded-lg border border-[#EED8C3]/30 px-3 py-2 text-left text-xs font-medium text-[#F6E8DA]/90 hover:bg-[#EED8C3]/15 hover:text-[#F6E8DA]"
           >
             Logout
           </button>
@@ -454,6 +459,22 @@ function SuperAdminApp() {
             element={
               <PermissionGuard user={user} permission={PERMISSIONS.VIEW_AUDIT_LOGS}>
                 <AuditLogsView />
+              </PermissionGuard>
+            }
+          />
+          <Route
+            path="/candidates"
+            element={
+              <PermissionGuard user={user} permission={PERMISSIONS.MANAGE_PLATFORM}>
+                <CandidatesManagementView />
+              </PermissionGuard>
+            }
+          />
+          <Route
+            path="/banners"
+            element={
+              <PermissionGuard user={user} permission={PERMISSIONS.MANAGE_PLATFORM}>
+                <BannersView />
               </PermissionGuard>
             }
           />

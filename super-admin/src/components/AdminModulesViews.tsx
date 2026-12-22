@@ -101,6 +101,15 @@ export function FinanceView() {
   const [services, setServices] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
   const [svcForm, setSvcForm] = useState({ code: '', title: '', description: '', priceINR: 999 });
+  const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
+  const [planForm, setPlanForm] = useState({
+    code: '',
+    name: '',
+    audience: 'employer' as 'employer' | 'candidate',
+    priceMonthlyINR: 999,
+    priceYearlyINR: 9999,
+    featuresText: '',
+  });
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
 
@@ -131,6 +140,60 @@ export function FinanceView() {
   const togglePlan = async (plan: any) => {
     await adminApi.patch(`/admin/plans/${plan._id}`, { isActive: !plan.isActive });
     load();
+  };
+
+  const startEditPlan = (plan: any) => {
+    setEditingPlanId(plan._id);
+    setPlanForm({
+      code: plan.code || '',
+      name: plan.name || '',
+      audience: plan.audience || 'employer',
+      priceMonthlyINR: Number(plan.priceMonthlyINR ?? 0),
+      priceYearlyINR: Number(plan.priceYearlyINR ?? 0),
+      featuresText: Array.isArray(plan.features) ? plan.features.join('\n') : '',
+    });
+  };
+
+  const resetPlanForm = () => {
+    setEditingPlanId(null);
+    setPlanForm({
+      code: '',
+      name: '',
+      audience: 'employer',
+      priceMonthlyINR: 999,
+      priceYearlyINR: 9999,
+      featuresText: '',
+    });
+  };
+
+  const savePlan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    const features = planForm.featuresText
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const payload = {
+      code: planForm.code.trim(),
+      name: planForm.name.trim(),
+      audience: planForm.audience,
+      priceMonthlyINR: Number(planForm.priceMonthlyINR),
+      priceYearlyINR: Number(planForm.priceYearlyINR),
+      features,
+    };
+    try {
+      if (editingPlanId) {
+        await adminApi.patch(`/admin/plans/${editingPlanId}`, payload);
+        setFeedback(`Plan "${payload.name}" updated.`);
+      } else {
+        await adminApi.post('/admin/plans', payload);
+        setFeedback(`Plan "${payload.name}" created.`);
+      }
+      resetPlanForm();
+      load();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Could not save subscription plan.');
+    }
   };
 
   const createService = async (e: React.FormEvent) => {
@@ -270,15 +333,90 @@ export function FinanceView() {
             ))}
           </div>
         </div>
-        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
+        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 lg:col-span-2">
           <h2 className="font-serif text-lg font-bold">Subscription Plans ({plans.length}) &amp; Payments ({payments.length})</h2>
-          <div className="mt-3 space-y-2 text-xs">
-            {plans.map((p) => (
-              <div key={p._id} className="flex items-center justify-between border-b border-[#E2E6E3] pb-1.5">
-                <span>{p.name} ({p.audience}) — {formatINR(p.priceMonthlyINR)}/mo</span>
-                <button onClick={() => togglePlan(p)} className="rounded border border-[#E2E6E3] px-2 py-0.5">
-                  {p.isActive ? 'Deactivate' : 'Activate'}
+          <p className="mt-1 text-xs text-[#5C6460]">
+            Set plan pricing and features here. Active plans sync live to the public Plan Selection page.
+          </p>
+
+          <form onSubmit={savePlan} className="mt-4 grid gap-3 rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-4 sm:grid-cols-2 lg:grid-cols-5">
+            <input
+              required
+              placeholder="Code (e.g. employer_job_posting)"
+              value={planForm.code}
+              onChange={(e) => setPlanForm({ ...planForm, code: e.target.value })}
+              className="rounded-xl border border-[#E2E6E3] bg-white px-3 py-2 text-xs"
+            />
+            <input
+              required
+              placeholder="Plan Name"
+              value={planForm.name}
+              onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })}
+              className="rounded-xl border border-[#E2E6E3] bg-white px-3 py-2 text-xs"
+            />
+            <select
+              value={planForm.audience}
+              onChange={(e) => setPlanForm({ ...planForm, audience: e.target.value as 'employer' | 'candidate' })}
+              className="rounded-xl border border-[#E2E6E3] bg-white px-3 py-2 text-xs"
+            >
+              <option value="employer">Employer</option>
+              <option value="candidate">Candidate</option>
+            </select>
+            <input
+              required
+              type="number"
+              min={0}
+              placeholder="Monthly ₹"
+              value={planForm.priceMonthlyINR}
+              onChange={(e) => setPlanForm({ ...planForm, priceMonthlyINR: Number(e.target.value) })}
+              className="rounded-xl border border-[#E2E6E3] bg-white px-3 py-2 text-xs"
+            />
+            <input
+              required
+              type="number"
+              min={0}
+              placeholder="Yearly ₹"
+              value={planForm.priceYearlyINR}
+              onChange={(e) => setPlanForm({ ...planForm, priceYearlyINR: Number(e.target.value) })}
+              className="rounded-xl border border-[#E2E6E3] bg-white px-3 py-2 text-xs"
+            />
+            <textarea
+              rows={3}
+              placeholder="Plan features (one per line)"
+              value={planForm.featuresText}
+              onChange={(e) => setPlanForm({ ...planForm, featuresText: e.target.value })}
+              className="rounded-xl border border-[#E2E6E3] bg-white px-3 py-2 text-xs sm:col-span-2 lg:col-span-4"
+            />
+            <div className="flex flex-col justify-end gap-2">
+              <button type="submit" className="rounded-xl bg-[#079B55] px-3 py-2 text-xs font-semibold text-white">
+                {editingPlanId ? 'Update Plan' : '+ Add Plan'}
+              </button>
+              {editingPlanId && (
+                <button type="button" onClick={resetPlanForm} className="rounded-xl border border-[#E2E6E3] bg-white px-3 py-1.5 text-xs">
+                  Cancel
                 </button>
+              )}
+            </div>
+          </form>
+
+          <div className="mt-4 space-y-2 text-xs">
+            {plans.map((p) => (
+              <div key={p._id} className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E6E3] pb-2">
+                <div>
+                  <span className="font-semibold text-[#151515]">{p.name}</span>{' '}
+                  <span className="text-[#5C6460]">({p.code} • {p.audience}) — {formatINR(p.priceMonthlyINR)}/mo • {formatINR(p.priceYearlyINR)}/yr</span>
+                  {Array.isArray(p.features) && p.features.length > 0 && (
+                    <p className="mt-0.5 text-[11px] text-[#5C6460]">{p.features.length} feature(s)</p>
+                  )}
+                </div>
+                <div className="flex gap-1.5">
+                  <button onClick={() => startEditPlan(p)} className="rounded border border-[#079B55] px-2 py-0.5 text-[#079B55]">
+                    Edit
+                  </button>
+                  <button onClick={() => togglePlan(p)} className="rounded border border-[#E2E6E3] px-2 py-0.5">
+                    {p.isActive ? 'Deactivate' : 'Activate'}
+                  </button>
+                </div>
               </div>
             ))}
           </div>

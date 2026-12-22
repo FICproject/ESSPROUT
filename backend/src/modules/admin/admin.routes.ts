@@ -9,6 +9,7 @@ import type { UserRole } from '@essprout/types';
 import { UserModel } from '../../database/models/User.js';
 import { RoleModel, SessionModel, UserRoleModel } from '../../database/models/Identity.js';
 import { CompanyModel } from '../../database/models/Company.js';
+import { CompanyBranchModel } from '../../database/models/CompanyBranch.js';
 import { CandidateProfile } from '../../database/models/CandidateProfile.js';
 import { DuplicateFlagModel } from '../../database/models/DuplicateFlag.js';
 import { JobModel } from '../../database/models/Job.js';
@@ -680,7 +681,35 @@ adminRouter.get('/companies', async (req, res, next) => {
       .populate('ownerId', 'fullName email phone')
       .sort({ createdAt: -1 })
       .lean();
-    res.json({ success: true, message: 'All companies fetched', data: companies });
+
+    const enriched = await Promise.all(
+      companies.map(async (c) => {
+        const [hrManagersCount, hrEmployeesCount, jobsCount, selectedCount] = await Promise.all([
+          UserModel.countDocuments({
+            companyId: c._id,
+            role: 'recruitment_manager',
+            isDeleted: false,
+          }),
+          UserModel.countDocuments({
+            companyId: c._id,
+            role: 'employer_hr',
+            isDeleted: false,
+          }),
+          JobModel.countDocuments({ companyId: c._id, isDeleted: false }),
+          ApplicationModel.countDocuments({ companyId: c._id, status: 'selected' }),
+        ]);
+        return {
+          ...c,
+          hrManagersCount,
+          hrEmployeesCount,
+          hrCount: hrManagersCount + hrEmployeesCount,
+          jobsCount,
+          selectedCount,
+        };
+      })
+    );
+
+    res.json({ success: true, message: 'All companies fetched', data: enriched });
   } catch (err) {
     next(err);
   }
@@ -705,10 +734,57 @@ adminRouter.get('/companies/:id/verification', async (req, res, next) => {
       .sort({ createdAt: -1 })
       .lean();
 
+    const rawJobs = await JobModel.find({ companyId: company._id, isDeleted: false })
+      .populate('createdBy', 'fullName email')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const branches = await CompanyBranchModel.find({ companyId: company._id })
+      .select('name code location isActive')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const jobs = await Promise.all(
+      rawJobs.map(async (j) => {
+        const [appliedCount, shortlistedCount, selectedCount, joinedCount, rejectedCount] =
+          await Promise.all([
+            ApplicationModel.countDocuments({ jobId: j._id }),
+            ApplicationModel.countDocuments({ jobId: j._id, status: 'shortlisted' }),
+            ApplicationModel.countDocuments({ jobId: j._id, status: 'selected' }),
+            ApplicationModel.countDocuments({ jobId: j._id, status: 'joined' }),
+            ApplicationModel.countDocuments({ jobId: j._id, status: 'rejected' }),
+          ]);
+        return {
+          _id: j._id,
+          title: j.title,
+          location: j.location,
+          jobType: j.jobType,
+          status: j.status,
+          postedBy:
+            j.createdBy && typeof j.createdBy === 'object' && 'fullName' in j.createdBy
+              ? (j.createdBy as { fullName: string }).fullName
+              : 'HR Team',
+          appliedCount,
+          shortlistedCount,
+          selectedCount,
+          joinedCount,
+          rejectedCount,
+        };
+      })
+    );
+
+    const summary = {
+      branchesCount: branches.length,
+      jobsCount: jobs.length,
+      totalApplied: jobs.reduce((s, j) => s + j.appliedCount, 0),
+      totalSelected: jobs.reduce((s, j) => s + j.selectedCount, 0),
+      totalJoined: jobs.reduce((s, j) => s + j.joinedCount, 0),
+    };
+
     res.json({
       success: true,
       message: 'Company verification details fetched',
-      data: { company, signedDocuments, authorisedUsers },
+      data: { company, signedDocuments, authorisedUsers, branches, jobs, summary },
     });
   } catch (err) {
     next(err);

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { formatINR } from '@essprout/utils';
+import { JOB_CATEGORIES } from '@essprout/constants';
 import { employerApi } from '../lib/api';
 
 const STEPS = [
@@ -234,7 +235,21 @@ export function VacancyWizardModal({
           {step === 0 && (
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Job Title *"><input required placeholder="e.g. Senior React Developer" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" /></Field>
-              <Field label="Job Category *"><input required placeholder="e.g. Engineering" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" /></Field>
+              <Field label="Job Category *">
+                <select
+                  required
+                  value={form.category}
+                  onChange={(e) => setForm({ ...form, category: e.target.value })}
+                  className="w-full rounded-xl border border-[#E2E6E3] bg-white px-3 py-2 text-sm focus:border-[#079B55] focus:outline-none"
+                >
+                  <option value="">Select category...</option>
+                  {JOB_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </Field>
               <Field label="Department"><input placeholder="e.g. Technology" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" /></Field>
               <Field label="Number of Openings *"><input type="number" min={1} value={form.vacancies} onChange={(e) => setForm({ ...form, vacancies: Number(e.target.value) })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" /></Field>
               <Field label="Employment Type *">

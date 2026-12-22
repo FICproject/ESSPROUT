@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { Search, MapPin, Bookmark, Briefcase, CheckCircle2, Share2 } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Search, MapPin, Bookmark, Briefcase, CheckCircle2, Share2, Building2, Clock, Calendar } from 'lucide-react';
 import { JOB_CATEGORIES, JOB_TYPES } from '@essprout/constants';
 import { formatINR, formatDate } from '@essprout/utils';
 import type { JobSummary } from '@essprout/types';
 import { candidateApi, getStoredUser } from '../lib/api';
+import JobApplicationModal from '../components/JobApplicationModal';
 
 export default function JobsPage() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [locations, setLocations] = useState<string[]>([]);
@@ -183,10 +185,12 @@ export default function JobsPage() {
             <span className="text-lg font-bold">ESSPROUT</span>
           </Link>
           <nav className="hidden items-center gap-7 text-sm font-medium text-[#151515] md:flex">
-            <Link to="/" className="hover:text-[#079B55]">
-              Home
-            </Link>
-            <Link to="/jobs" className="hover:text-[#079B55]">
+            {!user && (
+              <Link to="/" className="hover:text-[#079B55]">
+                Home
+              </Link>
+            )}
+            <Link to="/jobs" className="font-semibold text-[#079B55]">
               Find Jobs
             </Link>
             <Link to="/companies" className="hover:text-[#079B55]">
@@ -198,7 +202,7 @@ export default function JobsPage() {
             <Link to="/subscriptions" className="hover:text-[#079B55]">
               Premium
             </Link>
-            <Link to="/#about" className="hover:text-[#079B55]">
+            <Link to="/about" className="hover:text-[#079B55]">
               About Us
             </Link>
           </nav>
@@ -316,8 +320,8 @@ export default function JobsPage() {
 
         <div className="mt-6">
           {loading ? (
-            <div className="grid gap-4 md:grid-cols-2">
-              {[1, 2, 3, 4].map((i) => (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[1, 2, 3, 4, 5, 6].map((i) => (
                 <div
                   key={i}
                   className="h-40 animate-pulse rounded-2xl border border-[#E2E6E3] bg-white p-6"
@@ -337,7 +341,7 @@ export default function JobsPage() {
               </p>
             </div>
           ) : (
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {jobs.map((job) => {
                 const companyName =
                   typeof job.companyId === 'object' && job.companyId?.name
@@ -348,36 +352,81 @@ export default function JobsPage() {
                 const isApplied = appliedIds.has(job._id);
                 const isSaved = savedIds.has(job._id);
 
+                const isHot = job.classification === 'hot';
+                const logoUrl =
+                  typeof job.companyId === 'object' && job.companyId !== null
+                    ? (job.companyId as { logoUrl?: string }).logoUrl
+                    : undefined;
+
                 return (
                   <div
                     key={job._id}
-                    className="flex flex-col justify-between rounded-2xl border border-[#E2E6E3] bg-white p-6"
+                    className={`flex flex-col justify-between rounded-2xl border p-5 transition ${
+                      isHot
+                        ? 'border-[#FF8A2B] bg-gradient-to-br from-[#FFF4E8] via-[#FFF9F2] to-[#FFEAD4] shadow-[0_6px_24px_-10px_rgba(255,106,0,0.35)]'
+                        : 'border-[#E2E6E3] bg-white hover:border-[#079B55]/40 hover:shadow-sm'
+                    }`}
                   >
                     <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <span className="text-xs font-medium text-[#5C6460]">
-                            {companyName}
-                            {branchLabel ? ` • ${branchLabel}` : ''}
-                          </span>
-                          <h2 className="mt-0.5 text-lg font-semibold text-[#151515]">
-                            {job.title}
-                          </h2>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div
+                            className={`flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white ${
+                              isHot ? 'border-[#F3C9A3]' : 'border-[#E2E6E3]'
+                            }`}
+                          >
+                            {logoUrl ? (
+                              <img
+                                src={logoUrl}
+                                alt={companyName}
+                                className="h-full w-full object-contain p-1"
+                              />
+                            ) : (
+                              <Building2
+                                className={`h-5 w-5 ${isHot ? 'text-[#FF6A00]' : 'text-[#079B55]'}`}
+                              />
+                            )}
+                          </div>
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <span
+                              className={`truncate text-sm font-medium ${
+                                isHot ? 'text-[#7A5C43]' : 'text-[#5C6460]'
+                              }`}
+                            >
+                              {companyName}
+                              {branchLabel ? ` • ${branchLabel}` : ''}
+                            </span>
+                            <svg
+                              viewBox="0 0 20 20"
+                              className="h-4 w-4 shrink-0 fill-[#2563EB]"
+                              aria-label="Verified employer"
+                            >
+                              <path d="M10 1.5l2.1 1.7 2.7-.2.9 2.6 2.3 1.5-.6 2.6 1 2.5-2.1 1.7-.2 2.7-2.6.9-1.5 2.3-2.6-.6L7 18.5l-1.7-2.1-2.7.2-.9-2.6-2.3-1.5.6-2.6-1-2.5 2.1-1.7.2-2.7 2.6-.9L5.4 1.2 8 1.8 10 1.5zm3.7 6.8a.75.75 0 00-1.1-1.06L9.1 10.9 7.4 9.2a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.08-.02l4.03-4.19z" />
+                            </svg>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          {job.classification === 'hot' && (
-                            <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-semibold text-[#92400E]">
-                              Hot Job
+                        <div className="flex shrink-0 items-center gap-2">
+                          {isHot && (
+                            <span
+                              title="Hot Job"
+                              aria-label="Hot Job"
+                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-[#FF6A00] to-[#FF8A00] text-white shadow-sm"
+                            >
+                              <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 fill-white" aria-hidden="true">
+                                <path d="M12.5 2.2c.4 2.4-.6 4.2-1.8 5.6-.7.8-1.4 1.5-1.7 2.5-.6-.6-.9-1.5-.8-2.5C6.2 9.2 5 11.4 5 13.8 5 17.8 8.1 21 12 21s7-3.2 7-7.2c0-4.3-2.9-7.9-6.5-11.6z" />
+                              </svg>
                             </span>
                           )}
                           <button
                             type="button"
                             onClick={() => toggleSave(job._id)}
                             title={isSaved ? 'Remove bookmark' : 'Save job'}
-                            className={`rounded-lg border p-1.5 ${
+                            className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
                               isSaved
-                                ? 'border-[#079B55] bg-[#E6F5ED] text-[#079B55]'
-                                : 'border-[#E2E6E3] text-[#5C6460]'
+                                ? 'bg-[#E6F5ED] text-[#079B55]'
+                                : isHot
+                                ? 'bg-white/70 text-[#7A5C43] hover:bg-white'
+                                : 'bg-[#F4F5F4] text-[#5C6460] hover:bg-[#E9ECEA]'
                             }`}
                           >
                             <Bookmark className="h-4 w-4" />
@@ -385,23 +434,43 @@ export default function JobsPage() {
                         </div>
                       </div>
 
-                      <p className="mt-2 text-xs text-[#5C6460]">
-                        {job.location} • {job.jobType} • {job.workMode} • Exp:{' '}
-                        {job.experienceMin ?? 0}–{job.experienceMax ?? 5} yrs
-                      </p>
+                      <h2 className="mt-3 text-lg font-bold text-[#151515]">
+                        {job.title}
+                      </h2>
+
+                      <div className={`mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs ${isHot ? 'text-[#5E4A3A]' : 'text-[#5C6460]'}`}>
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="h-3.5 w-3.5 opacity-75" />
+                          {job.location}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="h-3.5 w-3.5 opacity-75" />
+                          {job.jobType}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Briefcase className="h-3.5 w-3.5 opacity-75" />
+                          Exp: {job.experienceMin ?? 0}–{job.experienceMax ?? 5} yrs
+                        </span>
+                      </div>
+
                       {(job.salaryMin || job.salaryMax) && (
-                        <p className="mt-1 text-xs font-semibold text-[#056B3C]">
+                        <p className={`mt-2.5 text-sm font-bold ${isHot ? 'text-[#079B55]' : 'text-[#079B55]'}`}>
                           {job.salaryMin ? formatINR(job.salaryMin) : ''}
                           {job.salaryMin && job.salaryMax ? ' – ' : ''}
                           {job.salaryMax ? formatINR(job.salaryMax) : ''} / year
                         </p>
                       )}
+
                       {job.skills && job.skills.length > 0 && (
                         <div className="mt-3 flex flex-wrap gap-1.5">
                           {job.skills.slice(0, 5).map((s) => (
                             <span
                               key={s}
-                              className="rounded-md bg-[#F7F8F6] px-2 py-0.5 text-[11px] text-[#5C6460]"
+                              className={`rounded-lg px-2.5 py-1 text-[11px] font-medium ${
+                                isHot
+                                  ? 'bg-[#FCE8D5] text-[#4A3728]'
+                                  : 'bg-[#EAF7F0] text-[#1F5E3B]'
+                              }`}
                             >
                               {s}
                             </span>
@@ -410,30 +479,49 @@ export default function JobsPage() {
                       )}
                     </div>
 
-                    <div className="mt-5 flex items-center justify-between border-t border-[#E2E6E3] pt-4">
+                    <div
+                      className={`mt-5 flex items-center justify-between border-t pt-3.5 ${
+                        isHot ? 'border-[#F5D3B3]' : 'border-[#E2E6E3]'
+                      }`}
+                    >
                       <div className="flex items-center gap-3">
-                        <span className="text-[11px] text-[#5C6460]">
+                        <span className={`inline-flex items-center gap-1 text-[11px] ${isHot ? 'text-[#6E5644]' : 'text-[#5C6460]'}`}>
+                          <Calendar className="h-3.5 w-3.5 opacity-75" />
                           Posted {formatDate(job.createdAt)}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleShare(job._id, job.title)}
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#5C6460] hover:text-[#079B55]"
+                          className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                            isHot
+                              ? 'text-[#6E5644] hover:text-[#FF6A00]'
+                              : 'text-[#5C6460] hover:text-[#079B55]'
+                          }`}
                         >
                           <Share2 className="h-3 w-3" /> Share
                         </button>
                       </div>
                       {isApplied ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F5ED] px-3 py-1.5 text-xs font-semibold text-[#056B3C]">
+                        <span className="inline-flex items-center gap-1 rounded-xl bg-[#E6F5ED] px-3 py-1.5 text-xs font-semibold text-[#056B3C]">
                           <CheckCircle2 className="h-3.5 w-3.5" /> Applied
                         </span>
                       ) : (
                         <button
                           type="button"
-                          onClick={() => setSelectedJob(job)}
-                          className="rounded-lg bg-[#079B55] px-4 py-2 text-xs font-semibold text-white hover:bg-[#056B3C]"
+                          onClick={() => {
+                            if (!user) {
+                              navigate(`/login?redirect=${encodeURIComponent(`/jobs?apply=${job._id}`)}`);
+                              return;
+                            }
+                            setSelectedJob(job);
+                          }}
+                          className={`rounded-xl px-4 py-1.5 text-xs font-semibold transition ${
+                            isHot
+                              ? 'border border-[#FF6A00] bg-gradient-to-r from-[#FF6A00] to-[#FF8A00] text-white hover:from-[#E55E00] hover:to-[#E57B00]'
+                              : 'border border-[#079B55] bg-white text-[#079B55] hover:bg-[#079B55] hover:text-white'
+                          }`}
                         >
-                          View &amp; Apply Free
+                          Apply Now →
                         </button>
                       )}
                     </div>
@@ -445,59 +533,14 @@ export default function JobsPage() {
         </div>
 
         {selectedJob && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-            <div className="w-full max-w-lg rounded-2xl border border-[#E2E6E3] bg-white p-6">
-              <div className="flex items-start justify-between">
-                <div>
-                  <h2 className="font-serif text-xl font-bold">{selectedJob.title}</h2>
-                  <p className="text-xs text-[#5C6460]">
-                    {selectedJob.location} • {selectedJob.jobType} • {selectedJob.workMode}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedJob(null)}
-                  className="text-xs font-semibold text-[#5C6460]"
-                >
-                  Close
-                </button>
-              </div>
-              <p className="mt-4 text-sm text-[#151515]">
-                {selectedJob.description || 'Verified opening on ESSPROUT.'}
-              </p>
-              <textarea
-                rows={3}
-                value={coverNote}
-                onChange={(e) => setCoverNote(e.target.value)}
-                placeholder="Optional cover note to the hiring team..."
-                className="mt-4 w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
-              />
-              <label className="mt-3 flex items-center gap-2 text-xs text-[#5C6460]">
-                <input
-                  type="checkbox"
-                  checked={applyConsent}
-                  onChange={(e) => setApplyConsent(e.target.checked)}
-                />
-                I consent to share my profile and resume with this employer for this application.
-              </label>
-              <div className="mt-5 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSelectedJob(null)}
-                  className="rounded-lg border border-[#E2E6E3] px-4 py-2 text-xs font-semibold"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleApply(selectedJob._id, applyConsent, coverNote)}
-                  className="rounded-lg bg-[#079B55] px-5 py-2 text-xs font-semibold text-white"
-                >
-                  Submit Free Application
-                </button>
-              </div>
-            </div>
-          </div>
+          <JobApplicationModal
+            job={selectedJob}
+            onClose={() => setSelectedJob(null)}
+            onSubmitted={(jobId, applicationCode) => {
+              setAppliedIds((prev) => new Set(prev).add(jobId));
+              setFeedback(`Application submitted! Reference ID: ${applicationCode}`);
+            }}
+          />
         )}
       </main>
     </div>

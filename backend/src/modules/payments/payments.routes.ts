@@ -20,6 +20,14 @@ import {
 } from '../../database/models/Subscription.js';
 import { env } from '../../config/env.js';
 import {
+  createCloudinaryUploadSignature,
+  isCloudinaryConfigured,
+} from '../../services/cloudinary.service.js';
+import {
+  createRazorpayOrder,
+  isRazorpayConfigured,
+} from '../../services/razorpay.service.js';
+import {
   authenticate,
   authorizeRoles,
   requirePermission,
@@ -29,6 +37,86 @@ import type { RequestWithId } from '../../middleware/requestId.middleware.js';
 import { recordAuditLog } from '../../services/audit.service.js';
 
 export const paymentsRouter = Router();
+
+paymentsRouter.get('/plans', async (req, res, next) => {
+  try {
+    const audience = req.query.audience;
+    const filter: Record<string, unknown> = { isActive: true };
+    if (audience === 'candidate' || audience === 'employer') {
+      filter.audience = audience;
+    }
+    const items = await SubscriptionPlan.find(filter).sort({ priceMonthlyINR: 1 }).lean();
+    res.json({
+      success: true,
+      message: 'Subscription plans fetched',
+      data: items,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+paymentsRouter.get('/razorpay/config', (_req, res) => {
+  res.json({
+    success: true,
+    message: 'Razorpay configuration status',
+    data: {
+      configured: isRazorpayConfigured(),
+      keyId: env.RAZORPAY_KEY_ID || null,
+    },
+  });
+});
+
+paymentsRouter.post('/razorpay/order', authenticate, async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const parsed = z
+      .object({
+        amountINR: z.number().positive(),
+        receipt: z.string().min(1).max(40).optional(),
+        notes: z.record(z.string()).optional(),
+      })
+      .parse(req.body);
+
+    const receipt = parsed.receipt || `rcpt_${Date.now()}`;
+    const order = await createRazorpayOrder({
+      amountINR: parsed.amountINR,
+      receipt,
+      notes: {
+        userId: req.user!.id,
+        ...(parsed.notes ?? {}),
+      },
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Razorpay order created',
+      data: order,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+paymentsRouter.get('/cloudinary/signature', authenticate, (req, res, next) => {
+  try {
+    if (!isCloudinaryConfigured()) {
+      res.status(503).json({
+        success: false,
+        message: 'Cloudinary is not configured in backend/.env',
+      });
+      return;
+    }
+    const folder = typeof req.query.folder === 'string' ? req.query.folder : undefined;
+    const data = createCloudinaryUploadSignature(folder);
+    res.json({
+      success: true,
+      message: 'Cloudinary upload signature generated',
+      data,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
 
 paymentsRouter.get('/career-services/catalog', async (req, res, next) => {
   try {
