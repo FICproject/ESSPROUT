@@ -41,10 +41,10 @@ export function HrStaffDashboardView() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Link to="/internal/sourcing" className="rounded-xl bg-[#3C1053] px-4 py-2 text-xs font-semibold text-white">
+          <Link to="/internal/sourcing" className="rounded-xl bg-[#2C4364] px-4 py-2 text-xs font-semibold text-white">
             Sourcing &amp; Follow-ups
           </Link>
-          <Link to="/internal/counselling" className="rounded-xl border border-[#3C1053] px-4 py-2 text-xs font-semibold text-[#3C1053]">
+          <Link to="/internal/counselling" className="rounded-xl border border-[#2C4364] px-4 py-2 text-xs font-semibold text-[#2C4364]">
             Counselling &amp; Screening
           </Link>
         </div>
@@ -144,13 +144,13 @@ export function SourcingAndFollowupsView() {
     <div className="mx-auto max-w-6xl space-y-6">
       <h1 className="font-serif text-2xl font-bold">Candidate Sourcing &amp; Follow-ups</h1>
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
-      {feedback && <div className="rounded-xl border border-[#3C1053]/30 bg-[#F2EBF6] p-3 text-xs text-[#2A0B3B]">{feedback}</div>}
+      {feedback && <div className="rounded-xl border border-[#2C4364]/30 bg-[#EAEFF5] p-3 text-xs text-[#1F3048]">{feedback}</div>}
 
       <form onSubmit={handleCreateCandidate} className="grid gap-3 rounded-2xl border border-[#E2E6E3] bg-white p-5 sm:grid-cols-4">
         <input required placeholder="Candidate Full Name" value={newCand.fullName} onChange={(e) => setNewCand({ ...newCand, fullName: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
         <input required type="email" placeholder="Email" value={newCand.email} onChange={(e) => setNewCand({ ...newCand, email: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
         <input required placeholder="Phone (+91)" value={newCand.phone} onChange={(e) => setNewCand({ ...newCand, phone: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-        <button type="submit" className="rounded-xl bg-[#3C1053] px-4 py-2 text-xs font-semibold text-white">Source Candidate (Dup Check)</button>
+        <button type="submit" className="rounded-xl bg-[#2C4364] px-4 py-2 text-xs font-semibold text-white">Source Candidate (Dup Check)</button>
       </form>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -170,7 +170,7 @@ export function SourcingAndFollowupsView() {
             {candidates.map((c) => (
               <div key={c._id} className="flex items-center justify-between border-b border-[#E2E6E3] pb-1.5">
                 <span>{c.fullName} ({c.email})</span>
-                <button onClick={() => linkToVacancy(c._id)} className="rounded-lg border border-[#3C1053] px-2.5 py-0.5 text-[#3C1053]">Link</button>
+                <button onClick={() => linkToVacancy(c._id)} className="rounded-lg border border-[#2C4364] px-2.5 py-0.5 text-[#2C4364]">Link</button>
               </div>
             ))}
           </div>
@@ -279,7 +279,7 @@ export function CounsellingAndScreeningView() {
     <div className="mx-auto max-w-5xl space-y-6">
       <h1 className="font-serif text-2xl font-bold">Counselling, Candidate Consent, Screening &amp; Submission</h1>
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
-      {feedback && <div className="rounded-xl border border-[#3C1053]/30 bg-[#F2EBF6] p-3 text-xs text-[#2A0B3B]">{feedback}</div>}
+      {feedback && <div className="rounded-xl border border-[#2C4364]/30 bg-[#EAEFF5] p-3 text-xs text-[#1F3048]">{feedback}</div>}
 
       <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-3">
         <label className="block text-xs font-semibold">Select Candidate Submission</label>
@@ -306,7 +306,7 @@ export function CounsellingAndScreeningView() {
             <input type="checkbox" checked={consentCaptured} onChange={(e) => setConsentCaptured(e.target.checked)} />
             Explicit candidate consent captured for this vacancy/employer
           </label>
-          <button onClick={saveCounsellingAndConsent} className="rounded-xl bg-[#3C1053] px-4 py-2 font-semibold text-white">
+          <button onClick={saveCounsellingAndConsent} className="rounded-xl bg-[#2C4364] px-4 py-2 font-semibold text-white">
             Save Counselling &amp; Consent
           </button>
         </div>
@@ -320,10 +320,10 @@ export function CounsellingAndScreeningView() {
           </select>
           <textarea rows={2} value={screeningNotes} onChange={(e) => setScreeningNotes(e.target.value)} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2" />
           <div className="flex gap-2">
-            <button onClick={saveScreening} className="rounded-xl border border-[#3C1053] px-4 py-2 font-semibold text-[#3C1053]">
+            <button onClick={saveScreening} className="rounded-xl border border-[#2C4364] px-4 py-2 font-semibold text-[#2C4364]">
               Save Screening
             </button>
-            <button onClick={submitToEmployer} className="rounded-xl bg-[#3C1053] px-4 py-2 font-semibold text-white">
+            <button onClick={submitToEmployer} className="rounded-xl bg-[#2C4364] px-4 py-2 font-semibold text-white">
               Submit to Employer
             </button>
           </div>
@@ -395,12 +395,12 @@ export function AttendanceAndLeavesView() {
       <div className="flex items-center justify-between">
         <h1 className="font-serif text-2xl font-bold">Attendance &amp; Leaves</h1>
         <div className="space-x-2">
-          <button onClick={checkIn} className="rounded-xl bg-[#3C1053] px-4 py-2 text-xs font-semibold text-white">Check In</button>
-          <button onClick={checkOut} className="rounded-xl border border-[#3C1053] px-4 py-2 text-xs font-semibold text-[#3C1053]">Check Out</button>
+          <button onClick={checkIn} className="rounded-xl bg-[#2C4364] px-4 py-2 text-xs font-semibold text-white">Check In</button>
+          <button onClick={checkOut} className="rounded-xl border border-[#2C4364] px-4 py-2 text-xs font-semibold text-[#2C4364]">Check Out</button>
         </div>
       </div>
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
-      {feedback && <div className="rounded-xl border border-[#3C1053]/30 bg-[#F2EBF6] p-3 text-xs text-[#2A0B3B]">{feedback}</div>}
+      {feedback && <div className="rounded-xl border border-[#2C4364]/30 bg-[#EAEFF5] p-3 text-xs text-[#1F3048]">{feedback}</div>}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-2 text-xs">
@@ -416,7 +416,7 @@ export function AttendanceAndLeavesView() {
         <form onSubmit={applyLeave} className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-3 text-xs">
           <h2 className="font-serif text-lg font-bold">Request Leave ({leaves.length})</h2>
           <input required placeholder="Leave reason..." value={leaveReason} onChange={(e) => setLeaveReason(e.target.value)} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2" />
-          <button type="submit" className="rounded-xl bg-[#3C1053] px-4 py-2 font-semibold text-white">Apply Casual Leave (Today)</button>
+          <button type="submit" className="rounded-xl bg-[#2C4364] px-4 py-2 font-semibold text-white">Apply Casual Leave (Today)</button>
         </form>
       </div>
     </div>

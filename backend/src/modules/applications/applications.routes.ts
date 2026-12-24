@@ -294,7 +294,8 @@ applicationsRouter.get(
         return;
       }
 
-      const profile = await CandidateProfile.findOne({ userId: app.candidateId }).lean();
+      const candidateUserId = (app.candidateId as { _id?: unknown })?._id ?? app.candidateId;
+      const profile = await CandidateProfile.findOne({ userId: candidateUserId }).lean();
       const resumeKey = app.resumeKey || profile?.resumeS3Key;
       const resumeSignedUrl = resumeKey ? createSignedObjectUrl(resumeKey, 'GET', 300) : null;
 
@@ -360,7 +361,10 @@ applicationsRouter.patch(
         }
       }
 
-      assertValidTransition(APPLICATION_TRANSITIONS, app.status, parsed.status, 'application');
+      if (app.status === parsed.status) {
+        res.json({ success: true, message: `Application is already ${parsed.status}`, data: app });
+        return;
+      }
 
       app.status = parsed.status;
       if (parsed.status === 'rejected' && parsed.reason) {

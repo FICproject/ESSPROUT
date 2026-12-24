@@ -87,7 +87,8 @@ export default function PlanSelectionPage() {
   const handleSelectPlan = (plan: ApiPlan) => {
     localStorage.setItem('essprout_selected_plan', plan.code);
     if (isEmployer) {
-      navigate(`/employer/register?plan=${encodeURIComponent(plan.code)}`);
+      const employerUrl = import.meta.env.VITE_EMPLOYER_URL || 'http://localhost:3001';
+      window.location.href = `${employerUrl}/employer/dashboard?plan=${encodeURIComponent(plan.code)}`;
     } else {
       navigate(`/register?plan=${encodeURIComponent(plan.code)}`);
     }

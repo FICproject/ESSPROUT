@@ -98,7 +98,7 @@ export function EmployerSubscriptionsView({ user }: { user: { id?: string; fullN
         description: `${plan.name} (${plan.validityDays ?? 30} Days)`,
         order_id: order.id,
         prefill: { name: user.fullName, email: user.email },
-        theme: { color: '#3C1053' },
+        theme: { color: '#2C4364' },
         handler: async (resp: any) => {
           try {
             await employerApi.post('/payments/verify', {
@@ -129,7 +129,7 @@ export function EmployerSubscriptionsView({ user }: { user: { id?: string; fullN
       </div>
 
       {statusMsg && (
-        <div className="rounded-xl border border-[#3C1053]/30 bg-[#F2EBF6] px-4 py-3 text-sm text-[#2A0B3B]">
+        <div className="rounded-xl border border-[#2C4364]/30 bg-[#EAEFF5] px-4 py-3 text-sm text-[#1F3048]">
           {statusMsg}
         </div>
       )}

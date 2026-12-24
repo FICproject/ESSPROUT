@@ -10,11 +10,31 @@ export interface ICompany extends Document {
   pan?: string;
   gstin?: string;
   cinOrLlpin?: string;
+  tan?: string;
   description?: string;
   country?: string;
   state?: string;
+  district?: string;
   city?: string;
+  areaStreet?: string;
   pinCode?: string;
+  totalEmployees?: number;
+  businessCategory?: string;
+  linkedinUrl?: string;
+  socialLinks?: string;
+  contactPersonName?: string;
+  contactPersonDesignation?: string;
+  contactPersonEmail?: string;
+  contactPersonPhone?: string;
+  contactPersonAltPhone?: string;
+  coverImageUrl?: string;
+  aboutCompany?: string;
+  mission?: string;
+  vision?: string;
+  benefits?: string;
+  workplaceType?: 'Office' | 'Remote' | 'Hybrid';
+  profileStatus: 'incomplete' | 'completed';
+  profileCompletionPercent: number;
   logoUrl?: string;
   email: string;
   phone: string;
@@ -49,11 +69,36 @@ const CompanySchema = new Schema<ICompany>(
     pan: { type: String, uppercase: true, trim: true },
     gstin: { type: String, uppercase: true, trim: true },
     cinOrLlpin: { type: String, uppercase: true, trim: true },
+    tan: { type: String, uppercase: true, trim: true },
     description: { type: String, trim: true },
     country: { type: String, trim: true, default: 'India' },
     state: { type: String, trim: true },
+    district: { type: String, trim: true },
     city: { type: String, trim: true },
+    areaStreet: { type: String, trim: true },
     pinCode: { type: String, trim: true },
+    totalEmployees: { type: Number },
+    businessCategory: { type: String, trim: true },
+    linkedinUrl: { type: String, trim: true },
+    socialLinks: { type: String, trim: true },
+    contactPersonName: { type: String, trim: true },
+    contactPersonDesignation: { type: String, trim: true },
+    contactPersonEmail: { type: String, lowercase: true, trim: true },
+    contactPersonPhone: { type: String, trim: true },
+    contactPersonAltPhone: { type: String, trim: true },
+    coverImageUrl: { type: String },
+    aboutCompany: { type: String, trim: true },
+    mission: { type: String, trim: true },
+    vision: { type: String, trim: true },
+    benefits: { type: String, trim: true },
+    workplaceType: { type: String, enum: ['Office', 'Remote', 'Hybrid'] },
+    profileStatus: {
+      type: String,
+      enum: ['incomplete', 'completed'],
+      default: 'incomplete',
+      index: true,
+    },
+    profileCompletionPercent: { type: Number, default: 0, min: 0, max: 100 },
     logoUrl: { type: String },
     email: { type: String, required: true, lowercase: true, trim: true },
     phone: { type: String, required: true },

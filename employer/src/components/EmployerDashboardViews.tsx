@@ -54,7 +54,7 @@ export function EmployerDashboardView() {
           </h1>
           <p className="mt-1 text-sm text-[#5C6460]">
             Verification Status:{' '}
-            <span className="font-semibold capitalize text-[#3C1053]">
+            <span className="font-semibold capitalize text-[#2C4364]">
               {overview?.company?.verificationStatus?.replace('_', ' ') || 'pending'}
             </span>
             {' • '}Pending Invoices: {formatINR(overview?.pendingInvoicesINR ?? 0)}
@@ -62,7 +62,7 @@ export function EmployerDashboardView() {
         </div>
         <Link
           to="/employer/job-postings"
-          className="rounded-xl bg-[#3C1053] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2A0B3B]"
+          className="rounded-xl bg-[#2C4364] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1F3048]"
         >
           Manage Jobs
         </Link>
@@ -122,7 +122,7 @@ export function EmployerDashboardView() {
       <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-serif text-lg font-bold">Company Branches &amp; Recruitment Progress</h2>
-          <Link to="/employer/hr-management" className="text-xs font-semibold text-[#3C1053] hover:underline">
+          <Link to="/employer/hr-management" className="text-xs font-semibold text-[#2C4364] hover:underline">
             Manage Branches &amp; HR Managers →
           </Link>
         </div>
@@ -158,7 +158,7 @@ export function EmployerDashboardView() {
                       )}
                     </td>
                     <td className="px-3 py-2 font-medium">{b.totalVacancies ?? 0}</td>
-                    <td className="px-3 py-2 text-[#3C1053] font-medium">{b.publishedVacancies ?? 0}</td>
+                    <td className="px-3 py-2 text-[#2C4364] font-medium">{b.publishedVacancies ?? 0}</td>
                     <td className="px-3 py-2 font-medium">{b.totalApplications ?? 0}</td>
                   </tr>
                 ))}
@@ -280,7 +280,7 @@ export function CompanyProfileView({
       <div className="rounded-2xl border border-[#E2E6E3] bg-white p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-serif text-2xl font-bold">Company Profile &amp; Verification</h1>
-          <span className="rounded-full bg-[#F2EBF6] px-3 py-1 text-xs font-semibold capitalize text-[#2A0B3B]">
+          <span className="rounded-full bg-[#EAEFF5] px-3 py-1 text-xs font-semibold capitalize text-[#1F3048]">
             {company?.verificationStatus?.replace('_', ' ') || 'pending'}
           </span>
         </div>
@@ -288,7 +288,7 @@ export function CompanyProfileView({
           <p className="mt-2 text-xs text-amber-800">Admin Note: {company.verificationReason}</p>
         )}
         {error && <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
-        {feedback && <div className="mt-3 rounded-xl border border-[#3C1053]/30 bg-[#F2EBF6] p-3 text-xs text-[#2A0B3B]">{feedback}</div>}
+        {feedback && <div className="mt-3 rounded-xl border border-[#2C4364]/30 bg-[#EAEFF5] p-3 text-xs text-[#1F3048]">{feedback}</div>}
 
         <form onSubmit={handleSave} className="mt-4 grid gap-3 sm:grid-cols-2">
           <input required disabled={!isOwner} placeholder="Company Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
@@ -301,11 +301,11 @@ export function CompanyProfileView({
           <input disabled={!isOwner} placeholder="Registered Address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
           {isOwner && (
             <div className="sm:col-span-2 flex flex-wrap gap-3 pt-2">
-              <button type="submit" className="rounded-xl bg-[#3C1053] px-5 py-2 text-xs font-semibold text-white">
+              <button type="submit" className="rounded-xl bg-[#2C4364] px-5 py-2 text-xs font-semibold text-white">
                 Save Company Details
               </button>
               {company && ['docs_requested', 'rejected'].includes(company.verificationStatus) && (
-                <button type="button" onClick={handleSubmitVerification} className="rounded-xl border border-[#3C1053] px-5 py-2 text-xs font-semibold text-[#3C1053]">
+                <button type="button" onClick={handleSubmitVerification} className="rounded-xl border border-[#2C4364] px-5 py-2 text-xs font-semibold text-[#2C4364]">
                   Resubmit for Admin Verification
                 </button>
               )}
@@ -510,7 +510,7 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
             <button
               type="button"
               onClick={() => setShowBranchForm(true)}
-              className="rounded-xl bg-[#3C1053] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2A0B3B]"
+              className="rounded-xl bg-[#2C4364] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1F3048]"
             >
               + Add Branch
             </button>
@@ -518,14 +518,14 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
           <button
             type="button"
             onClick={() => setShowAddForm((prev) => !prev)}
-            className="rounded-xl bg-[#3C1053] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2A0B3B]"
+            className="rounded-xl bg-[#2C4364] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1F3048]"
           >
             {showAddForm ? 'Close' : '+ Add HR'}
           </button>
         </div>
       </div>
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
-      {feedback && <div className="rounded-xl border border-[#3C1053]/30 bg-[#F2EBF6] p-3 text-xs text-[#2A0B3B]">{feedback}</div>}
+      {feedback && <div className="rounded-xl border border-[#2C4364]/30 bg-[#EAEFF5] p-3 text-xs text-[#1F3048]">{feedback}</div>}
 
       {isCompanyOwner && (
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-4">
@@ -559,7 +559,7 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                           b.isActive === false
                             ? 'bg-red-50 text-red-700'
-                            : 'bg-[#F2EBF6] text-[#2A0B3B]'
+                            : 'bg-[#EAEFF5] text-[#1F3048]'
                         }`}
                       >
                         {b.isActive === false ? 'Suspended' : 'Active'}
@@ -591,7 +591,7 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
                               location: b.location || '',
                             });
                           }}
-                          className="rounded-lg border border-[#E2E6E3] px-2.5 py-1 text-[11px] font-semibold text-[#151515] hover:border-[#3C1053] hover:text-[#3C1053]"
+                          className="rounded-lg border border-[#E2E6E3] px-2.5 py-1 text-[11px] font-semibold text-[#151515] hover:border-[#2C4364] hover:text-[#2C4364]"
                         >
                           Edit
                         </button>
@@ -600,7 +600,7 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
                           onClick={() => handleToggleBranchStatus(b)}
                           className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
                             b.isActive === false
-                              ? 'border-[#3C1053]/40 text-[#2A0B3B] hover:bg-[#F2EBF6]'
+                              ? 'border-[#2C4364]/40 text-[#1F3048] hover:bg-[#EAEFF5]'
                               : 'border-amber-300 text-amber-800 hover:bg-amber-50'
                           }`}
                         >
@@ -645,7 +645,7 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
                   required
                   value={editBranchForm.name}
                   onChange={(e) => setEditBranchForm((p) => ({ ...p, name: e.target.value }))}
-                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm focus:border-[#3C1053] focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm focus:border-[#2C4364] focus:outline-none"
                 />
               </div>
               <div>
@@ -655,7 +655,7 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
                   required
                   value={editBranchForm.code}
                   onChange={(e) => setEditBranchForm((p) => ({ ...p, code: e.target.value }))}
-                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm focus:border-[#3C1053] focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm focus:border-[#2C4364] focus:outline-none"
                 />
               </div>
               <div>
@@ -665,7 +665,7 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
                   required
                   value={editBranchForm.location}
                   onChange={(e) => setEditBranchForm((p) => ({ ...p, location: e.target.value }))}
-                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm focus:border-[#3C1053] focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm focus:border-[#2C4364] focus:outline-none"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
@@ -678,7 +678,7 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#3C1053] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2A0B3B]"
+                  className="rounded-xl bg-[#2C4364] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1F3048]"
                 >
                   Save Changes
                 </button>
@@ -714,7 +714,7 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
                 >
                   Cancel
                 </button>
-                <button type="submit" className="rounded-xl bg-[#3C1053] px-5 py-2 text-xs font-semibold text-white hover:bg-[#2A0B3B]">
+                <button type="submit" className="rounded-xl bg-[#2C4364] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1F3048]">
                   Add Branch
                 </button>
               </div>
@@ -777,7 +777,7 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
             >
               Cancel
             </button>
-            <button type="submit" className="rounded-xl bg-[#3C1053] px-5 py-2 text-xs font-semibold text-white hover:bg-[#2A0B3B]">
+            <button type="submit" className="rounded-xl bg-[#2C4364] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1F3048]">
               Add HR
             </button>
           </div>

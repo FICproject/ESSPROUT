@@ -32,6 +32,7 @@ export default function JobsPage() {
   const [salaryMin, setSalaryMin] = useState(searchParams.get('salaryMin') || '');
   const [classification, setClassification] = useState(searchParams.get('classification') || '');
   const [selectedJob, setSelectedJob] = useState<JobSummary | null>(null);
+  const [detailJob, setDetailJob] = useState<JobSummary | null>(null);
   const [applyConsent, setApplyConsent] = useState(true);
   const [coverNote, setCoverNote] = useState('');
 
@@ -417,7 +418,8 @@ export default function JobsPage() {
                 return (
                   <div
                     key={job._id}
-                    className={`flex flex-col justify-between rounded-2xl border p-5 transition ${
+                    onClick={() => setDetailJob(job)}
+                    className={`flex max-w-xs cursor-pointer flex-col justify-between rounded-xl border p-3.5 text-xs transition ${
                       isHot
                         ? 'border-[#FF8A2B] bg-gradient-to-br from-[#FFF4E8] via-[#FFF9F2] to-[#FFEAD4] shadow-[0_6px_24px_-10px_rgba(255,106,0,0.35)]'
                         : 'border-[#E2E6E3] bg-white hover:border-[#079B55]/40 hover:shadow-sm'
@@ -597,6 +599,93 @@ export default function JobsPage() {
               setFeedback(`Application submitted! Reference ID: ${applicationCode}`);
             }}
           />
+        )}
+        {detailJob && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+            onClick={() => setDetailJob(null)}
+          >
+            <div
+              className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-[#E2E6E3] pb-3">
+                <div>
+                  <h2 className="font-serif text-xl font-bold text-[#151515]">{detailJob.title}</h2>
+                  <p className="mt-0.5 text-xs text-[#5C6460]">
+                    {typeof detailJob.companyId === 'object' ? detailJob.companyId?.name || 'Employer' : 'Employer'} • {detailJob.location} • {detailJob.jobType}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDetailJob(null)}
+                  className="rounded-lg border border-[#E2E6E3] px-2.5 py-1 text-xs text-[#5C6460] hover:text-[#151515]"
+                >
+                  Close
+                </button>
+              </div>
+              <div className="mt-4 space-y-3 text-xs text-[#151515]">
+                <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F7F8F6] p-3">
+                  <div>
+                    <span className="text-[#5C6460]">Experience:</span>{' '}
+                    <span className="font-semibold">
+                      {detailJob.experienceMin ?? 0}–{detailJob.experienceMax ?? 0} yrs
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[#5C6460]">Category:</span>{' '}
+                    <span className="font-semibold">{detailJob.category || '—'}</span>
+                  </div>
+                  <div className="col-span-2">
+                    <span className="text-[#5C6460]">Salary:</span>{' '}
+                    <span className="font-semibold text-[#056B3C]">
+                      {detailJob.salaryMin || detailJob.salaryMax
+                        ? `₹${(detailJob.salaryMin ?? 0).toLocaleString('en-IN')} – ₹${(detailJob.salaryMax ?? 0).toLocaleString('en-IN')} / year`
+                        : 'Not disclosed'}
+                    </span>
+                  </div>
+                </div>
+                {detailJob.description && (
+                  <div>
+                    <p className="font-semibold">Job Description</p>
+                    <p className="mt-1 whitespace-pre-line text-[#5C6460]">{detailJob.description}</p>
+                  </div>
+                )}
+                {detailJob.skills && detailJob.skills.length > 0 && (
+                  <div>
+                    <p className="font-semibold">Required Skills</p>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {detailJob.skills.map((s) => (
+                        <span key={s} className="rounded-full bg-[#E6F5ED] px-2.5 py-0.5 text-[11px] font-medium text-[#056B3C]">
+                          {s}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="mt-5 flex justify-end gap-2 border-t border-[#E2E6E3] pt-4">
+                <button
+                  type="button"
+                  onClick={() => setDetailJob(null)}
+                  className="rounded-lg border border-[#E2E6E3] px-4 py-2 text-xs font-semibold"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const j = detailJob;
+                    setDetailJob(null);
+                    setSelectedJob(j);
+                  }}
+                  className="rounded-lg bg-[#079B55] px-4 py-2 text-xs font-semibold text-white hover:bg-[#056B3C]"
+                >
+                  Apply Now →
+                </button>
+              </div>
+            </div>
+          </div>
         )}
           </div>
         </div>

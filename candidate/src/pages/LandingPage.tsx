@@ -732,9 +732,10 @@ export default function LandingPage() {
             />
             <span className="font-bold text-[#151515]">ESSPROUT</span>
           </div>
-          <p className="text-xs text-[#5C6460]">
-            © {new Date().getFullYear()} ESSPROUT. Find Your Dream Job. Build Your Future.
-          </p>
+          <div className="text-center text-xs text-[#5C6460] sm:text-right">
+            <p>© {new Date().getFullYear()} ESSPROUT.</p>
+            <p className="mt-0.5">Developed by Forge India Connect Pvt. Ltd.</p>
+          </div>
         </div>
       </footer>
     </div>

@@ -116,12 +116,17 @@ authRouter.post('/register', async (req: RequestWithId, res, next) => {
         preferredLocations: [],
       });
     } else if (parsed.role === 'company_owner' && parsed.companyName) {
+      const logoUrl =
+        typeof req.body?.logoUrl === 'string' && req.body.logoUrl.trim()
+          ? req.body.logoUrl.trim()
+          : undefined;
       const company = await CompanyModel.create({
         name: parsed.companyName,
         email: user.email,
         phone: user.phone ?? normalizedPhone,
         industry: 'General',
         location: 'India',
+        logoUrl,
         ownerId: user._id,
         verificationStatus: 'pending',
       });

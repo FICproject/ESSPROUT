@@ -215,7 +215,7 @@ export function VacancyWizardModal({
                   type="button"
                   onClick={() => setStep(idx)}
                   className={`h-1.5 flex-1 rounded-full transition ${
-                    idx <= step ? 'bg-[#3C1053]' : 'bg-[#E2E6E3]'
+                    idx <= step ? 'bg-[#2C4364]' : 'bg-[#E2E6E3]'
                   }`}
                   title={s}
                 />
@@ -240,7 +240,7 @@ export function VacancyWizardModal({
                   required
                   value={form.category}
                   onChange={(e) => setForm({ ...form, category: e.target.value })}
-                  className="w-full rounded-xl border border-[#E2E6E3] bg-white px-3 py-2 text-sm focus:border-[#3C1053] focus:outline-none"
+                  className="w-full rounded-xl border border-[#E2E6E3] bg-white px-3 py-2 text-sm focus:border-[#2C4364] focus:outline-none"
                 >
                   <option value="">Select category...</option>
                   {JOB_CATEGORIES.map((cat) => (
@@ -326,7 +326,7 @@ export function VacancyWizardModal({
                       onClick={() => toggleBenefit(b)}
                       className={`rounded-full border px-3 py-1 text-xs ${
                         form.benefits.includes(b)
-                          ? 'border-[#3C1053] bg-[#F2EBF6] font-semibold text-[#2A0B3B]'
+                          ? 'border-[#2C4364] bg-[#EAEFF5] font-semibold text-[#1F3048]'
                           : 'border-[#E2E6E3] text-[#5C6460]'
                       }`}
                     >
@@ -422,8 +422,8 @@ export function VacancyWizardModal({
               </div>
 
               {form.classification === 'hot' && (
-                <div className="rounded-xl border border-[#3C1053]/30 bg-[#F2EBF6] p-4 space-y-2">
-                  <p className="text-xs font-semibold text-[#2A0B3B]">Select Hot Job Promotion Package</p>
+                <div className="rounded-xl border border-[#2C4364]/30 bg-[#EAEFF5] p-4 space-y-2">
+                  <p className="text-xs font-semibold text-[#1F3048]">Select Hot Job Promotion Package</p>
                   {packages.length === 0 ? (
                     <p className="text-xs text-[#5C6460]">No promotion packages configured by Admin yet.</p>
                   ) : (
@@ -457,17 +457,17 @@ export function VacancyWizardModal({
                 Previous
               </button>
             )}
-            <button type="button" disabled={submitting} onClick={() => submitVacancy('draft')} className="rounded-xl border border-[#3C1053] px-4 py-2 text-xs font-semibold text-[#3C1053]">
+            <button type="button" disabled={submitting} onClick={() => submitVacancy('draft')} className="rounded-xl border border-[#2C4364] px-4 py-2 text-xs font-semibold text-[#2C4364]">
               Save as Draft
             </button>
           </div>
           <div className="flex gap-2">
             {step < STEPS.length - 1 ? (
-              <button type="button" onClick={() => setStep(step + 1)} className="rounded-xl bg-[#3C1053] px-5 py-2 text-xs font-semibold text-white hover:bg-[#2A0B3B]">
+              <button type="button" onClick={() => setStep(step + 1)} className="rounded-xl bg-[#2C4364] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1F3048]">
                 Next
               </button>
             ) : (
-              <button type="button" disabled={submitting} onClick={() => submitVacancy()} className="rounded-xl bg-[#3C1053] px-5 py-2 text-xs font-semibold text-white hover:bg-[#2A0B3B]">
+              <button type="button" disabled={submitting} onClick={() => submitVacancy()} className="rounded-xl bg-[#2C4364] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1F3048]">
                 {submitting ? 'Saving...' : 'Submit Vacancy'}
               </button>
             )}

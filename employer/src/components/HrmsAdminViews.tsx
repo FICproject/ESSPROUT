@@ -94,7 +94,7 @@ export function HrmsAdminView() {
         </p>
       </div>
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
-      {feedback && <div className="rounded-xl border border-[#3C1053]/30 bg-[#F2EBF6] p-3 text-xs text-[#2A0B3B]">{feedback}</div>}
+      {feedback && <div className="rounded-xl border border-[#2C4364]/30 bg-[#EAEFF5] p-3 text-xs text-[#1F3048]">{feedback}</div>}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <form onSubmit={createBranch} className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-3 text-xs">
@@ -106,7 +106,7 @@ export function HrmsAdminView() {
             <input required placeholder="Code (BLR)" value={branchForm.code} onChange={(e) => setBranchForm({ ...branchForm, code: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2" />
             <input required placeholder="Location" value={branchForm.location} onChange={(e) => setBranchForm({ ...branchForm, location: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2" />
           </div>
-          <button type="submit" className="rounded-xl bg-[#3C1053] px-4 py-2 font-semibold text-white">+ Add Branch</button>
+          <button type="submit" className="rounded-xl bg-[#2C4364] px-4 py-2 font-semibold text-white">+ Add Branch</button>
           <div className="space-y-1 pt-2">
             {employees.slice(0, 6).map((emp) => (
               <div key={emp._id} className="flex justify-between border-b border-[#E2E6E3] pb-1">
@@ -127,7 +127,7 @@ export function HrmsAdminView() {
                 </span>
                 {l.status === 'pending' && (
                   <div className="space-x-1">
-                    <button onClick={() => decideLeave(l._id, 'approved')} className="rounded border border-[#3C1053] px-2 py-0.5 text-[#3C1053]">Approve</button>
+                    <button onClick={() => decideLeave(l._id, 'approved')} className="rounded border border-[#2C4364] px-2 py-0.5 text-[#2C4364]">Approve</button>
                     <button onClick={() => decideLeave(l._id, 'rejected')} className="rounded border border-red-300 px-2 py-0.5 text-red-700">Reject</button>
                   </div>
                 )}
@@ -143,7 +143,7 @@ export function HrmsAdminView() {
             <input required placeholder="Metric" value={targetForm.metricKey} onChange={(e) => setTargetForm({ ...targetForm, metricKey: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2" />
             <input required type="number" min={1} value={targetForm.targetValue} onChange={(e) => setTargetForm({ ...targetForm, targetValue: Number(e.target.value) })} className="rounded-xl border border-[#E2E6E3] px-3 py-2" />
           </div>
-          <button type="submit" className="rounded-xl bg-[#3C1053] px-4 py-2 font-semibold text-white">Configure Target</button>
+          <button type="submit" className="rounded-xl bg-[#2C4364] px-4 py-2 font-semibold text-white">Configure Target</button>
         </form>
 
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-2 text-xs">

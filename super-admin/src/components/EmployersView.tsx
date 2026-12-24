@@ -151,9 +151,9 @@ export function EmployersView() {
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-3">
                           <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] text-base font-bold text-[#A6101E]">
-                            {c.logoUrl ? (
+                            {c.logoUrl || c.logo || c.companyLogo ? (
                               <img
-                                src={c.logoUrl}
+                                src={c.logoUrl || c.logo || c.companyLogo}
                                 alt={c.name}
                                 className="h-full w-full object-contain p-1"
                               />

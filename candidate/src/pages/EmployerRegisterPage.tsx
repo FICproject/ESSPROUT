@@ -1,25 +1,54 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Building2, Eye, EyeOff } from 'lucide-react';
-import { candidateApi } from '../lib/api';
+import React, { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Building2, CheckCircle2, Eye, EyeOff } from 'lucide-react';
+import { formatINR } from '@essprout/utils';
+import { candidateApi, setSession } from '../lib/api';
+import { openRazorpayCheckout } from '../lib/razorpay';
 
 const EMPLOYER_PORTAL_URL = import.meta.env.VITE_EMPLOYER_URL || 'http://localhost:3001';
 
 export default function EmployerRegisterPage() {
-  const [step, setStep] = useState<'register' | 'otp' | 'done'>('register');
+  const [searchParams] = useSearchParams();
+  const selectedPlanCode =
+    searchParams.get('plan') || localStorage.getItem('essprout_selected_plan') || '';
+
+  const [selectedPlan, setSelectedPlan] = useState<any>(null);
+  const [step, setStep] = useState<'register' | 'otp' | 'payment' | 'done'>('register');
   const [companyName, setCompanyName] = useState('');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [website, setWebsite] = useState('');
+  const [logoUrl, setLogoUrl] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [otp, setOtp] = useState('');
+  const [paymentId, setPaymentId] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!selectedPlanCode) return;
+    candidateApi
+      .get('/payments/plans?audience=employer')
+      .then((res) => {
+        const list: any[] = res.data?.data ?? [];
+        const match = list.find((p) => p.code === selectedPlanCode) || null;
+        setSelectedPlan(match);
+      })
+      .catch(() => null);
+  }, [selectedPlanCode]);
+
+  const basePrice = Number(selectedPlan?.basePriceINR ?? selectedPlan?.priceMonthlyINR ?? 0);
+  const gstAmount = selectedPlan?.gstApplicable
+    ? Number(
+        selectedPlan?.gstAmountINR ??
+          Math.round((basePrice * Number(selectedPlan?.gstPercent ?? 18)) / 100)
+      )
+    : 0;
+  const totalPayable = Number(selectedPlan?.totalPriceINR ?? basePrice + gstAmount);
 
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
@@ -45,6 +74,7 @@ export default function EmployerRegisterPage() {
         password,
         role: 'company_owner',
         companyName,
+        logoUrl: logoUrl || undefined,
         termsAccepted: true,
         privacyAccepted: true,
       });
@@ -72,8 +102,21 @@ export default function EmployerRegisterPage() {
     try {
       const { data } = await candidateApi.post('/auth/otp/verify', { email, otp });
       if (data?.success) {
-        setInfo('Account verified! You can now sign in to the Employer Portal.');
-        setStep('done');
+        if (selectedPlan && totalPayable > 0) {
+          try {
+            const { data: loginRes } = await candidateApi.post('/auth/login', { email, password });
+            if (loginRes?.data?.accessToken) {
+              setSession(loginRes.data);
+            }
+          } catch {
+            // Pending approval blocks login; payment order can still be attempted
+          }
+          setInfo('OTP verified! Please complete your plan payment to submit for Admin approval.');
+          setStep('payment');
+        } else {
+          setInfo('Account verified! Your registration is pending Super Admin approval.');
+          setStep('done');
+        }
       } else {
         setError(data?.message || 'Invalid OTP.');
       }
@@ -87,19 +130,85 @@ export default function EmployerRegisterPage() {
     }
   }
 
+  async function handlePlanPayment() {
+    setError(null);
+    setLoading(true);
+    try {
+      const { data: cfgRes } = await candidateApi.get('/payments/razorpay/config');
+      const keyId = cfgRes?.data?.keyId;
+      if (!cfgRes?.data?.configured || !keyId) {
+        setError('Razorpay is not configured yet in backend/.env.');
+        setLoading(false);
+        return;
+      }
+
+      const { data: orderRes } = await candidateApi.post('/payments/razorpay/order', {
+        amountINR: totalPayable,
+        receipt: `emp_reg_${Date.now()}`.slice(0, 40),
+        notes: { planCode: selectedPlanCode, companyName, email },
+      });
+      const rzpOrder = orderRes?.data;
+      if (!rzpOrder?.id) {
+        setError('Could not create Razorpay order. Please retry.');
+        setLoading(false);
+        return;
+      }
+
+      await openRazorpayCheckout({
+        keyId,
+        orderId: rzpOrder.id,
+        amountPaise: rzpOrder.amount || Math.round(totalPayable * 100),
+        description: `${selectedPlan?.name || 'Employer Plan'} (${selectedPlan?.validityDays ?? 30} Days)`,
+        prefill: { name: fullName, email, contact: phone },
+        onSuccess: async (resp) => {
+          try {
+            await candidateApi.post('/payments/verify', {
+              razorpayOrderId: resp.razorpay_order_id,
+              razorpayPaymentId: resp.razorpay_payment_id,
+              razorpaySignature: resp.razorpay_signature,
+            });
+            setPaymentId(resp.razorpay_payment_id);
+            setInfo('Payment successful! Registration submitted for Super Admin approval.');
+            setStep('done');
+          } catch {
+            setError(
+              `Payment received (${resp.razorpay_payment_id}), but verification failed. Please contact support.`
+            );
+          } finally {
+            setLoading(false);
+          }
+        },
+        onDismiss: () => {
+          setError('Payment cancelled. You can retry without registering again.');
+          setLoading(false);
+        },
+      });
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data
+          ?.message ||
+        (err as { message?: string })?.message ||
+        'Could not initiate payment.';
+      setError(msg);
+      setLoading(false);
+    }
+  }
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F7F8F6] px-4 py-10 text-[#151515]">
       <div className="w-full max-w-lg rounded-3xl border border-[#E2E6E3] bg-white p-8 shadow-[0_20px_60px_rgba(21,21,21,0.08)]">
         <div className="flex items-center justify-between">
-          <a href={EMPLOYER_PORTAL_URL} className="text-xs font-semibold text-[#079B55] hover:underline">
-            ← Back to ESSPROUT
-          </a>
+          <Link to="/plans/employer" className="text-xs font-semibold text-[#079B55] hover:underline">
+            ← Back
+          </Link>
         </div>
 
         <div className="mt-4 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E6F5ED] text-[#079B55]">
-            <Building2 className="h-5 w-5" />
-          </div>
+          <img
+            src="/essprout-logo.jpg"
+            alt="ESSPROUT"
+            className="h-11 w-11 shrink-0 rounded-xl bg-white object-contain"
+          />
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-[#079B55]">
               ESSPROUT for Employers
@@ -184,15 +293,29 @@ export default function EmployerRegisterPage() {
 
             <div>
               <label className="block text-xs font-semibold text-[#151515]">
-                Company Website (optional)
+                Company Logo (optional)
               </label>
-              <input
-                type="url"
-                value={website}
-                onChange={(e) => setWebsite(e.target.value)}
-                placeholder="https://www.company.com"
-                className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm focus:border-[#079B55] focus:outline-none"
-              />
+              <div className="mt-1 flex items-center gap-3">
+                {logoUrl && (
+                  <img
+                    src={logoUrl}
+                    alt="Company logo preview"
+                    className="h-10 w-10 shrink-0 rounded-lg border border-[#E2E6E3] object-contain p-0.5"
+                  />
+                )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = () => setLogoUrl(String(reader.result || ''));
+                    reader.readAsDataURL(file);
+                  }}
+                  className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-[#E6F5ED] file:px-3 file:py-1 file:text-xs file:font-semibold file:text-[#056B3C]"
+                />
+              </div>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
