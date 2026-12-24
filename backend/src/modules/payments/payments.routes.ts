@@ -78,15 +78,107 @@ paymentsRouter.get('/razorpay/config', (_req, res) => {
   });
 });
 
+async function resolvePlanDetails(input: {
+  planId?: string;
+  planCode?: string;
+  planName?: string;
+  validityDays?: number;
+}) {
+  let planDoc = null;
+  if (input.planId) {
+    try {
+      planDoc = await SubscriptionPlan.findById(input.planId).lean();
+    } catch {
+      planDoc = null;
+    }
+  }
+  if (!planDoc && input.planCode) {
+    try {
+      planDoc = await SubscriptionPlan.findOne({ code: input.planCode }).lean();
+    } catch {
+      planDoc = null;
+    }
+  }
+  return {
+    planDoc,
+    planId: planDoc?._id,
+    planCode: planDoc?.code ?? input.planCode,
+    planName: planDoc?.name ?? input.planName,
+    validityDays: input.validityDays ?? planDoc?.validityDays,
+  };
+}
+
+function inferPaymentPurpose(
+  role: string,
+  explicit?: 'candidate_premium' | 'company_subscription' | 'hot_job' | 'featured_job' | 'career_service',
+  serviceType?: string
+) {
+  if (explicit) return explicit;
+  if (serviceType) return 'career_service';
+  if (role === 'candidate') return 'candidate_premium';
+  return 'company_subscription';
+}
+
+const razorpayOrderSchema = z.object({
+  amountINR: z.number().positive(),
+  receipt: z.string().min(1).max(40).optional(),
+  notes: z.record(z.string()).optional(),
+  purpose: z
+    .enum([
+      'candidate_premium',
+      'company_subscription',
+      'hot_job',
+      'featured_job',
+      'career_service',
+    ])
+    .optional(),
+  companyId: z.string().optional(),
+  planId: z.string().optional(),
+  planCode: z.string().optional(),
+  planName: z.string().optional(),
+  billingCycle: z.enum(['monthly', 'yearly', 'one_time', 'trial']).optional(),
+  validityDays: z.number().int().positive().optional(),
+  serviceType: z.string().optional(),
+  termsAccepted: z.boolean().optional(),
+  idempotencyKey: z.string().optional(),
+});
+
 paymentsRouter.post('/razorpay/order', authenticate, async (req: AuthenticatedRequest, res, next) => {
   try {
-    const parsed = z
-      .object({
-        amountINR: z.number().positive(),
-        receipt: z.string().min(1).max(40).optional(),
-        notes: z.record(z.string()).optional(),
-      })
-      .parse(req.body);
+    const parsed = razorpayOrderSchema.parse(req.body);
+    const purpose = inferPaymentPurpose(req.user!.role, parsed.purpose, parsed.serviceType);
+
+    if (purpose === 'career_service' && parsed.termsAccepted === false) {
+      res.status(400).json({ success: false, message: 'Terms acceptance is required for career services' });
+      return;
+    }
+
+    if (parsed.idempotencyKey) {
+      const existing = await Payment.findOne({ idempotencyKey: parsed.idempotencyKey }).lean();
+      if (existing) {
+        res.status(200).json({
+          success: true,
+          message: 'Existing Razorpay order returned (idempotent)',
+          data: {
+            id: existing.razorpayOrderId,
+            amount: Math.round(existing.amountINR * 100),
+            currency: existing.currency,
+            receipt: existing.invoiceNumber,
+            paymentId: existing._id,
+            invoiceNumber: existing.invoiceNumber,
+          },
+        });
+        return;
+      }
+    }
+
+    const planCodeFromNotes = parsed.planCode ?? parsed.notes?.planCode;
+    const planDetails = await resolvePlanDetails({
+      planId: parsed.planId,
+      planCode: planCodeFromNotes,
+      planName: parsed.planName ?? parsed.notes?.planName,
+      validityDays: parsed.validityDays,
+    });
 
     const receipt = parsed.receipt || `rcpt_${Date.now()}`;
     const order = await createRazorpayOrder({
@@ -94,14 +186,51 @@ paymentsRouter.post('/razorpay/order', authenticate, async (req: AuthenticatedRe
       receipt,
       notes: {
         userId: req.user!.id,
+        purpose,
+        ...(planDetails.planCode ? { planCode: planDetails.planCode } : {}),
         ...(parsed.notes ?? {}),
       },
     });
 
+    const invoiceNumber = `ESS-${Date.now()}-${crypto.randomInt(100, 999)}`;
+    const payment = await Payment.create({
+      userId: req.user!.id,
+      userRole: req.user!.role,
+      companyId: parsed.companyId ?? req.user!.companyId,
+      purpose,
+      planId: planDetails.planId,
+      planCode: planDetails.planCode,
+      planName: planDetails.planName,
+      billingCycle: parsed.billingCycle ?? (purpose === 'career_service' ? 'one_time' : 'monthly'),
+      validityDays: planDetails.validityDays,
+      serviceType: parsed.serviceType,
+      amountINR: parsed.amountINR,
+      currency: 'INR',
+      razorpayOrderId: order.id,
+      invoiceNumber,
+      idempotencyKey: parsed.idempotencyKey,
+      status: 'created',
+    });
+
+    if (purpose === 'career_service' && parsed.serviceType) {
+      await CareerServiceOrder.create({
+        candidateId: req.user!.id,
+        serviceType: parsed.serviceType,
+        priceINR: parsed.amountINR,
+        paymentId: payment._id,
+        termsAccepted: parsed.termsAccepted ?? true,
+        status: 'pending_payment',
+      });
+    }
+
     res.status(201).json({
       success: true,
       message: 'Razorpay order created',
-      data: order,
+      data: {
+        ...order,
+        paymentId: payment._id,
+        invoiceNumber: payment.invoiceNumber,
+      },
     });
   } catch (err) {
     next(err);
@@ -309,6 +438,11 @@ const createOrderExtendedSchema = z.object({
   ]),
   amountINR: z.number().positive(),
   companyId: z.string().optional(),
+  planId: z.string().optional(),
+  planCode: z.string().optional(),
+  planName: z.string().optional(),
+  billingCycle: z.enum(['monthly', 'yearly', 'one_time', 'trial']).optional(),
+  validityDays: z.number().int().positive().optional(),
   serviceType: z.string().optional(),
   termsAccepted: z.boolean().default(true),
   idempotencyKey: z.string().optional(),
@@ -334,13 +468,26 @@ paymentsRouter.post('/create-order', authenticate, async (req: AuthenticatedRequ
       }
     }
 
+    const planDetails = await resolvePlanDetails({
+      planId: parsed.planId,
+      planCode: parsed.planCode,
+      planName: parsed.planName,
+      validityDays: parsed.validityDays,
+    });
+
     const razorpayOrderId = `order_${crypto.randomBytes(8).toString('hex')}`;
     const invoiceNumber = `ESS-${Date.now()}-${crypto.randomInt(100, 999)}`;
 
     const payment = await Payment.create({
       userId: req.user!.id,
+      userRole: req.user!.role,
       companyId: parsed.companyId ?? req.user!.companyId,
       purpose: parsed.purpose,
+      planId: planDetails.planId,
+      planCode: planDetails.planCode,
+      planName: planDetails.planName,
+      billingCycle: parsed.billingCycle ?? (parsed.purpose === 'career_service' ? 'one_time' : 'monthly'),
+      validityDays: planDetails.validityDays,
       serviceType: parsed.serviceType,
       amountINR: parsed.amountINR,
       currency: 'INR',
@@ -371,6 +518,52 @@ async function fulfillPaidOrder(paymentId: string, actorId: string, requestId?: 
   const payment = await Payment.findById(paymentId);
   if (!payment) return null;
 
+  const { planDoc } = await resolvePlanDetails({
+    planId: payment.planId ? payment.planId.toString() : undefined,
+    planCode: payment.planCode,
+  });
+
+  const billingCycle: 'monthly' | 'yearly' | 'trial' =
+    payment.billingCycle === 'yearly'
+      ? 'yearly'
+      : payment.billingCycle === 'trial'
+      ? 'trial'
+      : 'monthly';
+  const durationDays =
+    payment.validityDays ??
+    planDoc?.validityDays ??
+    (billingCycle === 'yearly' ? 365 : 30);
+  const now = new Date();
+  const endsAt = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
+
+  const planSnapshot = planDoc
+    ? {
+        name: planDoc.name,
+        category: planDoc.category,
+        basePriceINR: planDoc.basePriceINR ?? payment.amountINR,
+        gstApplicable: Boolean(planDoc.gstApplicable),
+        gstPercent: planDoc.gstPercent ?? 0,
+        gstAmountINR: planDoc.gstAmountINR ?? 0,
+        totalPriceINR: planDoc.totalPriceINR ?? payment.amountINR,
+        validityDays: durationDays,
+        features: planDoc.features ?? [],
+        credits: planDoc.credits,
+      }
+    : undefined;
+
+  const credits = planDoc?.credits
+    ? {
+        jobTotal: planDoc.credits.jobCredits ?? 0,
+        jobUsed: 0,
+        candidateViewTotal: planDoc.credits.candidateViews ?? 0,
+        candidateViewUsed: 0,
+        hotJobTotal: planDoc.credits.hotJobCredits ?? 0,
+        hotJobUsed: 0,
+        leadTotal: planDoc.credits.leadCredits ?? 0,
+        leadUsed: 0,
+      }
+    : undefined;
+
   if (payment.purpose === 'candidate_premium') {
     await CandidateProfile.findOneAndUpdate({ userId: payment.userId }, { isPremium: true });
     await Subscription.findOneAndUpdate(
@@ -378,12 +571,19 @@ async function fulfillPaidOrder(paymentId: string, actorId: string, requestId?: 
       {
         $setOnInsert: {
           userId: payment.userId,
-          planCode: 'CANDIDATE_PREMIUM',
-          billingCycle: 'monthly',
+          planId: planDoc?._id ?? payment.planId,
+          planCode: payment.planCode || planDoc?.code || 'CANDIDATE_PREMIUM',
+          billingCycle,
           status: 'active',
-          startsAt: new Date(),
-          endsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+          paymentStatus: 'paid',
+          startsAt: now,
+          endsAt,
           paymentId: payment._id,
+          razorpayOrderId: payment.razorpayOrderId,
+          razorpayPaymentId: payment.razorpayPaymentId,
+          invoiceNumber: payment.invoiceNumber,
+          ...(planSnapshot ? { planSnapshot } : {}),
+          ...(credits ? { credits } : {}),
         },
       },
       { upsert: true }
@@ -395,12 +595,19 @@ async function fulfillPaidOrder(paymentId: string, actorId: string, requestId?: 
         $setOnInsert: {
           userId: payment.userId,
           companyId: payment.companyId,
-          planCode: 'EMPLOYER_GROWTH',
-          billingCycle: 'monthly',
+          planId: planDoc?._id ?? payment.planId,
+          planCode: payment.planCode || planDoc?.code || 'EMPLOYER_GROWTH',
+          billingCycle,
           status: 'active',
-          startsAt: new Date(),
-          endsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+          paymentStatus: 'paid',
+          startsAt: now,
+          endsAt,
           paymentId: payment._id,
+          razorpayOrderId: payment.razorpayOrderId,
+          razorpayPaymentId: payment.razorpayPaymentId,
+          invoiceNumber: payment.invoiceNumber,
+          ...(planSnapshot ? { planSnapshot } : {}),
+          ...(credits ? { credits } : {}),
         },
       },
       { upsert: true }
@@ -418,7 +625,13 @@ async function fulfillPaidOrder(paymentId: string, actorId: string, requestId?: 
     targetType: 'Payment',
     targetId: payment.id,
     requestId,
-    metadata: { purpose: payment.purpose, amountINR: payment.amountINR },
+    metadata: {
+      purpose: payment.purpose,
+      amountINR: payment.amountINR,
+      planCode: payment.planCode,
+      planName: payment.planName,
+      billingCycle: payment.billingCycle,
+    },
   });
 
   return payment;
@@ -445,6 +658,7 @@ paymentsRouter.post('/verify', authenticate, async (req: AuthenticatedRequest & 
         razorpayPaymentId: parsed.razorpayPaymentId,
         razorpaySignature: parsed.razorpaySignature,
         status: 'paid',
+        paidAt: new Date(),
       },
       { new: true }
     );
@@ -508,7 +722,11 @@ paymentsRouter.post('/webhook', async (req: RequestWithId, res, next) => {
     const isFailure = parsed.eventType.toLowerCase().includes('fail');
     const payment = await Payment.findOneAndUpdate(
       { razorpayOrderId: parsed.razorpayOrderId },
-      { razorpayPaymentId: parsed.razorpayPaymentId, status: isFailure ? 'failed' : 'paid' },
+      {
+        razorpayPaymentId: parsed.razorpayPaymentId,
+        status: isFailure ? 'failed' : 'paid',
+        ...(isFailure ? {} : { paidAt: new Date() }),
+      },
       { new: true }
     );
     if (payment && !isFailure) {

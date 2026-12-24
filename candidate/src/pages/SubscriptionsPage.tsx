@@ -68,23 +68,28 @@ export default function SubscriptionsPage() {
       }
 
       const idempotencyKey = `${user.id}-${purpose}-${serviceType || 'prem'}-${Date.now()}`;
-      const [localOrderRes, rzpOrderRes] = await Promise.all([
-        candidateApi.post('/payments/create-order', {
-          purpose,
-          amountINR,
-          serviceType,
-          termsAccepted,
-          idempotencyKey,
-        }),
-        candidateApi.post('/payments/razorpay/order', {
-          amountINR,
-          receipt: idempotencyKey.slice(0, 40),
-          notes: { purpose, serviceType: serviceType || '' },
-        }),
-      ]);
+      const serviceItem =
+        purpose === 'career_service'
+          ? catalog.find((c) => (c.code || c.type || c.title) === serviceType)
+          : undefined;
+      const rzpOrderRes = await candidateApi.post('/payments/razorpay/order', {
+        amountINR,
+        purpose,
+        planCode: purpose === 'candidate_premium' ? 'candidate_premium' : serviceType,
+        planName:
+          purpose === 'candidate_premium'
+            ? 'Candidate Premium'
+            : serviceItem?.title || serviceType,
+        billingCycle: purpose === 'candidate_premium' ? 'monthly' : 'one_time',
+        validityDays: purpose === 'candidate_premium' ? 30 : undefined,
+        serviceType,
+        termsAccepted,
+        idempotencyKey,
+        receipt: idempotencyKey.slice(0, 40),
+        notes: { purpose, serviceType: serviceType || '' },
+      });
 
       const rzpOrder = rzpOrderRes?.data?.data;
-      const localPayment = localOrderRes?.data?.data;
       if (!rzpOrder?.id) {
         setStatusMsg('Could not create Razorpay order.');
         return;
@@ -97,7 +102,7 @@ export default function SubscriptionsPage() {
         description:
           purpose === 'candidate_premium'
             ? 'ESSPROUT Candidate Premium'
-            : `Career Service: ${serviceType || 'Service'}`,
+            : `Career Service: ${serviceItem?.title || serviceType || 'Service'}`,
         prefill: {
           name: user.fullName,
           email: user.email,
@@ -108,7 +113,6 @@ export default function SubscriptionsPage() {
               razorpayOrderId: resp.razorpay_order_id,
               razorpayPaymentId: resp.razorpay_payment_id,
               razorpaySignature: resp.razorpay_signature,
-              paymentId: localPayment?._id,
             });
             setStatusMsg(`Payment successful! ID: ${resp.razorpay_payment_id}`);
             const meRes = await candidateApi.get('/payments/me').catch(() => null);

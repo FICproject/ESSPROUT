@@ -1294,15 +1294,192 @@ adminRouter.get('/hot-jobs', async (_req, res, next) => {
   }
 });
 
-adminRouter.get('/payments', async (_req, res, next) => {
+const USER_TYPE_LABELS: Record<string, string> = {
+  candidate: 'Candidate',
+  company_owner: 'Company Owner',
+  employer_hr: 'Employer HR',
+  super_admin: 'Super Admin',
+  admin: 'Admin',
+  recruitment_manager: 'Recruitment Manager',
+  hr_head: 'HR Head',
+  finance_user: 'Finance',
+};
+
+const PURPOSE_DEFAULT_LABELS: Record<string, string> = {
+  candidate_premium: 'Candidate Premium',
+  company_subscription: 'Employer Subscription',
+  hot_job: 'Hot Job Package',
+  featured_job: 'Featured Job',
+  career_service: 'Career Service',
+};
+
+function formatTitleLabel(raw?: string): string {
+  if (!raw) return '';
+  return raw
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+adminRouter.get('/payments', async (req, res, next) => {
   try {
-    const data = await Payment.find()
-      .populate('userId', 'fullName email')
+    const filter: Record<string, unknown> = {};
+    if (req.query.status && req.query.status !== 'all') {
+      filter.status = String(req.query.status);
+    }
+    if (req.query.purpose && req.query.purpose !== 'all') {
+      filter.purpose = String(req.query.purpose);
+    }
+
+    const limitNum = Math.min(500, Math.max(1, Number(req.query.limit ?? 200)));
+
+    const rawPayments = await Payment.find(filter)
+      .populate('userId', 'fullName email phone role')
       .populate('companyId', 'name')
+      .populate('planId', 'name code category audience validityDays')
       .sort({ createdAt: -1 })
-      .limit(50)
+      .limit(limitNum)
       .lean();
-    res.json({ success: true, message: 'Payments fetched', data });
+
+    const paymentIds = rawPayments.map((p) => p._id);
+    const linkedSubs = paymentIds.length
+      ? await Subscription.find({ paymentId: { $in: paymentIds } })
+          .select('paymentId planCode billingCycle startsAt endsAt planSnapshot')
+          .lean()
+      : [];
+    const subByPaymentId = new Map(
+      linkedSubs
+        .filter((s) => s.paymentId)
+        .map((s) => [s.paymentId!.toString(), s])
+    );
+
+    const planCodesToLookup = new Set<string>();
+    for (const p of rawPayments) {
+      const sub = subByPaymentId.get(p._id.toString());
+      const code = p.planCode || sub?.planCode;
+      if (code && !p.planName && !sub?.planSnapshot?.name) {
+        planCodesToLookup.add(code);
+      }
+    }
+    const plansByCode = new Map<string, { name: string; code: string; validityDays?: number }>();
+    if (planCodesToLookup.size > 0) {
+      const foundPlans = await SubscriptionPlan.find({
+        code: { $in: Array.from(planCodesToLookup) },
+      })
+        .select('name code validityDays')
+        .lean();
+      for (const pl of foundPlans) {
+        plansByCode.set(pl.code, pl);
+      }
+    }
+
+    let enriched = rawPayments.map((p) => {
+      const userObj =
+        p.userId && typeof p.userId === 'object'
+          ? (p.userId as unknown as {
+              _id?: unknown;
+              fullName?: string;
+              email?: string;
+              phone?: string;
+              role?: string;
+            })
+          : null;
+      const companyObj =
+        p.companyId && typeof p.companyId === 'object'
+          ? (p.companyId as unknown as { _id?: unknown; name?: string })
+          : null;
+      const planObj =
+        p.planId && typeof p.planId === 'object'
+          ? (p.planId as unknown as {
+              _id?: unknown;
+              name?: string;
+              code?: string;
+              category?: string;
+              audience?: string;
+              validityDays?: number;
+            })
+          : null;
+      const sub = subByPaymentId.get(p._id.toString());
+
+      const inferredRole =
+        p.purpose === 'candidate_premium' || p.purpose === 'career_service'
+          ? 'candidate'
+          : 'company_owner';
+      const userType = p.userRole || userObj?.role || inferredRole;
+      const userTypeLabel = USER_TYPE_LABELS[userType] || formatTitleLabel(userType);
+
+      const resolvedPlanCode = p.planCode || planObj?.code || sub?.planCode || null;
+      const codeLookupPlan = resolvedPlanCode ? plansByCode.get(resolvedPlanCode) : undefined;
+      const resolvedPlanName =
+        p.planName ||
+        planObj?.name ||
+        sub?.planSnapshot?.name ||
+        codeLookupPlan?.name ||
+        (p.serviceType ? formatTitleLabel(p.serviceType) : '') ||
+        PURPOSE_DEFAULT_LABELS[p.purpose] ||
+        formatTitleLabel(p.purpose);
+
+      const resolvedBillingCycle =
+        p.billingCycle ||
+        sub?.billingCycle ||
+        (p.purpose === 'career_service' ? 'one_time' : null);
+
+      const resolvedValidityDays =
+        p.validityDays ||
+        planObj?.validityDays ||
+        sub?.planSnapshot?.validityDays ||
+        codeLookupPlan?.validityDays ||
+        null;
+
+      return {
+        ...p,
+        userType,
+        userTypeLabel,
+        planCode: resolvedPlanCode,
+        planName: resolvedPlanName,
+        billingCycle: resolvedBillingCycle,
+        validityDays: resolvedValidityDays,
+        subscriptionEndsAt: sub?.endsAt ?? null,
+        subscriptionStatus: sub ? 'linked' : null,
+        purchasedAt: p.paidAt || p.createdAt,
+        buyerName: userObj?.fullName || null,
+        buyerEmail: userObj?.email || null,
+        buyerPhone: userObj?.phone || null,
+        companyName: companyObj?.name || null,
+      };
+    });
+
+    if (req.query.userType && req.query.userType !== 'all') {
+      const ut = String(req.query.userType);
+      if (ut === 'employer') {
+        enriched = enriched.filter((t) =>
+          ['company_owner', 'employer_hr', 'recruitment_manager'].includes(t.userType)
+        );
+      } else {
+        enriched = enriched.filter((t) => t.userType === ut);
+      }
+    }
+
+    if (typeof req.query.q === 'string' && req.query.q.trim()) {
+      const needle = req.query.q.trim().toLowerCase();
+      enriched = enriched.filter((t) =>
+        [
+          t.invoiceNumber,
+          t.buyerName,
+          t.buyerEmail,
+          t.companyName,
+          t.planName,
+          t.planCode,
+          t.userTypeLabel,
+          t.purpose,
+          t.razorpayOrderId,
+          t.razorpayPaymentId,
+        ]
+          .filter(Boolean)
+          .some((val) => String(val).toLowerCase().includes(needle))
+      );
+    }
+
+    res.json({ success: true, message: 'Payments fetched', data: enriched });
   } catch (err) {
     next(err);
   }

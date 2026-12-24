@@ -3,9 +3,15 @@ import type { CareerServiceType, PaymentPurpose, PaymentStatus } from '@essprout
 
 export interface IPayment extends Document {
   userId: mongoose.Types.ObjectId;
+  userRole?: string;
   companyId?: mongoose.Types.ObjectId;
   purpose: PaymentPurpose;
-  serviceType?: CareerServiceType;
+  planId?: mongoose.Types.ObjectId;
+  planCode?: string;
+  planName?: string;
+  billingCycle?: 'monthly' | 'yearly' | 'one_time' | 'trial';
+  validityDays?: number;
+  serviceType?: CareerServiceType | string;
   amountINR: number;
   currency: string;
   razorpayOrderId: string;
@@ -14,6 +20,7 @@ export interface IPayment extends Document {
   idempotencyKey?: string;
   status: PaymentStatus;
   invoiceNumber: string;
+  paidAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -21,6 +28,7 @@ export interface IPayment extends Document {
 const paymentSchema = new Schema<IPayment>(
   {
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    userRole: { type: String, index: true },
     companyId: { type: Schema.Types.ObjectId, ref: 'Company', index: true },
     purpose: {
       type: String,
@@ -33,10 +41,15 @@ const paymentSchema = new Schema<IPayment>(
       ],
       required: true,
     },
-    serviceType: {
+    planId: { type: Schema.Types.ObjectId, ref: 'SubscriptionPlan' },
+    planCode: { type: String, trim: true },
+    planName: { type: String, trim: true },
+    billingCycle: {
       type: String,
-      enum: ['resume_writing', 'mock_interview', 'career_counselling', 'linkedin_optimization'],
+      enum: ['monthly', 'yearly', 'one_time', 'trial'],
     },
+    validityDays: { type: Number },
+    serviceType: { type: String },
     amountINR: { type: Number, required: true },
     currency: { type: String, default: 'INR' },
     razorpayOrderId: { type: String, required: true, unique: true },
@@ -50,6 +63,7 @@ const paymentSchema = new Schema<IPayment>(
       index: true,
     },
     invoiceNumber: { type: String, required: true, unique: true },
+    paidAt: { type: Date },
   },
   { timestamps: true }
 );

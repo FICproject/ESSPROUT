@@ -123,6 +123,11 @@ export default function RegisterPage() {
 
       const { data: orderRes } = await candidateApi.post('/payments/razorpay/order', {
         amountINR: 299,
+        purpose: 'candidate_premium',
+        planCode: 'candidate_premium',
+        planName: 'Candidate Premium',
+        billingCycle: 'monthly',
+        validityDays: 30,
         receipt: `cand_prem_${Date.now()}`.slice(0, 40),
         notes: { planCode: 'candidate_premium', email },
       });

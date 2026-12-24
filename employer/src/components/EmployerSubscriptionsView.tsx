@@ -75,8 +75,14 @@ export function EmployerSubscriptionsView({ user }: { user: { id?: string; fullN
 
       const { data: orderRes } = await employerApi.post('/payments/razorpay/order', {
         amountINR: total,
+        purpose: 'company_subscription',
+        planId: plan._id,
+        planCode: plan.code,
+        planName: plan.name,
+        billingCycle: 'monthly',
+        validityDays: plan.validityDays ?? 30,
         receipt: `emp_${plan.code}_${Date.now()}`.slice(0, 40),
-        notes: { planCode: plan.code },
+        notes: { planCode: plan.code, planName: plan.name },
       });
       const order = orderRes?.data;
       if (!order?.id) {
