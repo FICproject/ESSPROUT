@@ -183,11 +183,11 @@ export function TransactionsView() {
   const handleExportCsv = () => {
     const headers = [
       'Invoice',
-      'Buyer Name',
-      'Buyer Email',
-      'Buyer Phone',
+      'Name',
+      'Email',
+      'Phone',
       'Company',
-      'User Type',
+      'Member Type',
       'Plan / Service',
       'Plan Code',
       'Billing Cycle',
@@ -235,7 +235,7 @@ export function TransactionsView() {
         <div>
           <h1 className="font-serif text-3xl font-bold text-[#151515]">Transactions</h1>
           <p className="mt-1 text-sm text-[#5C6460]">
-            Track every plan purchase and service payment with buyer type, plan details, payment
+            Track every plan purchase and service payment with member type, plan details, payment
             status, and IST date &amp; time.
           </p>
         </div>
@@ -336,8 +336,8 @@ export function TransactionsView() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search buyer, plan, invoice, ID..."
-                className="w-60 rounded-xl border border-[#E2E6E3] py-1.5 pl-8 pr-3 text-xs focus:border-[#A6101E] focus:outline-none"
+                placeholder="Search name, plan, invoice, ID..."
+                className="w-full rounded-xl border border-[#E2E6E3] py-1.5 pl-8 pr-3 text-xs focus:border-[#A6101E] focus:outline-none sm:w-56"
               />
             </div>
             <select
@@ -362,12 +362,12 @@ export function TransactionsView() {
           </p>
         ) : (
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[1040px] text-left text-xs">
+            <table className="w-full min-w-[900px] text-left text-xs">
               <thead className="border-b border-[#E2E6E3] text-[#5C6460]">
                 <tr>
                   <th className="py-2.5 pr-3 font-semibold">Invoice</th>
-                  <th className="py-2.5 pr-3 font-semibold">Buyer</th>
-                  <th className="py-2.5 pr-3 font-semibold">User Type</th>
+                  <th className="py-2.5 pr-3 font-semibold">User</th>
+                  <th className="py-2.5 pr-3 font-semibold">Member Type</th>
                   <th className="py-2.5 pr-3 font-semibold">Plan Purchased</th>
                   <th className="py-2.5 pr-3 font-semibold">Amount</th>
                   <th className="py-2.5 pr-3 font-semibold">Status</th>
@@ -490,11 +490,11 @@ export function TransactionsView() {
 
             <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
               <div>
-                <dt className="text-[#5C6460]">Buyer Name</dt>
+                <dt className="text-[#5C6460]">Name</dt>
                 <dd className="mt-0.5 font-semibold text-[#151515]">{getBuyerName(selectedTx)}</dd>
               </div>
               <div>
-                <dt className="text-[#5C6460]">User Type</dt>
+                <dt className="text-[#5C6460]">Member Type</dt>
                 <dd className="mt-0.5">
                   <span
                     className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${getUserTypeBadgeClass(
