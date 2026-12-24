@@ -5,6 +5,8 @@ export interface ICandidateLead extends Document {
   email: string;
   phone: string;
   alternativePhone?: string;
+  age?: number;
+  gender?: string;
   qualification: string;
   specialization?: string;
   college?: string;
@@ -12,6 +14,7 @@ export interface ICandidateLead extends Document {
   skills: string[];
   softSkills?: string[];
   certifications?: string[];
+  languagesKnown?: string[];
   experienceYears: number;
   previousCompany?: string;
   designation?: string;
@@ -19,6 +22,8 @@ export interface ICandidateLead extends Document {
   expectedSalary?: string;
   noticePeriod?: string;
   preferredRole?: string;
+  preferredIndustry?: string;
+  employmentType?: string;
   category: string;
   location: string;
   preferredLocation?: string;
@@ -47,6 +52,8 @@ const CandidateLeadSchema = new Schema<ICandidateLead>(
     email: { type: String, required: true, lowercase: true, trim: true, unique: true },
     phone: { type: String, required: true, trim: true, index: true },
     alternativePhone: { type: String, trim: true },
+    age: { type: Number, min: 14, max: 100 },
+    gender: { type: String, trim: true },
     qualification: { type: String, default: 'Graduate', trim: true },
     specialization: { type: String, trim: true },
     college: { type: String, trim: true },
@@ -54,6 +61,7 @@ const CandidateLeadSchema = new Schema<ICandidateLead>(
     skills: [{ type: String, trim: true }],
     softSkills: [{ type: String, trim: true }],
     certifications: [{ type: String, trim: true }],
+    languagesKnown: [{ type: String, trim: true }],
     experienceYears: { type: Number, default: 0, min: 0 },
     previousCompany: { type: String, trim: true },
     designation: { type: String, trim: true },
@@ -61,6 +69,8 @@ const CandidateLeadSchema = new Schema<ICandidateLead>(
     expectedSalary: { type: String, trim: true },
     noticePeriod: { type: String, trim: true },
     preferredRole: { type: String, trim: true },
+    preferredIndustry: { type: String, trim: true },
+    employmentType: { type: String, trim: true },
     category: { type: String, default: 'General', trim: true, index: true },
     location: { type: String, default: 'India', trim: true, index: true },
     preferredLocation: { type: String, trim: true },
@@ -102,4 +112,61 @@ const CandidateLeadSchema = new Schema<ICandidateLead>(
 export const CandidateLeadModel = mongoose.model<ICandidateLead>(
   'CandidateLead',
   CandidateLeadSchema
+);
+
+export interface ILeadExtractionHistory extends Document {
+  employerId?: mongoose.Types.ObjectId;
+  companyId: mongoose.Types.ObjectId;
+  branchId?: mongoose.Types.ObjectId;
+  subscriptionId?: mongoose.Types.ObjectId;
+  extractedLeadIds: mongoose.Types.ObjectId[];
+  count: number;
+  remainingBalanceAfter: number;
+  status: 'completed' | 'failed';
+  extractedByUserId: mongoose.Types.ObjectId;
+  extractedByRole: string;
+  createdAt: Date;
+}
+
+const LeadExtractionHistorySchema = new Schema<ILeadExtractionHistory>(
+  {
+    employerId: { type: Schema.Types.ObjectId, ref: 'User' },
+    companyId: { type: Schema.Types.ObjectId, ref: 'Company', required: true, index: true },
+    branchId: { type: Schema.Types.ObjectId, ref: 'CompanyBranch' },
+    subscriptionId: { type: Schema.Types.ObjectId, ref: 'Subscription' },
+    extractedLeadIds: [{ type: Schema.Types.ObjectId, ref: 'CandidateLead' }],
+    count: { type: Number, required: true, default: 0 },
+    remainingBalanceAfter: { type: Number, required: true, default: 0 },
+    status: { type: String, enum: ['completed', 'failed'], default: 'completed' },
+    extractedByUserId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    extractedByRole: { type: String, required: true },
+  },
+  { timestamps: true }
+);
+
+export const LeadExtractionHistoryModel = mongoose.model<ILeadExtractionHistory>(
+  'LeadExtractionHistory',
+  LeadExtractionHistorySchema
+);
+
+export interface IHrLeadPermission extends Document {
+  companyId: mongoose.Types.ObjectId;
+  branchId?: mongoose.Types.ObjectId;
+  allowHrEmployeesToExtract: boolean;
+  updatedByManagerId: mongoose.Types.ObjectId;
+}
+
+const HrLeadPermissionSchema = new Schema<IHrLeadPermission>(
+  {
+    companyId: { type: Schema.Types.ObjectId, ref: 'Company', required: true, index: true },
+    branchId: { type: Schema.Types.ObjectId, ref: 'CompanyBranch', index: true },
+    allowHrEmployeesToExtract: { type: Boolean, default: false },
+    updatedByManagerId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  },
+  { timestamps: true }
+);
+
+export const HrLeadPermissionModel = mongoose.model<IHrLeadPermission>(
+  'HrLeadPermission',
+  HrLeadPermissionSchema
 );

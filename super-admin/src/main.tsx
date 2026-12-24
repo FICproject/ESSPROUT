@@ -18,6 +18,7 @@ import { JobsView } from './components/JobsView';
 import { CandidateLeadsView } from './components/CandidateLeadsView';
 import { CandidatesManagementView } from './components/CandidatesManagementView';
 import { BannersView } from './components/BannersView';
+import { TransactionsView } from './components/TransactionsView';
 import { RecruitmentCrmView } from './components/RecruitmentCrmView';
 import {
   AuditLogsView,
@@ -45,6 +46,7 @@ const SIDEBAR_MODULES: SidebarItem[] = [
   { id: 'candidates', name: 'Candidates Management', path: '/candidates', permission: PERMISSIONS.MANAGE_PLATFORM },
   { id: 'banners', name: 'Banners', path: '/banners', permission: PERMISSIONS.MANAGE_PLATFORM },
   { id: 'finance', name: 'Finance & Plans', path: '/finance', permission: PERMISSIONS.MANAGE_PAYMENTS },
+  { id: 'transactions', name: 'Transactions', path: '/transactions', permission: PERMISSIONS.MANAGE_PAYMENTS },
   { id: 'notifications', name: 'Notifications', path: '/notifications', permission: PERMISSIONS.MANAGE_PLATFORM },
   { id: 'reports', name: 'Reports & Analytics', path: '/reports', permission: PERMISSIONS.VIEW_AUDIT_LOGS },
   { id: 'audit', name: 'Audit Logs', path: '/audit-logs', permission: PERMISSIONS.VIEW_AUDIT_LOGS },
@@ -117,11 +119,11 @@ function AdminLogin({ onLogin }: { onLogin: (user: AuthUser) => void }) {
         className="w-full max-w-md rounded-3xl border border-[#E2E6E3] bg-white p-8 shadow-sm"
       >
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#079B55] text-sm font-bold text-white">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#A6101E] text-sm font-bold text-white">
             E
           </span>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#079B55]">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#A6101E]">
               ESSPROUT Super Admin
             </p>
             <h1 className="font-serif text-xl font-bold">
@@ -139,7 +141,7 @@ function AdminLogin({ onLogin }: { onLogin: (user: AuthUser) => void }) {
           </div>
         )}
         {info && (
-          <div className="mt-4 rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] px-3.5 py-2.5 text-xs text-[#056B3C]">
+          <div className="mt-4 rounded-xl border border-[#A6101E]/30 bg-[#FBECEE] px-3.5 py-2.5 text-xs text-[#7A0C16]">
             {info}
           </div>
         )}
@@ -151,7 +153,7 @@ function AdminLogin({ onLogin }: { onLogin: (user: AuthUser) => void }) {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm focus:border-[#079B55] focus:outline-none"
+              className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm focus:border-[#A6101E] focus:outline-none"
             />
           </div>
           {mode === 'login' && (
@@ -164,7 +166,7 @@ function AdminLogin({ onLogin }: { onLogin: (user: AuthUser) => void }) {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 pr-10 text-sm focus:border-[#079B55] focus:outline-none"
+                  className="w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 pr-10 text-sm focus:border-[#A6101E] focus:outline-none"
                 />
                 <button
                   type="button"
@@ -187,7 +189,7 @@ function AdminLogin({ onLogin }: { onLogin: (user: AuthUser) => void }) {
                   maxLength={6}
                   value={otp}
                   onChange={(e) => setOtp(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm focus:border-[#079B55] focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm focus:border-[#A6101E] focus:outline-none"
                 />
               </div>
               <div>
@@ -199,7 +201,7 @@ function AdminLogin({ onLogin }: { onLogin: (user: AuthUser) => void }) {
                     minLength={8}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 pr-10 text-sm focus:border-[#079B55] focus:outline-none"
+                    className="w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 pr-10 text-sm focus:border-[#A6101E] focus:outline-none"
                   />
                   <button
                     type="button"
@@ -216,7 +218,7 @@ function AdminLogin({ onLogin }: { onLogin: (user: AuthUser) => void }) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-xl bg-[#079B55] px-4 py-3 text-sm font-semibold text-white hover:bg-[#056B3C] disabled:opacity-50"
+            className="w-full rounded-xl bg-[#A6101E] px-4 py-3 text-sm font-semibold text-white hover:bg-[#7A0C16] disabled:opacity-50"
           >
             {loading
               ? 'Please wait...'
@@ -233,7 +235,7 @@ function AdminLogin({ onLogin }: { onLogin: (user: AuthUser) => void }) {
                 setMode(mode === 'login' ? 'forgot' : 'login');
                 setError('');
               }}
-              className="text-xs font-semibold text-[#079B55] hover:underline"
+              className="text-xs font-semibold text-[#A6101E] hover:underline"
             >
               {mode === 'login' ? 'Forgot password?' : 'Back to Admin Sign In'}
             </button>
@@ -258,7 +260,7 @@ function AdminLayout({
 
   return (
     <div className="flex min-h-screen bg-[#F7F8F6] text-[#151515]">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col justify-between overflow-y-auto bg-[#A6101E] p-5 text-[#F6E8DA] md:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col justify-between overflow-y-auto bg-[#A6101E] p-5 text-[#F6E8DA] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex">
         <div>
           <Link to="/" className="flex items-center gap-2.5 px-2 text-lg font-bold text-[#F6E8DA]">
             <img
@@ -435,6 +437,14 @@ function SuperAdminApp() {
             element={
               <PermissionGuard user={user} permission={PERMISSIONS.MANAGE_PAYMENTS}>
                 <FinanceView />
+              </PermissionGuard>
+            }
+          />
+          <Route
+            path="/transactions"
+            element={
+              <PermissionGuard user={user} permission={PERMISSIONS.MANAGE_PAYMENTS}>
+                <TransactionsView />
               </PermissionGuard>
             }
           />

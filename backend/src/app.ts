@@ -23,6 +23,7 @@ import { notificationsRouter } from './modules/notifications/notifications.route
 import { reportsRouter } from './modules/reports/reports.routes.js';
 import { adminRouter } from './modules/admin/admin.routes.js';
 import { siteContentRouter } from './modules/site-content/site-content.routes.js';
+import { leadsExtractionRouter } from './modules/admin/leads-extraction.routes.js';
 import { errorHandler } from './middleware/error.middleware.js';
 
 export function createApp() {
@@ -55,6 +56,7 @@ export function createApp() {
   });
 
   app.use(`${API_PREFIX}/auth`, authRouter);
+  app.use(`${API_PREFIX}/leads`, leadsExtractionRouter);
   app.use(`${API_PREFIX}/locations`, locationsRouter);
   app.use(`${API_PREFIX}/master-data`, masterDataRouter);
   app.use(`${API_PREFIX}`, openApiRouter);

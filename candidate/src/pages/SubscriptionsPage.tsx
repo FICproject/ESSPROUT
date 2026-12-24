@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { formatINR } from '@essprout/utils';
-import { candidateApi, getStoredUser } from '../lib/api';
+import { candidateApi, clearSession, getStoredUser } from '../lib/api';
+import ProfileDropdown from '../components/ProfileDropdown';
 import { openRazorpayCheckout } from '../lib/razorpay';
 
 interface CatalogItem {
@@ -21,7 +22,15 @@ export default function SubscriptionsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const navigate = useNavigate();
   const user = getStoredUser();
+
+  const handleLogout = () => {
+    clearSession();
+    setMenuOpen(false);
+    navigate('/login');
+  };
 
   useEffect(() => {
     Promise.all([
@@ -129,9 +138,11 @@ export default function SubscriptionsPage() {
       <header className="sticky top-0 z-40 border-b border-[#E2E6E3] bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
           <Link to="/" className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#079B55] text-sm font-bold text-white">
-              E
-            </span>
+            <img
+              src="/essprout-logo.jpg"
+              alt="ESSPROUT"
+              className="h-8 w-8 shrink-0 rounded-lg bg-white object-contain"
+            />
             <span className="text-lg font-bold tracking-tight">ESSPROUT</span>
           </Link>
           <nav className="hidden items-center gap-7 text-sm font-medium text-[#151515] md:flex">
@@ -143,12 +154,16 @@ export default function SubscriptionsPage() {
             <Link to="/about" className="hover:text-[#079B55]">About Us</Link>
           </nav>
           <div className="flex items-center gap-4 text-sm">
-            <Link
-              to={user ? '/dashboard' : '/login'}
-              className="rounded-full bg-[#079B55] px-4 py-2 font-semibold text-white hover:bg-[#056B3C]"
-            >
-              {user ? 'Dashboard' : 'Login'}
-            </Link>
+            {user ? (
+              <ProfileDropdown />
+            ) : (
+              <Link
+                to="/login"
+                className="rounded-full bg-[#079B55] px-4 py-2 font-semibold text-white hover:bg-[#056B3C]"
+              >
+                Login
+              </Link>
+            )}
           </div>
         </div>
       </header>

@@ -29,7 +29,7 @@ export default function SuperAdminHomePage() {
   return (
     <div className="flex min-h-screen bg-[#F7F8F6] text-[#151515]">
       <aside className="hidden w-64 border-r border-[#E2E6E3] bg-white p-6 md:block">
-        <div className="text-lg font-bold text-[#079B55]">ESSPROUT Admin</div>
+        <div className="text-lg font-bold text-[#A6101E]">ESSPROUT Admin</div>
         <nav className="mt-6 space-y-1.5">
           {sidebarModules.map((item) => (
             <div

@@ -336,11 +336,11 @@ export function CandidateLeadsView() {
             type="file"
             accept=".xlsx,.xls,.csv,.pdf,.doc,.docx"
             onChange={handleFileSelect}
-            className="max-w-full text-xs text-[#5C6460] file:mr-2 file:cursor-pointer file:rounded-lg file:border file:border-[#E2E6E3] file:bg-[#F7F8F6] file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-[#151515] hover:file:bg-[#E6F5ED]"
+            className="max-w-full text-xs text-[#5C6460] file:mr-2 file:cursor-pointer file:rounded-lg file:border file:border-[#E2E6E3] file:bg-[#F7F8F6] file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-[#151515] hover:file:bg-[#FBECEE]"
           />
         </div>
         {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700">{error}</div>}
-        {feedback && <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] px-4 py-2.5 text-xs text-[#056B3C]">{feedback}</div>}
+        {feedback && <div className="rounded-xl border border-[#A6101E]/30 bg-[#FBECEE] px-4 py-2.5 text-xs text-[#7A0C16]">{feedback}</div>}
         <div className="grid gap-3 sm:grid-cols-4">
           <input required placeholder="Full Name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
           <input required type="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
@@ -352,7 +352,7 @@ export function CandidateLeadsView() {
           <input placeholder="Location" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
         </div>
         <div className="flex justify-end">
-          <button type="submit" className="rounded-xl bg-[#079B55] px-5 py-2 text-xs font-semibold text-white hover:bg-[#056B3C]">
+          <button type="submit" className="rounded-xl bg-[#A6101E] px-5 py-2 text-xs font-semibold text-white hover:bg-[#7A0C16]">
             + Add Lead
           </button>
         </div>
@@ -413,7 +413,7 @@ export function CandidateLeadsView() {
                       <span
                         className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                           l.approvalStatus === 'approved'
-                            ? 'bg-[#E6F5ED] text-[#056B3C]'
+                            ? 'bg-[#FBECEE] text-[#7A0C16]'
                             : l.approvalStatus === 'rejected'
                               ? 'bg-red-50 text-red-700'
                               : 'bg-amber-50 text-amber-800'
@@ -425,7 +425,7 @@ export function CandidateLeadsView() {
                     <td className="px-3 py-2 text-xs">{l.isActive ? 'Active' : 'Inactive'}</td>
                     <td className="px-3 py-2 text-xs space-x-1.5 whitespace-nowrap">
                       {l.approvalStatus !== 'approved' && (
-                        <button type="button" onClick={() => handleApproval(l, 'approved')} className="rounded-lg bg-[#079B55] px-2.5 py-1 text-white">
+                        <button type="button" onClick={() => handleApproval(l, 'approved')} className="rounded-lg bg-[#A6101E] px-2.5 py-1 text-white">
                           Approve
                         </button>
                       )}

@@ -4,114 +4,61 @@ import { Check, ArrowLeft, Sparkles, Briefcase, Users, Layers } from 'lucide-rea
 import { formatINR } from '@essprout/utils';
 import { candidateApi } from '../lib/api';
 
-interface PlanCard {
+type PlanCategory = 'job_posting' | 'candidate_access' | 'hot_vacancy' | 'combo' | 'candidate';
+
+interface ApiPlan {
+  _id?: string;
   code: string;
   name: string;
-  priceINR: number;
+  audience: 'candidate' | 'employer';
+  category?: PlanCategory;
+  shortDescription?: string;
+  isFeatured?: boolean;
+  isPopular?: boolean;
+  basePriceINR?: number;
+  gstApplicable?: boolean;
+  gstPercent?: number;
+  gstAmountINR?: number;
+  totalPriceINR?: number;
+  priceMonthlyINR: number;
   priceYearlyINR?: number;
-  billingLabel: string;
-  description: string;
-  recommended?: boolean;
-  features: string[];
-  buttonLabel: string;
-  icon: 'sparkles' | 'briefcase' | 'users' | 'layers';
+  validityDays?: number;
+  credits?: {
+    jobCredits?: number;
+    candidateViews?: number;
+    hotJobCredits?: number;
+    leadCredits?: number;
+  };
+  features?: string[];
 }
 
-const DEFAULT_CANDIDATE_PLANS: PlanCard[] = [
+const EMPLOYER_CATEGORIES: Array<{
+  key: PlanCategory;
+  title: string;
+  subtitle: string;
+  icon: 'briefcase' | 'users' | 'sparkles' | 'layers';
+}> = [
   {
-    code: 'candidate_free',
-    name: 'Free Plan',
-    priceINR: 0,
-    billingLabel: 'Forever free',
-    description: 'Essential tools to discover jobs and apply directly to verified employers.',
-    features: [
-      'Create a candidate account',
-      'Create and manage a basic candidate profile',
-      'Browse available job vacancies',
-      'Search and explore companies',
-      'Apply for available jobs',
-      'Track submitted job applications',
-      'Receive application status updates',
-    ],
-    buttonLabel: 'Continue with Free Plan',
+    key: 'job_posting',
+    title: 'Job Posting',
+    subtitle: 'Publish verified job vacancies and manage hiring workflows.',
     icon: 'briefcase',
   },
   {
-    code: 'candidate_premium',
-    name: 'Premium Plan',
-    priceINR: 299,
-    billingLabel: '3 months validity',
-    description: 'Accelerated recruitment assistance with guaranteed interview scheduling.',
-    recommended: true,
-    features: [
-      'All features available in the Free Plan',
-      'Access to premium recruitment assistance',
-      '3 interview schedules within 3 months',
-      'Interview opportunities matched to your profile',
-      'Additional premium candidate support',
-    ],
-    buttonLabel: 'Choose Premium Plan',
-    icon: 'sparkles',
-  },
-];
-
-const DEFAULT_EMPLOYER_PLANS: PlanCard[] = [
-  {
-    code: 'employer_job_posting',
-    name: 'Job Posting Plan',
-    priceINR: 0,
-    billingLabel: 'per month',
-    description: 'For companies that only want to publish job vacancies and manage hiring.',
-    features: [
-      'Employer account access',
-      'Company profile & multiple branch management',
-      'Create and submit job vacancies',
-      'HR Manager approval workflow',
-      'Publish approved job vacancies',
-      'Receive, shortlist & reject candidate applications',
-      'Coordinate interviews and update statuses',
-    ],
-    buttonLabel: 'Choose Job Posting Plan',
-    icon: 'briefcase',
-  },
-  {
-    code: 'employer_leads',
-    name: 'Candidate Leads Plan',
-    priceINR: 0,
-    billingLabel: 'per month',
-    description: 'For companies that want direct access to curated candidate leads from Essprout Admin.',
-    features: [
-      'Employer account access',
-      'Access to the Candidate Leads module',
-      'Browse available candidate leads',
-      'View profiles & resumes per purchased access',
-      'Search & filter by qualification, skills, experience & location',
-      'Track previously accessed leads',
-    ],
-    buttonLabel: 'Choose Candidate Leads Plan',
+    key: 'candidate_access',
+    title: 'Candidate Database Access',
+    subtitle: 'Search curated candidates and unlock profiles & resumes.',
     icon: 'users',
   },
   {
-    code: 'employer_combined',
-    name: 'Job Posting + Candidate Leads Plan',
-    priceINR: 0,
-    billingLabel: 'per month',
-    description: 'Complete hiring suite combining job postings and the candidate lead database.',
-    recommended: true,
-    features: [
-      'All features in the Job Posting Plan',
-      'All features in the Candidate Leads Plan',
-      'Manage job vacancies and candidate applications',
-      'Access the available candidate lead database',
-      'Search and filter candidate leads',
-      'Manage recruitment activities from one dashboard',
-    ],
-    buttonLabel: 'Choose Combined Plan',
+    key: 'combo',
+    title: 'Combined Packages',
+    subtitle: 'Best value packages combining job postings and candidate profile views.',
     icon: 'layers',
   },
 ];
 
-function PlanIcon({ icon }: { icon: PlanCard['icon'] }) {
+function CategoryIcon({ icon }: { icon: 'sparkles' | 'briefcase' | 'users' | 'layers' }) {
   if (icon === 'sparkles') return <Sparkles className="h-5 w-5" />;
   if (icon === 'users') return <Users className="h-5 w-5" />;
   if (icon === 'layers') return <Layers className="h-5 w-5" />;
@@ -122,82 +69,142 @@ export default function PlanSelectionPage() {
   const { audience } = useParams<{ audience: string }>();
   const navigate = useNavigate();
   const isEmployer = audience === 'employer';
-  const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
-  const [plans, setPlans] = useState<PlanCard[]>(
-    isEmployer ? DEFAULT_EMPLOYER_PLANS : DEFAULT_CANDIDATE_PLANS
-  );
+  const [plans, setPlans] = useState<ApiPlan[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const defaults = isEmployer ? DEFAULT_EMPLOYER_PLANS : DEFAULT_CANDIDATE_PLANS;
     const targetAudience = isEmployer ? 'employer' : 'candidate';
-    setPlans(defaults);
+    setLoading(true);
     candidateApi
       .get(`/payments/plans?audience=${targetAudience}`)
       .then((res) => {
-        const apiPlans: Array<{
-          code: string;
-          name: string;
-          priceMonthlyINR: number;
-          priceYearlyINR?: number;
-          features?: string[];
-        }> = res.data?.data ?? [];
-        if (!Array.isArray(apiPlans) || apiPlans.length === 0) return;
-
-        const apiByCode = new Map(apiPlans.map((p) => [p.code, p]));
-        const merged = defaults.map((def) => {
-          const live = apiByCode.get(def.code);
-          if (!live) return def;
-          apiByCode.delete(def.code);
-          return {
-            ...def,
-            name: live.name || def.name,
-            priceINR: Number(live.priceMonthlyINR ?? def.priceINR),
-            priceYearlyINR: Number(live.priceYearlyINR ?? 0),
-            billingLabel:
-              live.priceYearlyINR && live.priceYearlyINR > 0
-                ? `per month • ${formatINR(live.priceYearlyINR)}/year`
-                : def.billingLabel,
-            features:
-              Array.isArray(live.features) && live.features.length > 0
-                ? live.features
-                : def.features,
-          };
-        });
-
-        apiByCode.forEach((extra) => {
-          merged.push({
-            code: extra.code,
-            name: extra.name,
-            priceINR: Number(extra.priceMonthlyINR ?? 0),
-            priceYearlyINR: Number(extra.priceYearlyINR ?? 0),
-            billingLabel:
-              extra.priceYearlyINR && extra.priceYearlyINR > 0
-                ? `per month • ${formatINR(extra.priceYearlyINR)}/year`
-                : 'per month',
-            description: isEmployer
-              ? 'Admin-configured employer recruitment plan.'
-              : 'Admin-configured candidate plan.',
-            features: Array.isArray(extra.features) ? extra.features : [],
-            buttonLabel: `Choose ${extra.name}`,
-            icon: isEmployer ? 'briefcase' : 'sparkles',
-          });
-        });
-
-        setPlans(merged);
+        setPlans(Array.isArray(res.data?.data) ? res.data.data : []);
       })
-      .catch(() => null);
+      .catch(() => setPlans([]))
+      .finally(() => setLoading(false));
   }, [isEmployer]);
 
-  const handleSelectPlan = (plan: PlanCard) => {
+  const handleSelectPlan = (plan: ApiPlan) => {
     localStorage.setItem('essprout_selected_plan', plan.code);
-    localStorage.setItem('essprout_selected_billing_cycle', billingCycle);
     if (isEmployer) {
-      navigate(`/employer/register?plan=${encodeURIComponent(plan.code)}&billing=${billingCycle}`);
-    } else if (plan.code === 'candidate_premium') {
-      navigate('/subscriptions');
+      navigate(`/employer/register?plan=${encodeURIComponent(plan.code)}`);
     } else {
-      navigate('/');
+      navigate(`/register?plan=${encodeURIComponent(plan.code)}`);
     }
+  };
+
+  const renderPlanCard = (plan: ApiPlan, icon: 'sparkles' | 'briefcase' | 'users' | 'layers') => {
+    const basePrice = Number(plan.basePriceINR ?? plan.priceMonthlyINR ?? 0);
+    const gstApplicable = Boolean(plan.gstApplicable);
+    const gstPercent = Number(plan.gstPercent ?? 18);
+    const gstAmount = gstApplicable ? Number(plan.gstAmountINR ?? Math.round((basePrice * gstPercent) / 100)) : 0;
+    const totalPrice = Number(plan.totalPriceINR ?? basePrice + gstAmount);
+    const validityDays = Number(plan.validityDays ?? 30);
+
+    const badge =
+      plan.category === 'combo'
+        ? 'Save ₹299'
+        : plan.code === 'emp_job_2'
+        ? 'Save ₹499'
+        : plan.code === 'emp_hot_2'
+        ? 'Save ₹399'
+        : plan.isFeatured
+        ? 'Featured'
+        : plan.isPopular
+        ? 'Popular'
+        : null;
+    const perViewLabel =
+      plan.code === 'emp_cand_search_999'
+        ? '₹16.65 / view'
+        : plan.code === 'emp_cand_views_100'
+        ? '₹15 / view'
+        : null;
+
+    return (
+      <div
+        key={plan.code}
+        className={`relative flex flex-col justify-between rounded-3xl border bg-white p-7 shadow-sm transition hover:shadow-md ${
+          plan.isPopular || plan.isFeatured ? 'border-2 border-[#079B55]' : 'border-[#E2E6E3]'
+        }`}
+      >
+        {badge && (
+          <span className="absolute -top-3 right-6 rounded-full bg-[#079B55] px-3 py-1 text-[11px] font-semibold text-white">
+            {badge}
+          </span>
+        )}
+
+        <div>
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#E6F5ED] text-[#079B55]">
+            <CategoryIcon icon={icon} />
+          </div>
+          <h3 className="mt-4 font-serif text-2xl font-bold lining-nums tabular-nums text-[#151515]">{plan.name}</h3>
+          <p className="mt-1.5 text-xs text-[#5C6460]">
+            {plan.shortDescription || 'Admin-configured plan synced live from ESSPROUT Super Admin.'}
+          </p>
+
+          <div className="mt-5 border-y border-[#E2E6E3] py-4">
+            <p className="font-sans text-3xl font-bold text-[#151515]">{formatINR(totalPrice)}</p>
+            {totalPrice > 0 && (
+              <>
+                <p className="mt-1 text-xs text-[#5C6460]">
+                  {gstApplicable
+                    ? `${formatINR(basePrice)} + ${gstPercent}% GST (${formatINR(gstAmount)})`
+                    : `${formatINR(basePrice)} (No GST)`}
+                </p>
+                <p className="mt-0.5 text-[11px] font-medium text-[#056B3C]">
+                  Validity: {validityDays} Days
+                  {perViewLabel ? ` • ${perViewLabel}` : ''}
+                </p>
+              </>
+            )}
+          </div>
+
+          {plan.credits && (
+            <div className="mt-4 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+              {(plan.credits.jobCredits ?? 0) > 0 && (
+                <span className="rounded-full bg-[#E6F5ED] px-2.5 py-0.5 text-[#056B3C]">
+                  {plan.credits.jobCredits} Job Credit(s)
+                </span>
+              )}
+              {(plan.credits.candidateViews ?? 0) > 0 && (
+                <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-blue-700">
+                  {plan.credits.candidateViews} Candidate Views
+                </span>
+              )}
+              {(plan.credits.hotJobCredits ?? 0) > 0 && (
+                <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-amber-700">
+                  {plan.credits.hotJobCredits} Hot Job Credit(s)
+                </span>
+              )}
+              {(plan.credits.leadCredits ?? 0) > 0 && (
+                <span className="rounded-full bg-purple-50 px-2.5 py-0.5 text-purple-700">
+                  {plan.credits.leadCredits} Lead Credits
+                </span>
+              )}
+            </div>
+          )}
+
+          {Array.isArray(plan.features) && plan.features.length > 0 && (
+            <ul className="mt-4 space-y-2">
+              {plan.features.map((feat) => (
+                <li key={feat} className="flex items-start gap-2 text-xs text-[#151515]">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#079B55]" />
+                  <span>{feat}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => handleSelectPlan(plan)}
+          className="mt-7 w-full rounded-xl bg-[#079B55] px-4 py-3 text-xs font-semibold text-white transition hover:bg-[#056B3C]"
+        >
+          {totalPrice === 0 ? 'Continue' : 'Buy Now'}
+        </button>
+      </div>
+    );
   };
 
   return (
@@ -205,9 +212,11 @@ export default function PlanSelectionPage() {
       <header className="border-b border-[#E2E6E3] bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <Link to="/" className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#079B55] text-sm font-bold text-white">
-              E
-            </span>
+            <img
+              src="/essprout-logo.jpg"
+              alt="ESSPROUT"
+              className="h-8 w-8 shrink-0 rounded-lg bg-white object-contain"
+            />
             <span className="text-lg font-bold tracking-tight">ESSPROUT</span>
           </Link>
           <button
@@ -231,102 +240,36 @@ export default function PlanSelectionPage() {
           </h1>
           <p className="mx-auto mt-2 max-w-2xl text-sm text-[#5C6460]">
             {isEmployer
-              ? 'Select the plan that best fits your hiring needs — publish job vacancies, access curated candidate leads, or both.'
-              : 'Job search and applications are always free. Upgrade to Premium for dedicated recruitment assistance and scheduled interviews.'}
+              ? 'All pricing, GST, validity, and credit limits are dynamically managed by ESSPROUT Admin.'
+              : 'Job search and applications are always free. Upgrade to Premium for dedicated recruitment assistance.'}
           </p>
         </div>
 
-        {isEmployer && (
-          <div className="mt-7 flex justify-center">
-            <div className="inline-flex rounded-full border border-[#E2E6E3] bg-white p-1 shadow-sm">
-              <button
-                type="button"
-                onClick={() => setBillingCycle('monthly')}
-                className={`rounded-full px-5 py-2 text-xs font-semibold transition ${
-                  billingCycle === 'monthly'
-                    ? 'bg-[#079B55] text-white'
-                    : 'text-[#5C6460] hover:text-[#151515]'
-                }`}
-              >
-                Monthly
-              </button>
-              <button
-                type="button"
-                onClick={() => setBillingCycle('yearly')}
-                className={`rounded-full px-5 py-2 text-xs font-semibold transition ${
-                  billingCycle === 'yearly'
-                    ? 'bg-[#079B55] text-white'
-                    : 'text-[#5C6460] hover:text-[#151515]'
-                }`}
-              >
-                Yearly
-              </button>
-            </div>
+        {loading ? (
+          <p className="mt-12 text-center text-sm text-[#5C6460]">Loading plans...</p>
+        ) : isEmployer ? (
+          <div className="mt-12 space-y-12">
+            {EMPLOYER_CATEGORIES.map((cat) => {
+              const catPlans = plans.filter((p) => (p.category || 'job_posting') === cat.key);
+              if (catPlans.length === 0) return null;
+              return (
+                <section key={cat.key} className="mx-auto max-w-4xl">
+                  <div className="mb-5 text-center">
+                    <h2 className="font-serif text-2xl font-bold text-[#151515]">{cat.title}</h2>
+                    <p className="mt-1 text-xs text-[#5C6460]">{cat.subtitle}</p>
+                  </div>
+                  <div className="grid gap-6 md:grid-cols-2">
+                    {catPlans.map((plan) => renderPlanCard(plan, cat.icon))}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="mx-auto mt-10 grid max-w-4xl gap-6 md:grid-cols-2">
+            {plans.map((plan) => renderPlanCard(plan, 'sparkles'))}
           </div>
         )}
-
-        <div
-          className={`mt-8 grid gap-6 ${
-            isEmployer ? 'md:grid-cols-3' : 'mx-auto max-w-4xl md:grid-cols-2'
-          }`}
-        >
-          {plans.map((plan) => (
-            <div
-              key={plan.code}
-              className={`relative flex flex-col justify-between rounded-3xl border bg-white p-7 shadow-sm transition hover:shadow-md ${
-                plan.recommended ? 'border-2 border-[#079B55]' : 'border-[#E2E6E3]'
-              }`}
-            >
-              {plan.recommended && (
-                <span className="absolute -top-3 right-6 rounded-full bg-[#079B55] px-3 py-1 text-[11px] font-semibold text-white">
-                  Recommended
-                </span>
-              )}
-
-              <div>
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#E6F5ED] text-[#079B55]">
-                  <PlanIcon icon={plan.icon} />
-                </div>
-                <h2 className="mt-4 font-serif text-2xl font-bold text-[#151515]">{plan.name}</h2>
-                <p className="mt-1.5 text-xs text-[#5C6460]">{plan.description}</p>
-
-                <div className="mt-5 border-y border-[#E2E6E3] py-4">
-                  <p className="font-sans text-3xl font-bold text-[#151515]">
-                    {formatINR(
-                      isEmployer && billingCycle === 'yearly' && (plan.priceYearlyINR ?? 0) > 0
-                        ? plan.priceYearlyINR!
-                        : plan.priceINR
-                    )}
-                  </p>
-                  <p className="mt-0.5 text-xs text-[#5C6460]">
-                    {isEmployer
-                      ? billingCycle === 'yearly'
-                        ? 'per year'
-                        : 'per month'
-                      : plan.billingLabel}
-                  </p>
-                </div>
-
-                <ul className="mt-5 space-y-2.5">
-                  {plan.features.map((feat) => (
-                    <li key={feat} className="flex items-start gap-2 text-xs text-[#151515]">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#079B55]" />
-                      <span>{feat}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => handleSelectPlan(plan)}
-                className="mt-7 w-full rounded-xl bg-[#079B55] px-4 py-3 text-xs font-semibold text-white transition hover:bg-[#056B3C]"
-              >
-                {plan.buttonLabel}
-              </button>
-            </div>
-          ))}
-        </div>
       </main>
     </div>
   );

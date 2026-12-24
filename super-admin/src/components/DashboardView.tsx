@@ -155,7 +155,7 @@ export function DashboardView() {
         />
         <button
           onClick={loadOverview}
-          className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white hover:bg-[#056B3C]"
+          className="rounded-xl bg-[#A6101E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#7A0C16]"
         >
           Apply Filters
         </button>
@@ -229,7 +229,7 @@ export function DashboardView() {
               <div className="mt-4 space-y-2.5 text-xs">
                 <div className="flex justify-between border-b border-[#E2E6E3] pb-1.5">
                   <span className="text-[#5C6460]">Monthly Revenue</span>
-                  <span className="font-semibold text-[#056B3C]">
+                  <span className="font-semibold text-[#7A0C16]">
                     {formatINR(stats?.monthlyRevenueINR ?? 0)}
                   </span>
                 </div>

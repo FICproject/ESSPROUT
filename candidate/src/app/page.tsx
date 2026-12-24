@@ -44,9 +44,11 @@ export default function LandingPage() {
       <header className="sticky top-0 z-50 border-b border-[#E2E6E3] bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
           <Link href="/" className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#079B55] text-lg font-bold text-white">
-              E
-            </span>
+            <img
+              src="/essprout-logo.jpg"
+              alt="ESSPROUT"
+              className="h-9 w-9 shrink-0 rounded-lg bg-white object-contain"
+            />
             <span className="text-xl font-bold tracking-tight text-[#151515]">ESSPROUT</span>
           </Link>
 
@@ -273,9 +275,11 @@ export default function LandingPage() {
       <footer className="border-t border-[#E2E6E3] bg-white py-12">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 sm:flex-row">
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[#079B55] text-sm font-bold text-white">
-              E
-            </span>
+            <img
+              src="/essprout-logo.jpg"
+              alt="ESSPROUT"
+              className="h-7 w-7 shrink-0 rounded-md bg-white object-contain"
+            />
             <span className="font-bold text-[#151515]">ESSPROUT</span>
           </div>
           <p className="text-xs text-[#5C6460]">

@@ -93,7 +93,7 @@ export function EmployersView() {
         </div>
       )}
       {feedback && (
-        <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] px-4 py-3 text-xs text-[#056B3C]">
+        <div className="rounded-xl border border-[#A6101E]/30 bg-[#FBECEE] px-4 py-3 text-xs text-[#7A0C16]">
           {feedback}
         </div>
       )}
@@ -114,7 +114,7 @@ export function EmployersView() {
           </select>
           <button
             onClick={loadCompanies}
-            className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-sm font-medium hover:border-[#079B55]"
+            className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-sm font-medium hover:border-[#A6101E]"
           >
             Refresh
           </button>
@@ -137,7 +137,7 @@ export function EmployersView() {
               {companies.map((c) => {
                 const statusColor =
                   c.verificationStatus === 'approved'
-                    ? 'bg-[#E6F5ED] text-[#056B3C]'
+                    ? 'bg-[#FBECEE] text-[#7A0C16]'
                     : c.verificationStatus === 'rejected' || c.verificationStatus === 'suspended'
                     ? 'bg-red-50 text-red-700'
                     : 'bg-amber-50 text-amber-800';
@@ -145,12 +145,12 @@ export function EmployersView() {
                   <div
                     key={c._id}
                     onClick={() => openVerification(c._id)}
-                    className="flex h-full cursor-pointer flex-col justify-between rounded-2xl border border-[#E2E6E3] bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-[#079B55]/50 hover:shadow-md"
+                    className="flex h-full cursor-pointer flex-col justify-between rounded-2xl border border-[#E2E6E3] bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-[#A6101E]/50 hover:shadow-md"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-3">
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] text-base font-bold text-[#079B55]">
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] text-base font-bold text-[#A6101E]">
                             {c.logoUrl ? (
                               <img
                                 src={c.logoUrl}
@@ -186,7 +186,7 @@ export function EmployersView() {
                           <p className="text-[10px] text-[#5C6460]">Jobs</p>
                         </div>
                         <div>
-                          <p className="text-sm font-bold text-[#079B55]">{c.selectedCount ?? '—'}</p>
+                          <p className="text-sm font-bold text-[#A6101E]">{c.selectedCount ?? '—'}</p>
                           <p className="text-[10px] text-[#5C6460]">Selected</p>
                         </div>
                       </div>
@@ -202,7 +202,7 @@ export function EmployersView() {
                         e.stopPropagation();
                         openVerification(c._id);
                       }}
-                      className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#056B3C]"
+                      className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#A6101E] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#7A0C16]"
                     >
                       View Details
                     </button>
@@ -219,7 +219,7 @@ export function EmployersView() {
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E2E6E3] bg-white p-6 shadow-xl space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] text-base font-bold text-[#079B55]">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] text-base font-bold text-[#A6101E]">
                 {detail.company.logoUrl ? (
                   <img
                     src={detail.company.logoUrl}
@@ -251,7 +251,7 @@ export function EmployersView() {
               <ul className="mt-1 space-y-1 text-xs">
                 {detail.signedDocuments.map((d: any) => (
                   <li key={d.key}>
-                    <a href={d.url} target="_blank" rel="noreferrer" className="text-[#079B55] underline">
+                    <a href={d.url} target="_blank" rel="noreferrer" className="text-[#A6101E] underline">
                       {d.key}
                     </a>
                   </li>
@@ -271,7 +271,7 @@ export function EmployersView() {
                     <span className="font-medium text-[#151515]">{u.fullName}</span>
                     <span className="ml-1.5 text-[#5C6460]">({u.email})</span>
                   </div>
-                  <span className="rounded-full bg-[#E6F5ED] px-2.5 py-0.5 text-[10px] font-semibold capitalize text-[#056B3C]">
+                  <span className="rounded-full bg-[#FBECEE] px-2.5 py-0.5 text-[10px] font-semibold capitalize text-[#7A0C16]">
                     {u.role.replace('_', ' ')}
                   </span>
                 </div>
@@ -300,13 +300,13 @@ export function EmployersView() {
                 <p className="text-[10px] text-[#5C6460]">Applied</p>
               </div>
               <div>
-                <p className="text-base font-bold text-[#079B55]">
+                <p className="text-base font-bold text-[#A6101E]">
                   {detail.summary?.totalSelected ?? 0}
                 </p>
                 <p className="text-[10px] text-[#5C6460]">Selected</p>
               </div>
               <div>
-                <p className="text-base font-bold text-[#056B3C]">
+                <p className="text-base font-bold text-[#7A0C16]">
                   {detail.summary?.totalJoined ?? 0}
                 </p>
                 <p className="text-[10px] text-[#5C6460]">Joined</p>
@@ -337,7 +337,7 @@ export function EmployersView() {
                       className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                         b.isActive === false
                           ? 'bg-red-50 text-red-700'
-                          : 'bg-[#E6F5ED] text-[#056B3C]'
+                          : 'bg-[#FBECEE] text-[#7A0C16]'
                       }`}
                     >
                       {b.isActive === false ? 'Suspended' : 'Active'}
@@ -374,10 +374,10 @@ export function EmployersView() {
                         <td className="px-3 py-2 font-medium text-[#151515]">{j.title}</td>
                         <td className="px-3 py-2 text-[#5C6460]">{j.postedBy || 'HR Team'}</td>
                         <td className="px-3 py-2 text-center font-semibold">{j.appliedCount ?? 0}</td>
-                        <td className="px-3 py-2 text-center font-semibold text-[#079B55]">
+                        <td className="px-3 py-2 text-center font-semibold text-[#A6101E]">
                           {j.selectedCount ?? 0}
                         </td>
-                        <td className="px-3 py-2 text-center font-semibold text-[#056B3C]">
+                        <td className="px-3 py-2 text-center font-semibold text-[#7A0C16]">
                           {j.joinedCount ?? 0}
                         </td>
                       </tr>
@@ -412,7 +412,7 @@ export function EmployersView() {
               {detail.company.verificationStatus !== 'approved' && (
                 <button
                   onClick={() => handleDecision(detail.company._id, 'approved')}
-                  className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white"
+                  className="rounded-xl bg-[#A6101E] px-4 py-2 text-xs font-semibold text-white"
                 >
                   Approve
                 </button>

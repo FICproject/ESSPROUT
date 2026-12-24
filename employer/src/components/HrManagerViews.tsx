@@ -69,10 +69,10 @@ export function HrManagerDashboardView() {
         <div className="flex flex-wrap gap-2">
           {branches.length > 0 && (
             <>
-              <Link to="/employer/job-approvals" className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white">
+              <Link to="/employer/job-approvals" className="rounded-xl bg-[#3C1053] px-4 py-2 text-xs font-semibold text-white">
                 Review &amp; Approve Vacancies
               </Link>
-              <Link to="/employer/applications" className="rounded-xl border border-[#079B55] px-4 py-2 text-xs font-semibold text-[#079B55]">
+              <Link to="/employer/applications" className="rounded-xl border border-[#3C1053] px-4 py-2 text-xs font-semibold text-[#3C1053]">
                 Branch Applications
               </Link>
             </>
@@ -180,7 +180,7 @@ export function HrManagerRecruitmentView() {
             key={t.key}
             onClick={() => setTab(t.key as typeof tab)}
             className={`rounded-xl px-4 py-2 text-xs font-semibold ${
-              tab === t.key ? 'bg-[#079B55] text-white' : 'border border-[#E2E6E3] bg-white'
+              tab === t.key ? 'bg-[#3C1053] text-white' : 'border border-[#E2E6E3] bg-white'
             }`}
           >
             {t.label}
@@ -189,7 +189,7 @@ export function HrManagerRecruitmentView() {
       </div>
 
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
-      {feedback && <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] p-3 text-xs text-[#056B3C]">{feedback}</div>}
+      {feedback && <div className="rounded-xl border border-[#3C1053]/30 bg-[#F2EBF6] p-3 text-xs text-[#2A0B3B]">{feedback}</div>}
 
       {tab === 'vacancies' && (
         <div className="space-y-6">
@@ -198,7 +198,7 @@ export function HrManagerRecruitmentView() {
             {requests.map((r) => (
               <div key={r._id} className="flex items-center justify-between border-b border-[#E2E6E3] pb-2 text-xs last:border-0">
                 <span>{r.jobTitle} ({r.companyId?.name}) — {r.status}</span>
-                <button onClick={() => convertToVacancy(r._id)} className="rounded-lg bg-[#079B55] px-3 py-1 text-white">
+                <button onClick={() => convertToVacancy(r._id)} className="rounded-lg bg-[#3C1053] px-3 py-1 text-white">
                   Create Vacancy
                 </button>
               </div>
@@ -229,7 +229,7 @@ export function HrManagerRecruitmentView() {
                     ))}
                   </select>
                   <button onClick={() => updateVacancyStatus(v._id, 'on_hold')} className="rounded-lg border px-2 py-1">Hold</button>
-                  <button onClick={() => updateVacancyStatus(v._id, 'filled')} className="rounded-lg border border-[#079B55] px-2 py-1 text-[#079B55]">Mark Filled</button>
+                  <button onClick={() => updateVacancyStatus(v._id, 'filled')} className="rounded-lg border border-[#3C1053] px-2 py-1 text-[#3C1053]">Mark Filled</button>
                 </div>
               </div>
             ))}
@@ -247,7 +247,7 @@ export function HrManagerRecruitmentView() {
                   {s.requirementId?.title} • History entries: {s.stageHistory?.length ?? 0}
                 </p>
               </div>
-              <span className="rounded-full bg-[#E6F5ED] px-3 py-1 font-semibold capitalize text-[#056B3C]">
+              <span className="rounded-full bg-[#F2EBF6] px-3 py-1 font-semibold capitalize text-[#2A0B3B]">
                 {s.stage}
               </span>
             </div>
@@ -318,7 +318,7 @@ export function HrManagerTeamTasksView() {
     <div className="mx-auto max-w-6xl space-y-6">
       <h1 className="font-serif text-2xl font-bold">Team &amp; Task Allocation</h1>
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
-      {feedback && <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] p-3 text-xs text-[#056B3C]">{feedback}</div>}
+      {feedback && <div className="rounded-xl border border-[#3C1053]/30 bg-[#F2EBF6] p-3 text-xs text-[#2A0B3B]">{feedback}</div>}
 
       <form onSubmit={createTask} className="grid gap-3 rounded-2xl border border-[#E2E6E3] bg-white p-5 sm:grid-cols-3">
         <input required placeholder="Task Title" value={title} onChange={(e) => setTitle(e.target.value)} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
@@ -330,7 +330,7 @@ export function HrManagerTeamTasksView() {
             </option>
           ))}
         </select>
-        <button type="submit" className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white">Assign Task</button>
+        <button type="submit" className="rounded-xl bg-[#3C1053] px-4 py-2 text-xs font-semibold text-white">Assign Task</button>
       </form>
 
       <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-2 text-xs">

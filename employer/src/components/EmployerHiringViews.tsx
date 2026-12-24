@@ -143,14 +143,14 @@ export function JobPostingsView({
           <button
             type="button"
             onClick={() => setShowCreateModal(true)}
-            className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white hover:bg-[#056B3C]"
+            className="rounded-xl bg-[#3C1053] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2A0B3B]"
           >
             + Add Job
           </button>
         )}
       </div>
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
-      {feedback && <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] p-3 text-xs text-[#056B3C]">{feedback}</div>}
+      {feedback && <div className="rounded-xl border border-[#3C1053]/30 bg-[#F2EBF6] p-3 text-xs text-[#2A0B3B]">{feedback}</div>}
 
       {!approvalsOnly && (showCreateModal || editingJob) && (
         <VacancyWizardModal
@@ -181,7 +181,7 @@ export function JobPostingsView({
                 <div className="flex items-start justify-between gap-2">
                   <p className="font-semibold text-[#151515]">{j.title}</p>
                   {j.branchId?.name && (
-                    <span className="shrink-0 rounded-full bg-[#E6F5ED] px-2 py-0.5 text-[11px] font-medium text-[#056B3C]">
+                    <span className="shrink-0 rounded-full bg-[#F2EBF6] px-2 py-0.5 text-[11px] font-medium text-[#2A0B3B]">
                       {j.branchId.name}
                     </span>
                   )}
@@ -203,7 +203,7 @@ export function JobPostingsView({
                 <button
                   type="button"
                   onClick={() => setSelectedJob(j)}
-                  className="rounded-lg border border-[#E2E6E3] px-3 py-1 text-[#151515] hover:border-[#079B55]"
+                  className="rounded-lg border border-[#E2E6E3] px-3 py-1 text-[#151515] hover:border-[#3C1053]"
                 >
                   View Details
                 </button>
@@ -211,13 +211,13 @@ export function JobPostingsView({
                   <button
                     type="button"
                     onClick={() => setEditingJob(j)}
-                    className="rounded-lg border border-[#079B55] px-3 py-1 text-[#079B55] hover:bg-[#E6F5ED]"
+                    className="rounded-lg border border-[#3C1053] px-3 py-1 text-[#3C1053] hover:bg-[#F2EBF6]"
                   >
                     Edit
                   </button>
                 )}
                 {['draft', 'rejected'].includes(j.status) && (
-                  <button onClick={() => handleSubmitForApproval(j._id)} className="rounded-lg border border-[#079B55] px-3 py-1 text-[#079B55]">
+                  <button onClick={() => handleSubmitForApproval(j._id)} className="rounded-lg border border-[#3C1053] px-3 py-1 text-[#3C1053]">
                     Submit for Approval
                   </button>
                 )}
@@ -232,7 +232,7 @@ export function JobPostingsView({
                 )}
                 {canApprove && j.status === 'pending_approval' && (
                   <>
-                    <button onClick={() => handleDecision(j._id, 'approve', false)} className="rounded-lg bg-[#079B55] px-3 py-1 text-white">
+                    <button onClick={() => handleDecision(j._id, 'approve', false)} className="rounded-lg bg-[#3C1053] px-3 py-1 text-white">
                       Approve &amp; Publish
                     </button>
                     <button onClick={() => handleDecision(j._id, 'reject')} className="rounded-lg border border-red-300 px-3 py-1 text-red-700">
@@ -241,7 +241,7 @@ export function JobPostingsView({
                   </>
                 )}
                 {canApprove && ['approved', 'paused'].includes(j.status) && (
-                  <button onClick={() => handleDecision(j._id, 'publish')} className="rounded-lg bg-[#079B55] px-3 py-1 text-white">
+                  <button onClick={() => handleDecision(j._id, 'publish')} className="rounded-lg bg-[#3C1053] px-3 py-1 text-white">
                     Publish
                   </button>
                 )}
@@ -384,7 +384,7 @@ export function ApplicationsView() {
     <div className="mx-auto max-w-6xl space-y-6">
       <h1 className="font-serif text-2xl font-bold">Candidate Applications</h1>
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
-      {feedback && <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] p-3 text-xs text-[#056B3C]">{feedback}</div>}
+      {feedback && <div className="rounded-xl border border-[#3C1053]/30 bg-[#F2EBF6] p-3 text-xs text-[#2A0B3B]">{feedback}</div>}
 
       <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-3">
         {apps.length === 0 ? (
@@ -398,9 +398,9 @@ export function ApplicationsView() {
               </div>
               <div className="space-x-2 text-xs">
                 <button onClick={() => viewCandidate(a._id)} className="rounded-lg border border-[#E2E6E3] px-2.5 py-1">Profile &amp; Resume</button>
-                <button onClick={() => updateStatus(a._id, 'shortlisted')} className="rounded-lg border border-[#079B55] px-2.5 py-1 text-[#079B55]">Shortlist</button>
+                <button onClick={() => updateStatus(a._id, 'shortlisted')} className="rounded-lg border border-[#3C1053] px-2.5 py-1 text-[#3C1053]">Shortlist</button>
                 <button onClick={() => scheduleInterview(a._id)} className="rounded-lg border border-[#E2E6E3] px-2.5 py-1">Schedule Interview</button>
-                <button onClick={() => updateStatus(a._id, 'selected')} className="rounded-lg bg-[#079B55] px-2.5 py-1 text-white">Select</button>
+                <button onClick={() => updateStatus(a._id, 'selected')} className="rounded-lg bg-[#3C1053] px-2.5 py-1 text-white">Select</button>
                 <button onClick={() => updateStatus(a._id, 'rejected')} className="rounded-lg border border-red-300 px-2.5 py-1 text-red-700">Reject</button>
               </div>
             </div>
@@ -417,7 +417,7 @@ export function ApplicationsView() {
           <p>Headline: {selected.profile?.headline || '—'} • Exp: {selected.profile?.experienceYears ?? 0} yrs</p>
           <p>Skills: {(selected.profile?.skills ?? []).join(', ') || '—'}</p>
           {selected.resumeSignedUrl?.url && (
-            <a href={selected.resumeSignedUrl.url} target="_blank" rel="noreferrer" className="inline-block font-semibold text-[#079B55] underline">
+            <a href={selected.resumeSignedUrl.url} target="_blank" rel="noreferrer" className="inline-block font-semibold text-[#3C1053] underline">
               Download Resume (Signed URL)
             </a>
           )}
@@ -502,7 +502,7 @@ export function InterviewsOutcomesView() {
     <div className="mx-auto max-w-6xl space-y-6">
       <h1 className="font-serif text-2xl font-bold">Interviews, Offers &amp; Placements</h1>
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
-      {feedback && <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] p-3 text-xs text-[#056B3C]">{feedback}</div>}
+      {feedback && <div className="rounded-xl border border-[#3C1053]/30 bg-[#F2EBF6] p-3 text-xs text-[#2A0B3B]">{feedback}</div>}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
           <h2 className="font-serif text-lg font-bold">Interviews ({interviews.length})</h2>
@@ -513,7 +513,7 @@ export function InterviewsOutcomesView() {
                 <p className="text-[#5C6460]">{formatDateTimeIST(i.scheduledAt)} • {i.status}</p>
                 <div className="flex flex-wrap gap-1.5">
                   <button onClick={() => remindInterview(i._id)} className="rounded border px-2 py-0.5">Remind</button>
-                  <button onClick={() => updateInterview(i._id, 'completed')} className="rounded border border-[#079B55] px-2 py-0.5 text-[#079B55]">Complete</button>
+                  <button onClick={() => updateInterview(i._id, 'completed')} className="rounded border border-[#3C1053] px-2 py-0.5 text-[#3C1053]">Complete</button>
                   <button onClick={() => updateInterview(i._id, 'rescheduled')} className="rounded border px-2 py-0.5">Reschedule</button>
                   <button onClick={() => updateInterview(i._id, 'cancelled')} className="rounded border border-red-300 px-2 py-0.5 text-red-700">Cancel</button>
                 </div>
@@ -540,8 +540,8 @@ export function InterviewsOutcomesView() {
                 <p className="font-semibold">{p.candidateId?.fullName || 'Candidate'}</p>
                 <p className="text-[#5C6460]">Status: {p.status}</p>
                 <div className="flex flex-wrap gap-1.5">
-                  <button onClick={() => verifyJoining(p._id)} className="rounded border border-[#079B55] px-2 py-0.5 text-[#079B55]">Verify Joining</button>
-                  <button onClick={() => closePlacement(p._id)} className="rounded bg-[#079B55] px-2 py-0.5 text-white">Close</button>
+                  <button onClick={() => verifyJoining(p._id)} className="rounded border border-[#3C1053] px-2 py-0.5 text-[#3C1053]">Verify Joining</button>
+                  <button onClick={() => closePlacement(p._id)} className="rounded bg-[#3C1053] px-2 py-0.5 text-white">Close</button>
                 </div>
               </div>
             ))}
@@ -608,7 +608,7 @@ export function ManagedRequestsView() {
     <div className="mx-auto max-w-6xl space-y-6">
       <h1 className="font-serif text-2xl font-bold">Managed Recruitment Requests</h1>
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
-      {feedback && <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] p-3 text-xs text-[#056B3C]">{feedback}</div>}
+      {feedback && <div className="rounded-xl border border-[#3C1053]/30 bg-[#F2EBF6] p-3 text-xs text-[#2A0B3B]">{feedback}</div>}
 
       <form onSubmit={submitRequest} className="grid gap-3 rounded-2xl border border-[#E2E6E3] bg-white p-5 sm:grid-cols-3">
         <input required placeholder="Job Title" value={form.jobTitle} onChange={(e) => setForm({ ...form, jobTitle: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
@@ -623,7 +623,7 @@ export function ManagedRequestsView() {
           <option value="urgent">Urgent</option>
         </select>
         <textarea required rows={2} placeholder="Requirement description..." value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm sm:col-span-2" />
-        <button type="submit" className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white">Submit Request</button>
+        <button type="submit" className="rounded-xl bg-[#3C1053] px-4 py-2 text-xs font-semibold text-white">Submit Request</button>
       </form>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -644,7 +644,7 @@ export function ManagedRequestsView() {
             {submissions.map((s) => (
               <div key={s._id} className="flex justify-between border-b border-[#E2E6E3] pb-1.5">
                 <span>{s.candidateId?.fullName} — {s.requirementId?.title}</span>
-                <span className="capitalize font-semibold text-[#056B3C]">{s.stage}</span>
+                <span className="capitalize font-semibold text-[#2A0B3B]">{s.stage}</span>
               </div>
             ))}
           </div>

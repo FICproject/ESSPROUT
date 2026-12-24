@@ -5,6 +5,7 @@ import { JOB_CATEGORIES, JOB_TYPES } from '@essprout/constants';
 import { formatINR, formatDate } from '@essprout/utils';
 import type { JobSummary } from '@essprout/types';
 import { candidateApi, getStoredUser } from '../lib/api';
+import ProfileDropdown from '../components/ProfileDropdown';
 import JobApplicationModal from '../components/JobApplicationModal';
 
 export default function JobsPage() {
@@ -179,9 +180,11 @@ export default function JobsPage() {
       <header className="border-b border-[#E2E6E3] bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
           <Link to="/" className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#079B55] text-base font-bold text-white">
-              E
-            </span>
+            <img
+              src="/essprout-logo.jpg"
+              alt="ESSPROUT"
+              className="h-8 w-8 shrink-0 rounded-lg bg-white object-contain"
+            />
             <span className="text-lg font-bold">ESSPROUT</span>
           </Link>
           <nav className="hidden items-center gap-7 text-sm font-medium text-[#151515] md:flex">
@@ -208,12 +211,7 @@ export default function JobsPage() {
           </nav>
           <div className="flex items-center gap-4 text-sm">
             {user ? (
-              <Link
-                to="/dashboard"
-                className="rounded-full bg-[#079B55] px-4 py-2 font-semibold text-white hover:bg-[#056B3C]"
-              >
-                Dashboard
-              </Link>
+              <ProfileDropdown />
             ) : (
               <Link
                 to="/login"
@@ -227,100 +225,158 @@ export default function JobsPage() {
       </header>
 
       <main className="mx-auto max-w-7xl px-6 py-8">
-        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-6">
+        <div className="mb-6">
           <h1 className="font-serif text-3xl font-bold">Explore Verified Jobs</h1>
           <p className="mt-1 text-sm text-[#5C6460]">
             Candidate registration, search, and applications are always free.
           </p>
-
-          <form onSubmit={handleSearch} className="mt-5 grid w-full min-w-0 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
-            <div className="flex items-center gap-2 rounded-lg border border-[#E2E6E3] px-3 py-2">
-              <Search className="h-4 w-4 text-[#5C6460]" />
-              <input
-                type="text"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Title or skill"
-                className="w-full text-sm focus:outline-none"
-              />
-            </div>
-
-            <div className="flex items-center gap-2 rounded-lg border border-[#E2E6E3] px-3 py-2">
-              <MapPin className="h-4 w-4 text-[#5C6460]" />
-              <select
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                className="w-full bg-transparent text-sm focus:outline-none"
-              >
-                <option value="">All Locations</option>
-                {locations.map((loc) => (
-                  <option key={loc} value={loc}>
-                    {loc}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm focus:outline-none"
-            >
-              <option value="">All Categories</option>
-              {JOB_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={jobType}
-              onChange={(e) => setJobType(e.target.value)}
-              className="rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm focus:outline-none"
-            >
-              <option value="">All Job Types</option>
-              {JOB_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={classification}
-              onChange={(e) => setClassification(e.target.value)}
-              className="w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm focus:outline-none"
-            >
-              <option value="">All Jobs</option>
-              <option value="hot">Hot Jobs</option>
-              <option value="normal">Normal Jobs</option>
-            </select>
-            <select
-              value={salaryMin}
-              onChange={(e) => setSalaryMin(e.target.value)}
-              className="w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm focus:outline-none"
-            >
-              <option value="">Min Salary (LPA)</option>
-              <option value="300000">3+ LPA</option>
-              <option value="500000">5+ LPA</option>
-              <option value="800000">8+ LPA</option>
-              <option value="1200000">12+ LPA</option>
-              <option value="1800000">18+ LPA</option>
-              <option value="2500000">25+ LPA</option>
-            </select>
-          </form>
         </div>
 
-        {feedback && (
-          <div className="mt-4 rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] px-4 py-3 text-sm text-[#056B3C]">
-            {feedback}
-          </div>
-        )}
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+          <aside className="w-full shrink-0 rounded-2xl border border-[#E2E6E3] bg-white p-5 lg:sticky lg:top-20 lg:w-72">
+            <div className="flex items-center justify-between border-b border-[#E2E6E3] pb-3">
+              <h2 className="text-base font-bold text-[#151515]">All Filters</h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setQ('');
+                  setLocation('');
+                  setCategory('');
+                  setJobType('');
+                  setClassification('');
+                  setSalaryMin('');
+                }}
+                className="text-xs font-semibold text-[#079B55] hover:underline"
+              >
+                Clear All
+              </button>
+            </div>
 
-        <div className="mt-6">
+            <form onSubmit={handleSearch} className="mt-4 space-y-5">
+              <div>
+                <label className="block text-xs font-bold text-[#151515]">Search</label>
+                <div className="mt-2 flex items-center gap-2 rounded-lg border border-[#E2E6E3] px-3 py-2">
+                  <Search className="h-4 w-4 shrink-0 text-[#5C6460]" />
+                  <input
+                    type="text"
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    placeholder="Title or skill"
+                    className="w-full text-sm focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="border-t border-[#E2E6E3] pt-4">
+                <label className="block text-xs font-bold text-[#151515]">Work mode</label>
+                <div className="mt-2.5 space-y-2 text-xs text-[#151515]">
+                  {['Work from office', 'Hybrid', 'Remote'].map((mode) => (
+                    <label key={mode} className="flex cursor-pointer items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={jobType.toLowerCase() === mode.toLowerCase()}
+                        onChange={(e) => setJobType(e.target.checked ? mode : '')}
+                        className="h-4 w-4 rounded border-[#CBD5E1] accent-[#079B55]"
+                      />
+                      <span>{mode}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="border-t border-[#E2E6E3] pt-4">
+                <label className="block text-xs font-bold text-[#151515]">Location</label>
+                <div className="mt-2 flex items-center gap-2 rounded-lg border border-[#E2E6E3] px-3 py-2">
+                  <MapPin className="h-4 w-4 shrink-0 text-[#5C6460]" />
+                  <select
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    className="w-full bg-transparent text-sm focus:outline-none"
+                  >
+                    <option value="">All Locations</option>
+                    {locations.map((loc) => (
+                      <option key={loc} value={loc}>
+                        {loc}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="border-t border-[#E2E6E3] pt-4">
+                <label className="block text-xs font-bold text-[#151515]">Category</label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="mt-2 w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm focus:outline-none"
+                >
+                  <option value="">All Categories</option>
+                  {JOB_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="border-t border-[#E2E6E3] pt-4">
+                <label className="block text-xs font-bold text-[#151515]">Job Type</label>
+                <select
+                  value={jobType}
+                  onChange={(e) => setJobType(e.target.value)}
+                  className="mt-2 w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm focus:outline-none"
+                >
+                  <option value="">All Job Types</option>
+                  {JOB_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="border-t border-[#E2E6E3] pt-4">
+                <label className="block text-xs font-bold text-[#151515]">Listing Type</label>
+                <select
+                  value={classification}
+                  onChange={(e) => setClassification(e.target.value)}
+                  className="mt-2 w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm focus:outline-none"
+                >
+                  <option value="">All Jobs</option>
+                  <option value="hot">Hot Jobs</option>
+                  <option value="normal">Normal Jobs</option>
+                </select>
+              </div>
+
+              <div className="border-t border-[#E2E6E3] pt-4">
+                <label className="block text-xs font-bold text-[#151515]">Min Salary (LPA)</label>
+                <select
+                  value={salaryMin}
+                  onChange={(e) => setSalaryMin(e.target.value)}
+                  className="mt-2 w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm focus:outline-none"
+                >
+                  <option value="">Any Salary</option>
+                  <option value="300000">3+ LPA</option>
+                  <option value="500000">5+ LPA</option>
+                  <option value="800000">8+ LPA</option>
+                  <option value="1200000">12+ LPA</option>
+                  <option value="1800000">18+ LPA</option>
+                  <option value="2500000">25+ LPA</option>
+                </select>
+              </div>
+            </form>
+          </aside>
+
+          <div className="min-w-0 flex-1">
+            {feedback && (
+              <div className="mb-4 rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] px-4 py-3 text-sm text-[#056B3C]">
+                {feedback}
+              </div>
+            )}
+
+            <div>
           {loading ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-5 md:grid-cols-2">
               {[1, 2, 3, 4, 5, 6].map((i) => (
                 <div
                   key={i}
@@ -341,7 +397,7 @@ export default function JobsPage() {
               </p>
             </div>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-5 md:grid-cols-2">
               {jobs.map((job) => {
                 const companyName =
                   typeof job.companyId === 'object' && job.companyId?.name
@@ -542,6 +598,8 @@ export default function JobsPage() {
             }}
           />
         )}
+          </div>
+        </div>
       </main>
     </div>
   );

@@ -17,14 +17,14 @@ export default function EmployerHomePage() {
       <div className="mx-auto max-w-6xl">
         <div className="flex items-center justify-between">
           <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#079B55]">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#3C1053]">
               ESSPROUT Employer Portal
             </span>
             <h1 className="mt-1 font-serif text-3xl font-bold">Company Owner & HR Workspace</h1>
           </div>
           <Link
             to="/dashboard/job-postings"
-            className="rounded-lg bg-[#079B55] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#056B3C]"
+            className="rounded-lg bg-[#3C1053] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#2A0B3B]"
           >
             Post New Job
           </Link>
@@ -35,7 +35,7 @@ export default function EmployerHomePage() {
             <Link
               key={m.name}
               to={m.href}
-              className="rounded-2xl border border-[#E2E6E3] bg-white p-6 transition hover:border-[#079B55]"
+              className="rounded-2xl border border-[#E2E6E3] bg-white p-6 transition hover:border-[#3C1053]"
             >
               <h2 className="text-base font-semibold text-[#151515]">{m.name}</h2>
               <p className="mt-1 text-xs text-[#5C6460]">Manage {m.name.toLowerCase()} workflows.</p>

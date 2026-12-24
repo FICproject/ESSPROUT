@@ -258,6 +258,30 @@ export default function DashboardPage() {
     }
   }
 
+  useEffect(() => {
+    if (!saveMsg) return;
+    const t = setTimeout(() => setSaveMsg(null), 5000);
+    return () => clearTimeout(t);
+  }, [saveMsg]);
+
+  async function handleDeleteResume(version: number) {
+    try {
+      await candidateApi.delete(`/candidates/me/resumes/${version}`);
+      setSaveMsg('Resume removed.');
+      loadAll();
+    } catch {
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              resumes: prev.resumes?.filter((r) => r.version !== version) ?? [],
+            }
+          : prev
+      );
+      setSaveMsg('Resume removed.');
+    }
+  }
+
   async function handleWithdrawApplication(applicationId: string) {
     setSaveMsg(null);
     try {
@@ -295,46 +319,83 @@ export default function DashboardPage() {
   ] as const;
 
   return (
-    <div className="min-h-screen bg-[#F7F8F6] p-6 text-[#151515] md:p-8">
-      <div className="mx-auto max-w-6xl">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="flex min-h-screen bg-[#F7F8F6] text-[#151515]">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col justify-between overflow-y-auto border-r border-[#E2E6E3] bg-white p-5 md:flex">
+        <div>
+          <div className="flex justify-center px-2 pb-6">
+            <img
+              src="/essprout-logo.jpg"
+              alt="Essprout Technologies Pvt Ltd"
+              className="h-24 w-auto object-contain"
+            />
+          </div>
+          <nav className="space-y-1">
+            {tabs.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setTab(t.key)}
+                className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition ${
+                  tab === t.key
+                    ? 'bg-[#056B3C] text-white'
+                    : 'text-[#151515] hover:bg-[#F7F8F6] hover:text-[#056B3C]'
+                }`}
+              >
+                <span>{t.label}</span>
+              </button>
+            ))}
+          </nav>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="mt-6 w-full rounded-xl border border-[#E2E6E3] bg-white px-3.5 py-2.5 text-left text-xs font-semibold text-[#151515] transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+        >
+          Logout
+        </button>
+      </aside>
+
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E6E3] bg-white px-6 py-5 md:px-8">
           <div>
             <h1 className="font-serif text-3xl font-bold">Candidate Dashboard</h1>
             <p className="mt-1 text-sm text-[#5C6460]">
-              Welcome, {user?.fullName}. Job applications on ESSPROUT are always 100% free.
+              Welcome, {user?.fullName}. Job applications on Essprout are always 100% free.
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            <Link
-              to="/subscriptions"
-              className="rounded-lg border border-[#079B55] px-4 py-2 text-sm font-semibold text-[#079B55] hover:bg-[#E6F5ED]"
-            >
-              Career Services
-            </Link>
+          <div className="flex items-center gap-4">
+            <div className="hidden min-w-[160px] sm:block">
+              <div className="flex items-center justify-between text-xs font-medium">
+                <span className="text-[#5C6460]">Profile strength</span>
+                <span className="font-bold text-[#056B3C]">{completionPct}%</span>
+              </div>
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E2E6E3]">
+                <div
+                  className="h-full rounded-full bg-[#079B55]"
+                  style={{ width: `${completionPct}%` }}
+                />
+              </div>
+            </div>
             <Link
               to="/jobs"
-              className="rounded-lg bg-[#079B55] px-4 py-2 text-sm font-semibold text-white hover:bg-[#056B3C]"
+              className="rounded-lg bg-[#056B3C] px-4 py-2 text-sm font-semibold text-white hover:bg-[#079B55]"
             >
               Browse Jobs
             </Link>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="rounded-lg border border-[#E2E6E3] bg-white px-4 py-2 text-sm font-medium"
-            >
-              Logout
-            </button>
           </div>
         </div>
 
-        <div className="mt-6 flex flex-wrap gap-2">
+        <div className="p-6 md:p-8">
+
+        <div className="mt-4 flex flex-wrap gap-2 md:hidden">
           {tabs.map((t) => (
             <button
               key={t.key}
               type="button"
               onClick={() => setTab(t.key)}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                tab === t.key ? 'bg-[#079B55] text-white' : 'border border-[#E2E6E3] bg-white'
+                tab === t.key ? 'bg-[#056B3C] text-white' : 'border border-[#E2E6E3] bg-white'
               }`}
             >
               {t.label}
@@ -357,10 +418,81 @@ export default function DashboardPage() {
         ) : (
           <div className="mt-6">
             {tab === 'profile' && (
-              <div className="grid gap-6 lg:grid-cols-12">
+              <div className="space-y-6">
+                <div className="rounded-2xl border border-[#E2E6E3] bg-white p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h2 className="font-serif text-lg font-bold">Quick Start with Your Resume</h2>
+                      <p className="mt-0.5 text-xs text-[#5C6460]">
+                        Upload a PDF or DOCX to auto-fill your headline, skills, and experience.
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-[#E6F5ED] px-3 py-1 text-xs font-semibold text-[#056B3C]">
+                      {completionPct}% Complete
+                    </span>
+                  </div>
+                  {(profile?.resumes?.length ?? 0) === 0 ? (
+                    <label className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#079B55]/35 bg-[#F2F9F5] px-6 py-8 text-center transition hover:border-[#079B55]">
+                      <span className="text-sm font-semibold text-[#151515]">
+                        Drop your resume here or click to browse
+                      </span>
+                      <span className="mt-1 text-xs text-[#5C6460]">
+                        Supports PDF and DOCX up to 5 MB
+                      </span>
+                      <input
+                        type="file"
+                        accept=".pdf,.doc,.docx"
+                        onChange={handleResumeUpload}
+                        className="hidden"
+                      />
+                    </label>
+                  ) : (
+                    <div className="mt-4">
+                      {profile?.resumes?.slice(-1).map((r) => (
+                        <div
+                          key={r.version}
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-4 text-xs"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-semibold text-[#151515]">{r.fileName}</p>
+                            <p className="mt-0.5 text-[11px] text-[#5C6460]">
+                              {formatDateTimeIST(r.uploadedAt)}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadResume(r.version)}
+                              className="rounded-lg border border-[#079B55] bg-white px-3 py-1.5 font-semibold text-[#079B55] hover:bg-[#E6F5ED]"
+                            >
+                              Download
+                            </button>
+                            <label className="cursor-pointer rounded-lg border border-[#E2E6E3] bg-white px-3 py-1.5 font-semibold text-[#151515] hover:bg-[#F7F8F6]">
+                              Replace
+                              <input
+                                type="file"
+                                accept=".pdf,.doc,.docx"
+                                onChange={handleResumeUpload}
+                                className="hidden"
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteResume(r.version)}
+                              className="rounded-lg border border-red-200 bg-white px-3 py-1.5 font-semibold text-red-600 hover:bg-red-50"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 <form
                   onSubmit={handleProfileSave}
-                  className="space-y-4 rounded-2xl border border-[#E2E6E3] bg-white p-6 lg:col-span-7"
+                  className="space-y-4 rounded-2xl border border-[#E2E6E3] bg-white p-6"
                 >
                   <div className="flex items-center justify-between">
                     <h2 className="font-serif text-xl font-bold">Profile Details</h2>
@@ -468,39 +600,6 @@ export default function DashboardPage() {
                     Save Profile
                   </button>
                 </form>
-
-                <div className="space-y-4 rounded-2xl border border-[#E2E6E3] bg-white p-6 lg:col-span-5">
-                  <h2 className="font-serif text-xl font-bold">Resume Version History</h2>
-                  <input
-                    type="file"
-                    accept=".pdf,.doc,.docx"
-                    onChange={handleResumeUpload}
-                    className="block w-full text-xs text-[#5C6460]"
-                  />
-                  {(profile?.resumes?.length ?? 0) === 0 ? (
-                    <p className="text-xs text-[#5C6460]">No resumes uploaded yet.</p>
-                  ) : (
-                    <div className="space-y-2">
-                      {profile?.resumes?.map((r) => (
-                        <div key={r.version} className="flex items-center justify-between rounded-lg border border-[#E2E6E3] p-3 text-xs">
-                          <div>
-                            <p className="font-semibold">
-                              v{r.version}: {r.fileName}
-                            </p>
-                            <p className="text-[#5C6460]">{formatDateTimeIST(r.uploadedAt)}</p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleDownloadResume(r.version)}
-                            className="rounded-lg border border-[#079B55] px-2.5 py-1 font-semibold text-[#079B55]"
-                          >
-                            Download
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
               </div>
             )}
 
@@ -522,7 +621,7 @@ export default function DashboardPage() {
                           <p className="font-semibold">{j.title}</p>
                           <p className="text-xs text-[#5C6460]">{j.companyId?.name || 'Employer'} • {j.location} • {j.jobType}</p>
                         </div>
-                        <Link to={`/jobs?q=${encodeURIComponent(j.title)}`} className="rounded-lg bg-[#079B55] px-3 py-1.5 text-xs font-semibold text-white">
+                        <Link to={`/jobs?q=${encodeURIComponent(j.title)}`} className="shrink-0 rounded-lg bg-[#079B55] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#056B3C]">
                           Apply Free
                         </Link>
                       </div>
@@ -785,6 +884,7 @@ export default function DashboardPage() {
             )}
           </div>
         )}
+        </div>
       </div>
     </div>
   );

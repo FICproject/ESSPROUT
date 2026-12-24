@@ -231,7 +231,7 @@ export function BannersView() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20 text-sm text-[#5C6460]">
-        <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#079B55]" />
+        <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#A6101E]" />
         Loading landing page content...
       </div>
     );
@@ -251,7 +251,7 @@ export function BannersView() {
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#079B55] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#056B3C] disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#A6101E] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#7A0C16] disabled:opacity-60"
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           {saving ? 'Saving...' : 'Save Changes'}
@@ -259,7 +259,7 @@ export function BannersView() {
       </div>
 
       {feedback && (
-        <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] px-4 py-3 text-xs font-medium text-[#056B3C]">
+        <div className="rounded-xl border border-[#A6101E]/30 bg-[#FBECEE] px-4 py-3 text-xs font-medium text-[#7A0C16]">
           {feedback}
         </div>
       )}
@@ -279,7 +279,7 @@ export function BannersView() {
               type="text"
               value={form.heroBadge}
               onChange={(e) => updateField('heroBadge', e.target.value)}
-              className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2 text-sm focus:border-[#079B55] focus:outline-none"
+              className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2 text-sm focus:border-[#A6101E] focus:outline-none"
             />
           </div>
           <div>
@@ -288,7 +288,7 @@ export function BannersView() {
               type="text"
               value={form.heroSubtitle}
               onChange={(e) => updateField('heroSubtitle', e.target.value)}
-              className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2 text-sm focus:border-[#079B55] focus:outline-none"
+              className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2 text-sm focus:border-[#A6101E] focus:outline-none"
             />
           </div>
         </div>
@@ -299,9 +299,9 @@ export function BannersView() {
           {form.heroHeadlines.map((pair, idx) => (
             <div key={idx} className="grid gap-2 rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-3 sm:grid-cols-4">
               <input type="text" value={pair.line1Prefix} onChange={(e) => updateHeadline(idx, 'line1Prefix', e.target.value)} placeholder="Line 1 prefix" className="rounded-lg border border-[#E2E6E3] bg-white px-2.5 py-1.5 text-xs" />
-              <input type="text" value={pair.line1Highlight} onChange={(e) => updateHeadline(idx, 'line1Highlight', e.target.value)} placeholder="Line 1 green" className="rounded-lg border border-[#079B55]/40 bg-white px-2.5 py-1.5 text-xs text-[#079B55]" />
+              <input type="text" value={pair.line1Highlight} onChange={(e) => updateHeadline(idx, 'line1Highlight', e.target.value)} placeholder="Line 1 green" className="rounded-lg border border-[#A6101E]/40 bg-white px-2.5 py-1.5 text-xs text-[#A6101E]" />
               <input type="text" value={pair.line2Prefix} onChange={(e) => updateHeadline(idx, 'line2Prefix', e.target.value)} placeholder="Line 2 prefix" className="rounded-lg border border-[#E2E6E3] bg-white px-2.5 py-1.5 text-xs" />
-              <input type="text" value={pair.line2Highlight} onChange={(e) => updateHeadline(idx, 'line2Highlight', e.target.value)} placeholder="Line 2 green" className="rounded-lg border border-[#079B55]/40 bg-white px-2.5 py-1.5 text-xs text-[#079B55]" />
+              <input type="text" value={pair.line2Highlight} onChange={(e) => updateHeadline(idx, 'line2Highlight', e.target.value)} placeholder="Line 2 green" className="rounded-lg border border-[#A6101E]/40 bg-white px-2.5 py-1.5 text-xs text-[#A6101E]" />
             </div>
           ))}
         </div>
@@ -319,7 +319,7 @@ export function BannersView() {
                 topCompanies: [...(prev.topCompanies || []), { name: '', logo: '' }],
               }))
             }
-            className="inline-flex items-center gap-1 rounded-xl bg-[#E6F5ED] px-3 py-1.5 text-xs font-semibold text-[#056B3C] hover:bg-[#d1eedf]"
+            className="inline-flex items-center gap-1 rounded-xl bg-[#FBECEE] px-3 py-1.5 text-xs font-semibold text-[#7A0C16] hover:bg-[#d1eedf]"
           >
             <Plus className="h-3.5 w-3.5" /> Add Company
           </button>
@@ -341,7 +341,7 @@ export function BannersView() {
                 {company.logo ? (
                   <img src={company.logo} alt={company.name} className="h-6 w-6 object-contain" />
                 ) : (
-                  <span className="text-xs font-bold text-[#079B55]">{(company.name || 'C').charAt(0).toUpperCase()}</span>
+                  <span className="text-xs font-bold text-[#A6101E]">{(company.name || 'C').charAt(0).toUpperCase()}</span>
                 )}
               </div>
               <input
@@ -426,7 +426,7 @@ export function BannersView() {
                 ],
               }))
             }
-            className="inline-flex items-center gap-1 rounded-xl bg-[#E6F5ED] px-3 py-1.5 text-xs font-semibold text-[#056B3C] hover:bg-[#d1eedf]"
+            className="inline-flex items-center gap-1 rounded-xl bg-[#FBECEE] px-3 py-1.5 text-xs font-semibold text-[#7A0C16] hover:bg-[#d1eedf]"
           >
             <Plus className="h-3.5 w-3.5" /> Add Offer Card
           </button>
@@ -500,7 +500,7 @@ export function BannersView() {
                 ],
               }))
             }
-            className="inline-flex items-center gap-1 rounded-xl bg-[#E6F5ED] px-3 py-1.5 text-xs font-semibold text-[#056B3C] hover:bg-[#d1eedf]"
+            className="inline-flex items-center gap-1 rounded-xl bg-[#FBECEE] px-3 py-1.5 text-xs font-semibold text-[#7A0C16] hover:bg-[#d1eedf]"
           >
             <Plus className="h-3.5 w-3.5" /> Add Step
           </button>
@@ -519,7 +519,7 @@ export function BannersView() {
           {form.howItWorksSteps.map((step, idx) => (
             <div key={idx} className="space-y-2 rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-3">
               <div className="flex items-center justify-between">
-                <input type="text" value={step.number} onChange={(e) => setForm((prev) => ({ ...prev, howItWorksSteps: prev.howItWorksSteps.map((s, i) => (i === idx ? { ...s, number: e.target.value } : s)) }))} className="w-16 rounded-lg border border-[#E2E6E3] bg-white px-2.5 py-1 text-xs font-bold text-[#079B55]" />
+                <input type="text" value={step.number} onChange={(e) => setForm((prev) => ({ ...prev, howItWorksSteps: prev.howItWorksSteps.map((s, i) => (i === idx ? { ...s, number: e.target.value } : s)) }))} className="w-16 rounded-lg border border-[#E2E6E3] bg-white px-2.5 py-1 text-xs font-bold text-[#A6101E]" />
                 <button
                   type="button"
                   onClick={() =>
@@ -553,7 +553,7 @@ export function BannersView() {
                 whyChooseItems: [...(prev.whyChooseItems || []), { title: '', description: '' }],
               }))
             }
-            className="inline-flex items-center gap-1 rounded-xl bg-[#E6F5ED] px-3 py-1.5 text-xs font-semibold text-[#056B3C] hover:bg-[#d1eedf]"
+            className="inline-flex items-center gap-1 rounded-xl bg-[#FBECEE] px-3 py-1.5 text-xs font-semibold text-[#7A0C16] hover:bg-[#d1eedf]"
           >
             <Plus className="h-3.5 w-3.5" /> Add Benefit
           </button>

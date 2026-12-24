@@ -1,26 +1,38 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff } from 'lucide-react';
-import { candidateApi } from '../lib/api';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { CheckCircle2, Eye, EyeOff } from 'lucide-react';
+import { candidateApi, setSession } from '../lib/api';
+import { openRazorpayCheckout } from '../lib/razorpay';
 
 export default function RegisterPage() {
   const navigate = useNavigate();
-  const [step, setStep] = useState<'register' | 'otp'>('register');
+  const [searchParams] = useSearchParams();
+  const selectedPlan =
+    searchParams.get('plan') || localStorage.getItem('essprout_selected_plan') || 'candidate_free';
+  const isPremium = selectedPlan === 'candidate_premium';
+
+  const [step, setStep] = useState<'register' | 'otp' | 'payment' | 'success'>('register');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(true);
   const [privacyAccepted, setPrivacyAccepted] = useState(true);
   const [communicationConsent, setCommunicationConsent] = useState(false);
   const [otp, setOtp] = useState('');
+  const [paymentId, setPaymentId] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
     setLoading(true);
     setError(null);
     setSuccess(null);
@@ -59,8 +71,21 @@ export default function RegisterPage() {
     try {
       const { data } = await candidateApi.post('/auth/otp/verify', { email, otp });
       if (data.success) {
-        setSuccess('OTP verified! Redirecting to login...');
-        setTimeout(() => navigate('/login'), 1000);
+        if (isPremium) {
+          try {
+            const { data: loginRes } = await candidateApi.post('/auth/login', { email, password });
+            if (loginRes?.data?.accessToken) {
+              setSession(loginRes.data);
+            }
+          } catch {
+            // User can still retry login/payment
+          }
+          setSuccess('OTP verified! Please complete your Premium Plan payment (₹299).');
+          setStep('payment');
+        } else {
+          setSuccess('Account activated! Redirecting to login...');
+          setTimeout(() => navigate('/login'), 1000);
+        }
       } else {
         setError(data.message || 'Invalid OTP');
       }
@@ -74,15 +99,102 @@ export default function RegisterPage() {
     }
   }
 
+  async function handlePremiumPayment() {
+    setLoading(true);
+    setError(null);
+    try {
+      if (email && password) {
+        try {
+          const { data: loginRes } = await candidateApi.post('/auth/login', { email, password });
+          if (loginRes?.data?.accessToken) {
+            setSession(loginRes.data);
+          }
+        } catch {
+          // continue with existing session if present
+        }
+      }
+      const { data: cfgRes } = await candidateApi.get('/payments/razorpay/config');
+      const keyId = cfgRes?.data?.keyId;
+      if (!cfgRes?.data?.configured || !keyId) {
+        setError('Razorpay is not configured yet in backend/.env.');
+        setLoading(false);
+        return;
+      }
+
+      const { data: orderRes } = await candidateApi.post('/payments/razorpay/order', {
+        amountINR: 299,
+        receipt: `cand_prem_${Date.now()}`.slice(0, 40),
+        notes: { planCode: 'candidate_premium', email },
+      });
+      const rzpOrder = orderRes?.data;
+      if (!rzpOrder?.id) {
+        setError('Could not create Razorpay order. Please retry.');
+        setLoading(false);
+        return;
+      }
+
+      await openRazorpayCheckout({
+        keyId,
+        orderId: rzpOrder.id,
+        amountPaise: rzpOrder.amount || 29900,
+        description: 'ESSPROUT Candidate Premium Plan (30 Days)',
+        prefill: { name: fullName, email, contact: phone },
+        onSuccess: async (resp) => {
+          try {
+            await candidateApi.post('/payments/verify', {
+              razorpayOrderId: resp.razorpay_order_id,
+              razorpayPaymentId: resp.razorpay_payment_id,
+              razorpaySignature: resp.razorpay_signature,
+            });
+            setPaymentId(resp.razorpay_payment_id);
+            setStep('success');
+            setError(null);
+          } catch {
+            setError(
+              `Payment received (${resp.razorpay_payment_id}), but verification failed. Please contact support or retry.`
+            );
+          } finally {
+            setLoading(false);
+          }
+        },
+        onDismiss: () => {
+          setError('Payment was cancelled. You can retry anytime without registering again.');
+          setLoading(false);
+        },
+      });
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data
+          ?.message ||
+        (err as { message?: string })?.message ||
+        'Could not initiate payment. Please retry.';
+      setError(msg);
+      setLoading(false);
+    }
+  }
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F7F8F6] px-4">
       <div className="w-full max-w-md rounded-2xl border border-[#E2E6E3] bg-white p-8 shadow-sm">
-        <Link to="/" className="text-xs font-semibold text-[#079B55] hover:underline">
-          ← Back to ESSPROUT
+        <Link to="/plans/candidate" className="text-xs font-semibold text-[#079B55] hover:underline">
+          ← Back to Plans
         </Link>
         <h1 className="mt-2 font-serif text-2xl font-bold text-[#151515]">
-          {step === 'register' ? 'Create Free Candidate Account' : 'Verify Your OTP'}
+          {step === 'register'
+            ? isPremium
+              ? 'Register for Premium Plan'
+              : 'Create Free Candidate Account'
+            : step === 'otp'
+            ? 'Verify Your OTP'
+            : step === 'payment'
+            ? 'Complete Premium Payment'
+            : 'Payment Successful!'}
         </h1>
+        {step === 'register' && (
+          <div className="mt-2 inline-block rounded-full bg-[#E6F5ED] px-3 py-1 text-xs font-semibold text-[#056B3C]">
+            Selected Plan: {isPremium ? 'Premium Plan — ₹299 (30 Days)' : 'Free Plan — ₹0'}
+          </div>
+        )}
         <p className="mt-1 text-sm text-[#5C6460]">
           {step === 'register'
             ? 'Job search & applications are always 100% free. Includes 3-month premium trial.'
@@ -156,6 +268,17 @@ export default function RegisterPage() {
                 </button>
               </div>
             </div>
+            <div>
+              <label className="block text-xs font-medium text-[#151515]">Confirm Password</label>
+              <input
+                type={showPassword ? 'text' : 'password'}
+                required
+                minLength={8}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm focus:border-[#079B55] focus:outline-none"
+              />
+            </div>
             <div className="space-y-2 pt-1 text-xs text-[#5C6460]">
               <label className="flex items-center gap-2">
                 <input
@@ -183,7 +306,7 @@ export default function RegisterPage() {
               {loading ? 'Creating account...' : 'Register Free'}
             </button>
           </form>
-        ) : (
+        ) : step === 'otp' ? (
           <form onSubmit={handleVerifyOtp} className="mt-6 space-y-4">
             <div>
               <label className="block text-xs font-medium text-[#151515]">6-Digit OTP</label>
@@ -224,6 +347,63 @@ export default function RegisterPage() {
               {loading ? 'Verifying...' : 'Verify OTP'}
             </button>
           </form>
+        ) : step === 'payment' ? (
+          <div className="mt-6 space-y-4">
+            <div className="rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-4 text-xs text-[#151515]">
+              <div className="flex justify-between">
+                <span className="text-[#5C6460]">Plan</span>
+                <span className="font-semibold">Premium Plan</span>
+              </div>
+              <div className="mt-2 flex justify-between">
+                <span className="text-[#5C6460]">Amount</span>
+                <span className="font-bold text-[#056B3C]">₹299</span>
+              </div>
+              <div className="mt-2 flex justify-between">
+                <span className="text-[#5C6460]">Validity</span>
+                <span className="font-semibold">30 Days</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handlePremiumPayment}
+              disabled={loading}
+              className="w-full rounded-lg bg-[#079B55] py-2.5 text-sm font-semibold text-white hover:bg-[#056B3C] disabled:opacity-50"
+            >
+              {loading ? 'Opening Razorpay...' : error ? 'Retry Payment (₹299)' : 'Pay ₹299 with Razorpay'}
+            </button>
+          </div>
+        ) : (
+          <div className="mt-6 space-y-4 text-center">
+            <CheckCircle2 className="mx-auto h-14 w-14 text-[#079B55]" />
+            <p className="text-sm font-semibold text-[#151515]">Premium Plan Activated</p>
+            <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] p-4 text-left text-xs text-[#151515]">
+              <div className="flex justify-between">
+                <span className="text-[#5C6460]">Amount Paid</span>
+                <span className="font-bold">₹299</span>
+              </div>
+              <div className="mt-1.5 flex justify-between">
+                <span className="text-[#5C6460]">Subscription Validity</span>
+                <span className="font-semibold">30 Days</span>
+              </div>
+              <div className="mt-1.5 flex justify-between">
+                <span className="text-[#5C6460]">Payment Status</span>
+                <span className="font-semibold text-[#056B3C]">Successful</span>
+              </div>
+              {paymentId && (
+                <div className="mt-1.5 flex justify-between">
+                  <span className="text-[#5C6460]">Payment ID</span>
+                  <span className="font-mono text-[11px]">{paymentId}</span>
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/login')}
+              className="w-full rounded-lg bg-[#079B55] py-2.5 text-sm font-semibold text-white hover:bg-[#056B3C]"
+            >
+              Continue to Login
+            </button>
+          </div>
         )}
 
         <p className="mt-4 text-center text-xs text-[#5C6460]">

@@ -22,6 +22,7 @@ import { env } from '../../config/env.js';
 import {
   createCloudinaryUploadSignature,
   isCloudinaryConfigured,
+  uploadToCloudinary,
 } from '../../services/cloudinary.service.js';
 import {
   createRazorpayOrder,
@@ -41,11 +42,21 @@ export const paymentsRouter = Router();
 paymentsRouter.get('/plans', async (req, res, next) => {
   try {
     const audience = req.query.audience;
-    const filter: Record<string, unknown> = { isActive: true };
+    const category = req.query.category;
+    const filter: Record<string, unknown> = {
+      isActive: true,
+      $or: [{ status: 'published' }, { status: { $exists: false } }],
+      displayOnPricingPage: { $ne: false },
+    };
     if (audience === 'candidate' || audience === 'employer') {
       filter.audience = audience;
     }
-    const items = await SubscriptionPlan.find(filter).sort({ priceMonthlyINR: 1 }).lean();
+    if (typeof category === 'string' && category !== 'all') {
+      filter.category = category;
+    }
+    const items = await SubscriptionPlan.find(filter)
+      .sort({ displayOrder: 1, basePriceINR: 1, priceMonthlyINR: 1 })
+      .lean();
     res.json({
       success: true,
       message: 'Subscription plans fetched',
@@ -107,11 +118,49 @@ paymentsRouter.get('/cloudinary/signature', authenticate, (req, res, next) => {
       return;
     }
     const folder = typeof req.query.folder === 'string' ? req.query.folder : undefined;
-    const data = createCloudinaryUploadSignature(folder);
+    const rt =
+      req.query.resourceType === 'image' || req.query.resourceType === 'raw'
+        ? req.query.resourceType
+        : 'auto';
+    const data = createCloudinaryUploadSignature(folder, rt);
     res.json({
       success: true,
       message: 'Cloudinary upload signature generated',
       data,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+paymentsRouter.post('/cloudinary/upload', authenticate, async (req, res, next) => {
+  try {
+    if (!isCloudinaryConfigured()) {
+      res.status(503).json({
+        success: false,
+        message: 'Cloudinary is not configured in backend/.env',
+      });
+      return;
+    }
+    const parsed = z
+      .object({
+        file: z.string().min(10),
+        folder: z.string().optional(),
+        resourceType: z.enum(['auto', 'image', 'raw']).default('auto'),
+      })
+      .parse(req.body);
+
+    const result = await uploadToCloudinary(parsed.file, parsed.folder, parsed.resourceType);
+    res.status(201).json({
+      success: true,
+      message: 'File uploaded to Cloudinary',
+      data: {
+        url: result.secure_url,
+        publicId: result.public_id,
+        format: result.format,
+        bytes: result.bytes,
+        resourceType: result.resource_type,
+      },
     });
   } catch (err) {
     next(err);

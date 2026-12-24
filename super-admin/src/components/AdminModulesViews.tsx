@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { formatDateTimeIST, formatINR } from '@essprout/utils';
 import { API_URL, adminApi } from '../lib/api';
+import { DynamicPricingView } from './DynamicPricingView';
 
 export function HrmsView() {
   const [branches, setBranches] = useState<any[]>([]);
@@ -74,7 +75,7 @@ export function HrmsView() {
                   <span>{l.userId?.fullName || 'Employee'} ({l.leaveType}, {l.daysCount}d) — {l.status}</span>
                   {l.status === 'pending' && (
                     <div className="space-x-1">
-                      <button onClick={() => decideLeave(l._id, 'approved')} className="rounded border border-[#079B55] px-2 py-0.5 text-[#079B55]">
+                      <button onClick={() => decideLeave(l._id, 'approved')} className="rounded border border-[#A6101E] px-2 py-0.5 text-[#A6101E]">
                         Approve
                       </button>
                       <button onClick={() => decideLeave(l._id, 'rejected')} className="rounded border border-red-300 px-2 py-0.5 text-red-700">
@@ -140,6 +141,18 @@ export function FinanceView() {
   const togglePlan = async (plan: any) => {
     await adminApi.patch(`/admin/plans/${plan._id}`, { isActive: !plan.isActive });
     load();
+  };
+
+  const deletePlan = async (plan: any) => {
+    if (!window.confirm(`Delete plan "${plan.name}"?`)) return;
+    setError('');
+    try {
+      await adminApi.delete(`/admin/plans/${plan._id}`);
+      setFeedback(`Plan "${plan.name}" deleted.`);
+      load();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Could not delete plan.');
+    }
   };
 
   const startEditPlan = (plan: any) => {
@@ -247,7 +260,7 @@ export function FinanceView() {
         </p>
       </div>
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
-      {feedback && <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] p-3 text-xs text-[#056B3C]">{feedback}</div>}
+      {feedback && <div className="rounded-xl border border-[#A6101E]/30 bg-[#FBECEE] p-3 text-xs text-[#7A0C16]">{feedback}</div>}
 
       <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
@@ -256,7 +269,7 @@ export function FinanceView() {
         </div>
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
           <p className="text-xs text-[#5C6460]">Collected</p>
-          <p className="mt-1 font-serif text-xl font-bold text-[#056B3C]">{formatINR(summary?.employerCollectedINR ?? 0)}</p>
+          <p className="mt-1 font-serif text-xl font-bold text-[#7A0C16]">{formatINR(summary?.employerCollectedINR ?? 0)}</p>
         </div>
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
           <p className="text-xs text-[#5C6460]">Outstanding</p>
@@ -276,13 +289,15 @@ export function FinanceView() {
         </div>
       </div>
 
+      <DynamicPricingView />
+
       <form onSubmit={createService} className="grid gap-3 rounded-2xl border border-[#E2E6E3] bg-white p-5 sm:grid-cols-5">
         <input required placeholder="Code (e.g. cv_plus)" value={svcForm.code} onChange={(e) => setSvcForm({ ...svcForm, code: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs" />
         <input required placeholder="Service Title" value={svcForm.title} onChange={(e) => setSvcForm({ ...svcForm, title: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs" />
         <input required placeholder="Description" value={svcForm.description} onChange={(e) => setSvcForm({ ...svcForm, description: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs sm:col-span-2" />
         <div className="flex gap-2">
           <input required type="number" min={1} value={svcForm.priceINR} onChange={(e) => setSvcForm({ ...svcForm, priceINR: Number(e.target.value) })} className="w-24 rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs" />
-          <button type="submit" className="flex-1 rounded-xl bg-[#079B55] px-3 py-2 text-xs font-semibold text-white">+ Add Service</button>
+          <button type="submit" className="flex-1 rounded-xl bg-[#A6101E] px-3 py-2 text-xs font-semibold text-white">+ Add Service</button>
         </div>
       </form>
 
@@ -294,7 +309,7 @@ export function FinanceView() {
               <div key={inv._id} className="flex items-center justify-between border-b border-[#E2E6E3] pb-1.5">
                 <span>{inv.invoiceNumber} • {formatINR(inv.totalINR)} ({inv.status})</span>
                 {inv.reconciliationStatus !== 'reconciled' && (
-                  <button onClick={() => reconcileInvoice(inv)} className="rounded border border-[#079B55] px-2 py-0.5 text-[#079B55]">
+                  <button onClick={() => reconcileInvoice(inv)} className="rounded border border-[#A6101E] px-2 py-0.5 text-[#A6101E]">
                     Mark Paid &amp; Reconcile
                   </button>
                 )}
@@ -310,7 +325,7 @@ export function FinanceView() {
                 <span>{formatINR(r.amountINR)} — {r.reason} ({r.status})</span>
                 {r.status === 'requested' && (
                   <div className="space-x-1">
-                    <button onClick={() => decideRefund(r._id, 'approved')} className="rounded border border-[#079B55] px-2 py-0.5 text-[#079B55]">Approve</button>
+                    <button onClick={() => decideRefund(r._id, 'approved')} className="rounded border border-[#A6101E] px-2 py-0.5 text-[#A6101E]">Approve</button>
                     <button onClick={() => decideRefund(r._id, 'rejected')} className="rounded border border-red-300 px-2 py-0.5 text-red-700">Reject</button>
                   </div>
                 )}
@@ -388,7 +403,7 @@ export function FinanceView() {
               className="rounded-xl border border-[#E2E6E3] bg-white px-3 py-2 text-xs sm:col-span-2 lg:col-span-4"
             />
             <div className="flex flex-col justify-end gap-2">
-              <button type="submit" className="rounded-xl bg-[#079B55] px-3 py-2 text-xs font-semibold text-white">
+              <button type="submit" className="rounded-xl bg-[#A6101E] px-3 py-2 text-xs font-semibold text-white">
                 {editingPlanId ? 'Update Plan' : '+ Add Plan'}
               </button>
               {editingPlanId && (
@@ -410,11 +425,17 @@ export function FinanceView() {
                   )}
                 </div>
                 <div className="flex gap-1.5">
-                  <button onClick={() => startEditPlan(p)} className="rounded border border-[#079B55] px-2 py-0.5 text-[#079B55]">
+                  <button onClick={() => startEditPlan(p)} className="rounded border border-[#A6101E] px-2 py-0.5 text-[#A6101E]">
                     Edit
                   </button>
                   <button onClick={() => togglePlan(p)} className="rounded border border-[#E2E6E3] px-2 py-0.5">
                     {p.isActive ? 'Deactivate' : 'Activate'}
+                  </button>
+                  <button
+                    onClick={() => deletePlan(p)}
+                    className="rounded border border-red-200 px-2 py-0.5 text-red-600 hover:bg-red-50"
+                  >
+                    Delete
                   </button>
                 </div>
               </div>
@@ -463,7 +484,7 @@ export function NotificationsView() {
         <h1 className="font-serif text-3xl font-bold">Notifications</h1>
         <p className="mt-1 text-sm text-[#5C6460]">Send platform notifications and inspect delivery logs &amp; templates.</p>
       </div>
-      {feedback && <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] p-3 text-xs text-[#056B3C]">{feedback}</div>}
+      {feedback && <div className="rounded-xl border border-[#A6101E]/30 bg-[#FBECEE] p-3 text-xs text-[#7A0C16]">{feedback}</div>}
       <form onSubmit={sendBroadcast} className="space-y-3 rounded-2xl border border-[#E2E6E3] bg-white p-5">
         <h2 className="font-serif text-lg font-bold">Send Broadcast Notification</h2>
         <div className="grid gap-3 sm:grid-cols-3">
@@ -476,7 +497,7 @@ export function NotificationsView() {
           <input required placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm sm:col-span-2" />
         </div>
         <textarea required rows={2} placeholder="Message..." value={message} onChange={(e) => setMessage(e.target.value)} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-        <button type="submit" className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white">Send Broadcast</button>
+        <button type="submit" className="rounded-xl bg-[#A6101E] px-4 py-2 text-xs font-semibold text-white">Send Broadcast</button>
       </form>
       <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
         <h2 className="font-serif text-lg font-bold">Templates ({templates.length}) &amp; Delivery Logs ({logs.length})</h2>
@@ -539,7 +560,7 @@ export function ReportsView() {
             key={m}
             onClick={() => setSelected(m)}
             className={`rounded-xl px-3 py-2 text-xs font-semibold capitalize ${
-              selected === m ? 'bg-[#079B55] text-white' : 'border border-[#E2E6E3] bg-white'
+              selected === m ? 'bg-[#A6101E] text-white' : 'border border-[#E2E6E3] bg-white'
             }`}
           >
             {m.replace('_', ' ')}
@@ -550,7 +571,7 @@ export function ReportsView() {
         <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs" />
         <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs" />
         <input placeholder="Location filter" value={location} onChange={(e) => setLocation(e.target.value)} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs" />
-        <button onClick={load} className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white">Apply Filters</button>
+        <button onClick={load} className="rounded-xl bg-[#A6101E] px-4 py-2 text-xs font-semibold text-white">Apply Filters</button>
       </div>
       <div className="rounded-2xl border border-[#E2E6E3] bg-white p-6">
         <div className="flex items-center justify-between">
@@ -562,7 +583,7 @@ export function ReportsView() {
             href={`${API_URL}/reports/${selected}/export`}
             target="_blank"
             rel="noreferrer"
-            className="rounded-xl border border-[#079B55] px-3 py-1.5 text-xs font-semibold text-[#079B55]"
+            className="rounded-xl border border-[#A6101E] px-3 py-1.5 text-xs font-semibold text-[#A6101E]"
           >
             Export CSV
           </a>
@@ -634,7 +655,7 @@ export function SettingsView() {
         </select>
         <input required placeholder="Key (e.g. cloud_ops)" value={form.key} onChange={(e) => setForm({ ...form, key: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
         <input required placeholder="Label (e.g. Cloud Ops)" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-        <button type="submit" className="rounded-xl bg-[#079B55] px-4 py-2 text-sm font-semibold text-white">+ Add Config</button>
+        <button type="submit" className="rounded-xl bg-[#A6101E] px-4 py-2 text-sm font-semibold text-white">+ Add Config</button>
       </form>
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">

@@ -134,7 +134,7 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
         </div>
       )}
       {feedback && (
-        <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] px-4 py-3 text-xs text-[#056B3C]">
+        <div className="rounded-xl border border-[#A6101E]/30 bg-[#FBECEE] px-4 py-3 text-xs text-[#7A0C16]">
           {feedback}
         </div>
       )}
@@ -146,7 +146,7 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
             <input required placeholder="Package Name (e.g. 7-Day Boost)" value={pkgForm.name} onChange={(e) => setPkgForm({ ...pkgForm, name: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
             <input required type="number" min={1} placeholder="Duration (Days)" value={pkgForm.durationDays} onChange={(e) => setPkgForm({ ...pkgForm, durationDays: Number(e.target.value) })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
             <input required type="number" min={1} placeholder="Price (INR)" value={pkgForm.priceINR} onChange={(e) => setPkgForm({ ...pkgForm, priceINR: Number(e.target.value) })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-            <button type="submit" className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white hover:bg-[#056B3C]">+ Add Package</button>
+            <button type="submit" className="rounded-xl bg-[#A6101E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#7A0C16]">+ Add Package</button>
           </form>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -203,7 +203,7 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
           </select>
           <button
             onClick={loadJobs}
-            className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-sm font-medium hover:border-[#079B55]"
+            className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-sm font-medium hover:border-[#A6101E]"
           >
             Search
           </button>
@@ -253,7 +253,7 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
                       {j.classification !== 'hot' && (
                         <button
                           onClick={() => handleDecision(j._id, 'approve')}
-                          className="rounded-lg border border-[#079B55] px-2.5 py-1 text-[#079B55]"
+                          className="rounded-lg border border-[#A6101E] px-2.5 py-1 text-[#A6101E]"
                         >
                           Approve/Publish
                         </button>

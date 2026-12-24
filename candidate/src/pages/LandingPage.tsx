@@ -25,6 +25,7 @@ import type { JobSummary } from '@essprout/types';
 import { RoleSelectionModal } from '../components/RoleSelectionModal';
 import { HotJobsModal } from '../components/HotJobsModal';
 import RotatingHeadline from '../components/RotatingHeadline';
+import ProfileDropdown from '../components/ProfileDropdown';
 import { candidateApi, getSession, getStoredUser } from '../lib/api';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
@@ -192,9 +193,11 @@ export default function LandingPage() {
       <header className="sticky top-0 z-50 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
           <Link to="/" className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#079B55] text-base font-bold text-white">
-              E
-            </span>
+            <img
+              src="/essprout-logo.jpg"
+              alt="ESSPROUT"
+              className="h-8 w-8 shrink-0 rounded-lg bg-white object-contain"
+            />
             <span className="text-xl font-bold tracking-tight text-[#151515]">ESSPROUT</span>
           </Link>
 
@@ -211,12 +214,7 @@ export default function LandingPage() {
 
           <div className="flex items-center gap-4">
             {user ? (
-              <Link
-                to="/dashboard"
-                className="rounded-full bg-[#079B55] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#056B3C]"
-              >
-                Dashboard
-              </Link>
+              <ProfileDropdown />
             ) : (
               <>
                 <Link to="/login" className="text-sm font-medium text-[#151515] hover:text-[#079B55]">
@@ -727,9 +725,11 @@ export default function LandingPage() {
       <footer className="border-t border-[#E2E6E3] bg-white py-12">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 sm:flex-row">
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[#079B55] text-sm font-bold text-white">
-              E
-            </span>
+            <img
+              src="/essprout-logo.jpg"
+              alt="ESSPROUT"
+              className="h-7 w-7 shrink-0 rounded-md bg-white object-contain"
+            />
             <span className="font-bold text-[#151515]">ESSPROUT</span>
           </div>
           <p className="text-xs text-[#5C6460]">

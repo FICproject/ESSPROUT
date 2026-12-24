@@ -36,11 +36,13 @@ import {
 } from '../../middleware/auth.middleware.js';
 import type { RequestWithId } from '../../middleware/requestId.middleware.js';
 import { recordAuditLog } from '../../services/audit.service.js';
+import { pricingRouter } from './pricing.routes.js';
 import { createSignedObjectUrl } from '../../services/storage.service.js';
 
 export const adminRouter = Router();
 
 adminRouter.use(authenticate, requirePermission(PERMISSIONS.MANAGE_PLATFORM));
+adminRouter.use('/pricing', pricingRouter);
 
 adminRouter.get('/overview', async (req, res, next) => {
   try {
@@ -1253,6 +1255,27 @@ adminRouter.patch('/plans/:id', async (req: AuthenticatedRequest & RequestWithId
       afterSummary: parsed as Record<string, unknown>,
     });
     res.json({ success: true, message: 'Subscription plan updated', data: plan });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/plans/:id', async (req: AuthenticatedRequest & RequestWithId, res, next) => {
+  try {
+    const plan = await SubscriptionPlan.findByIdAndDelete(req.params.id);
+    if (!plan) {
+      res.status(404).json({ success: false, message: 'Plan not found' });
+      return;
+    }
+    await recordAuditLog({
+      actorId: req.user!.id,
+      action: 'PLAN_DELETED',
+      targetType: 'SubscriptionPlan',
+      targetId: plan.id,
+      requestId: req.requestId,
+      afterSummary: { code: plan.code, name: plan.name },
+    });
+    res.json({ success: true, message: 'Subscription plan deleted', data: plan });
   } catch (err) {
     next(err);
   }

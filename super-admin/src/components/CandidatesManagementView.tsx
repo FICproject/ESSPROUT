@@ -93,13 +93,13 @@ export function CandidatesManagementView() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search candidate by name, email, or phone..."
-              className="w-full rounded-xl border border-[#E2E6E3] py-2 pl-10 pr-3.5 text-sm focus:border-[#079B55] focus:outline-none"
+              className="w-full rounded-xl border border-[#E2E6E3] py-2 pl-10 pr-3.5 text-sm focus:border-[#A6101E] focus:outline-none"
             />
           </div>
           <select
             value={jobTypeFilter}
             onChange={(e) => setJobTypeFilter(e.target.value as 'all' | 'normal' | 'hot')}
-            className="rounded-xl border border-[#E2E6E3] bg-white px-3.5 py-2 text-sm focus:border-[#079B55] focus:outline-none"
+            className="rounded-xl border border-[#E2E6E3] bg-white px-3.5 py-2 text-sm focus:border-[#A6101E] focus:outline-none"
           >
             <option value="all">All Jobs</option>
             <option value="normal">Normal Job</option>
@@ -108,7 +108,7 @@ export function CandidatesManagementView() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'suspended')}
-            className="rounded-xl border border-[#E2E6E3] bg-white px-3.5 py-2 text-sm focus:border-[#079B55] focus:outline-none"
+            className="rounded-xl border border-[#E2E6E3] bg-white px-3.5 py-2 text-sm focus:border-[#A6101E] focus:outline-none"
           >
             <option value="all">All Status</option>
             <option value="active">Active</option>
@@ -164,7 +164,7 @@ export function CandidatesManagementView() {
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                           c.isVerified
-                            ? 'bg-[#E6F5ED] text-[#056B3C]'
+                            ? 'bg-[#FBECEE] text-[#7A0C16]'
                             : 'bg-amber-50 text-amber-700'
                         }`}
                       >
@@ -175,7 +175,7 @@ export function CandidatesManagementView() {
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                           c.isActive !== false
-                            ? 'bg-[#E6F5ED] text-[#056B3C]'
+                            ? 'bg-[#FBECEE] text-[#7A0C16]'
                             : 'bg-red-50 text-red-700'
                         }`}
                       >
@@ -186,7 +186,7 @@ export function CandidatesManagementView() {
                       <button
                         type="button"
                         onClick={() => toggleStatus(c)}
-                        className="rounded-lg border border-[#E2E6E3] px-3 py-1 text-xs font-semibold text-[#151515] hover:border-[#079B55] hover:text-[#079B55]"
+                        className="rounded-lg border border-[#E2E6E3] px-3 py-1 text-xs font-semibold text-[#151515] hover:border-[#A6101E] hover:text-[#A6101E]"
                       >
                         {c.isActive !== false ? 'Suspend' : 'Activate'}
                       </button>

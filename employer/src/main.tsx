@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
+import { EmployerSubscriptionsView } from './components/EmployerSubscriptionsView';
 import {
   PERMISSIONS,
   getDashboardRouteForRole,
@@ -225,11 +226,11 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
     <div className="flex min-h-screen items-center justify-center bg-[#F7F8F6] p-6 text-[#151515]">
       <div className="w-full max-w-md rounded-3xl border border-[#E2E6E3] bg-white p-8 shadow-[0_20px_60px_rgba(21,21,21,0.08)]">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#079B55] text-sm font-bold text-white">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#3C1053] text-sm font-bold text-white">
             E
           </span>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#079B55]">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#3C1053]">
               ESSPROUT Employer &amp; HR Portal
             </p>
             <h1 className="font-serif text-xl font-bold text-[#151515]">
@@ -256,7 +257,7 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
                 setInfo('');
               }}
               className={`rounded-lg py-2 text-xs font-semibold transition ${
-                mode === 'login' ? 'bg-white text-[#079B55] shadow-sm' : 'text-[#5C6460]'
+                mode === 'login' ? 'bg-white text-[#3C1053] shadow-sm' : 'text-[#5C6460]'
               }`}
             >
               Sign In
@@ -269,7 +270,7 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
                 setInfo('');
               }}
               className={`rounded-lg py-2 text-xs font-semibold transition ${
-                mode === 'register' ? 'bg-white text-[#079B55] shadow-sm' : 'text-[#5C6460]'
+                mode === 'register' ? 'bg-white text-[#3C1053] shadow-sm' : 'text-[#5C6460]'
               }`}
             >
               Register Company
@@ -283,7 +284,7 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
           </div>
         )}
         {info && (
-          <div className="mt-4 rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] px-3.5 py-2.5 text-xs text-[#056B3C]">
+          <div className="mt-4 rounded-xl border border-[#3C1053]/30 bg-[#F2EBF6] px-3.5 py-2.5 text-xs text-[#2A0B3B]">
             {info}
           </div>
         )}
@@ -299,7 +300,7 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
                   placeholder="Acme Technologies Pvt. Ltd."
-                  className="mt-1.5 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm text-[#151515] focus:border-[#079B55] focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm text-[#151515] focus:border-[#3C1053] focus:outline-none"
                 />
               </div>
               <div>
@@ -307,7 +308,7 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
                   Company Logo (Optional)
                 </label>
                 <div className="mt-1.5 flex items-center gap-3">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] text-xs font-bold text-[#079B55]">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] text-xs font-bold text-[#3C1053]">
                     {companyLogo ? (
                       <img
                         src={companyLogo}
@@ -338,7 +339,7 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
                         };
                         reader.readAsDataURL(file);
                       }}
-                      className="block w-full text-xs text-[#5C6460] file:mr-3 file:rounded-lg file:border-0 file:bg-[#E6F5ED] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#056B3C] hover:file:bg-[#d1eedf]"
+                      className="block w-full text-xs text-[#5C6460] file:mr-3 file:rounded-lg file:border-0 file:bg-[#F2EBF6] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#2A0B3B] hover:file:bg-[#d1eedf]"
                     />
                     {companyLogo && (
                       <button
@@ -360,7 +361,7 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Vikramaditya Rao"
-                  className="mt-1.5 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm text-[#151515] focus:border-[#079B55] focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm text-[#151515] focus:border-[#3C1053] focus:outline-none"
                 />
               </div>
               <div>
@@ -371,7 +372,7 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="+91 9876543210"
-                  className="mt-1.5 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm text-[#151515] focus:border-[#079B55] focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm text-[#151515] focus:border-[#3C1053] focus:outline-none"
                 />
               </div>
             </>
@@ -385,7 +386,7 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@company.com or hr@essprout.com"
-              className="mt-1.5 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm text-[#151515] focus:border-[#079B55] focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm text-[#151515] focus:border-[#3C1053] focus:outline-none"
             />
           </div>
 
@@ -400,7 +401,7 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 pr-10 text-sm text-[#151515] focus:border-[#079B55] focus:outline-none"
+                  className="w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 pr-10 text-sm text-[#151515] focus:border-[#3C1053] focus:outline-none"
                 />
                 <button
                   type="button"
@@ -424,7 +425,7 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
                 value={otp}
                 onChange={(e) => setOtp(e.target.value)}
                 placeholder="123456"
-                className="mt-1.5 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm tracking-widest text-[#151515] focus:border-[#079B55] focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm tracking-widest text-[#151515] focus:border-[#3C1053] focus:outline-none"
               />
             </div>
           )}
@@ -440,7 +441,7 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 pr-10 text-sm text-[#151515] focus:border-[#079B55] focus:outline-none"
+                  className="w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 pr-10 text-sm text-[#151515] focus:border-[#3C1053] focus:outline-none"
                 />
                 <button
                   type="button"
@@ -457,7 +458,7 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-xl bg-[#079B55] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#056B3C] disabled:opacity-50"
+            className="w-full rounded-xl bg-[#3C1053] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#2A0B3B] disabled:opacity-50"
           >
             {loading
               ? 'Please wait...'
@@ -481,7 +482,7 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
               setError('');
               setInfo('');
             }}
-            className="font-semibold text-[#079B55] hover:underline"
+            className="font-semibold text-[#3C1053] hover:underline"
           >
             {mode === 'login' ? 'Forgot password?' : 'Back to Sign In'}
           </button>
@@ -544,7 +545,7 @@ function getNavItems(user: PortalSessionUser): NavItem[] {
         name: 'Subscriptions',
         href: '/employer/subscriptions',
         icon: CreditCard,
-        allowed: user.role === 'company_owner',
+        allowed: user.role === 'company_owner' || isInternalHrManager(user.role),
       },
     ].filter((item) => item.allowed);
   }
@@ -651,13 +652,15 @@ function DashboardLayout({
 
   return (
     <div className="flex min-h-screen bg-[#F7F8F6] text-[#151515]">
-      <aside className="hidden w-64 shrink-0 flex-col justify-between bg-[#0F262A] p-5 text-white md:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col justify-between overflow-y-auto bg-[#3C1053] p-5 text-white [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex">
         <div>
           <div className="flex items-center gap-2.5 px-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#079B55] text-sm font-bold text-white">
-              E
-            </span>
-            <span className="font-serif text-lg font-bold text-white">Essprout</span>
+            <img
+              src="/essprout-logo.jpg"
+              alt="Essprout Logo"
+              className="h-9 w-9 shrink-0 rounded-lg bg-white object-contain p-0.5"
+            />
+            <span className="font-serif text-lg font-bold text-[#DF6589]">Essprout</span>
           </div>
 
           <nav className="mt-6 space-y-1">
@@ -670,8 +673,8 @@ function DashboardLayout({
                   to={item.href}
                   className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
                     active
-                      ? 'bg-[#079B55] text-white'
-                      : 'text-white/75 hover:bg-white/10 hover:text-white'
+                      ? 'bg-[#DF6589] text-[#3C1053]'
+                      : 'text-white/80 hover:bg-[#DF6589]/15 hover:text-[#DF6589]'
                   }`}
                 >
                   <Icon className="h-4 w-4" />
@@ -682,9 +685,9 @@ function DashboardLayout({
           </nav>
         </div>
 
-        <div className="mt-6 border-t border-white/10 pt-4">
+        <div className="mt-6 border-t border-[#DF6589]/25 pt-4">
           <div className="flex items-center gap-2.5 px-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#079B55]/25 text-xs font-bold text-[#4ADE80]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#DF6589]/25 text-xs font-bold text-[#DF6589]">
               {user.role === 'company_owner' ? 'CO' : isEmployer ? 'HR' : 'ES'}
             </span>
             <div className="min-w-0 flex-1">
@@ -696,7 +699,7 @@ function DashboardLayout({
           </div>
           <button
             onClick={onLogout}
-            className="mt-3 flex w-full items-center gap-2.5 rounded-lg border border-white/15 px-3 py-2 text-xs font-medium text-white/80 hover:bg-white/10 hover:text-white"
+            className="mt-3 flex w-full items-center gap-2.5 rounded-lg border border-[#DF6589]/30 px-3 py-2 text-xs font-medium text-white/85 hover:bg-[#DF6589]/15 hover:text-[#DF6589]"
           >
             <LogOut className="h-3.5 w-3.5" />
             Logout
@@ -707,7 +710,7 @@ function DashboardLayout({
       <div className="flex flex-1 flex-col">
         <header className="flex items-center justify-between border-b border-[#E2E6E3] bg-white px-6 py-4">
           <div>
-            <span className="rounded-full bg-[#E6F5ED] px-2.5 py-1 text-[11px] font-semibold text-[#079B55]">
+            <span className="rounded-full bg-[#F2EBF6] px-2.5 py-1 text-[11px] font-semibold text-[#3C1053]">
               {formatRoleLabel(user.role)}
             </span>
             <span className="ml-3 text-xs text-[#5C6460]">{user.email}</span>
@@ -761,7 +764,7 @@ function EmployerHome({ user }: { user: PortalSessionUser }) {
           <Link
             key={m.name}
             to={m.href}
-            className="rounded-2xl border border-[#E2E6E3] bg-white p-6 transition hover:border-[#079B55]"
+            className="rounded-2xl border border-[#E2E6E3] bg-white p-6 transition hover:border-[#3C1053]"
           >
             <h2 className="text-base font-semibold text-[#151515]">{m.name}</h2>
             <p className="mt-1 text-xs text-[#5C6460]">Manage {m.name.toLowerCase()} workflows.</p>
@@ -829,7 +832,7 @@ function InternalHrHome({ user }: { user: PortalSessionUser }) {
           <Link
             key={m.name}
             to={m.href}
-            className="rounded-2xl border border-[#E2E6E3] bg-white p-6 transition hover:border-[#079B55]"
+            className="rounded-2xl border border-[#E2E6E3] bg-white p-6 transition hover:border-[#3C1053]"
           >
             <h2 className="text-base font-semibold text-[#151515]">{m.name}</h2>
             <p className="mt-1 text-xs text-[#5C6460]">Open {m.name.toLowerCase()} workflows.</p>
@@ -844,7 +847,7 @@ function ModulePage({ title, user }: { title: string; user: PortalSessionUser })
   const home = getDashboardRouteForRole(user.role);
   return (
     <div className="mx-auto max-w-4xl rounded-2xl border border-[#E2E6E3] bg-white p-8">
-      <Link to={home} className="text-xs font-semibold text-[#079B55] hover:underline">
+      <Link to={home} className="text-xs font-semibold text-[#3C1053] hover:underline">
         ← Back to Overview
       </Link>
       <h1 className="mt-3 font-serif text-2xl font-bold">{title}</h1>
@@ -882,13 +885,13 @@ function PendingApprovalScreen({
         <div className="mt-6 flex items-center justify-center gap-3">
           <button
             onClick={onRefresh}
-            className="rounded-xl bg-[#079B55] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#056B3C]"
+            className="rounded-xl bg-[#3C1053] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#2A0B3B]"
           >
             Refresh Status
           </button>
           <button
             onClick={onLogout}
-            className="rounded-xl border border-[#E2E6E3] px-5 py-2.5 text-sm font-medium text-[#5C6460] hover:border-[#079B55] hover:text-[#151515]"
+            className="rounded-xl border border-[#E2E6E3] px-5 py-2.5 text-sm font-medium text-[#5C6460] hover:border-[#3C1053] hover:text-[#151515]"
           >
             Logout
           </button>
@@ -1024,7 +1027,7 @@ function App() {
             <div className="flex items-center gap-3">
               <button
                 onClick={checkApproval}
-                className="rounded-xl bg-[#079B55] px-4 py-2 text-xs font-semibold text-white hover:bg-[#056B3C]"
+                className="rounded-xl bg-[#3C1053] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2A0B3B]"
               >
                 Refresh Status
               </button>
@@ -1153,8 +1156,8 @@ function App() {
           <Route
             path="/employer/subscriptions"
             element={
-              <RoleGuard allowed={user.role === 'company_owner'} fallback={defaultRoute}>
-                <ModulePage title="Subscriptions & Invoices" user={user} />
+              <RoleGuard allowed={user.role === 'company_owner' || isInternalHrManager(user.role)} fallback={defaultRoute}>
+                <EmployerSubscriptionsView user={user} />
               </RoleGuard>
             }
           />

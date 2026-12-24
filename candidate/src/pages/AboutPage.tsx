@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Target, Eye, Briefcase, CheckCircle2 } from 'lucide-react';
 import { getStoredUser } from '../lib/api';
+import ProfileDropdown from '../components/ProfileDropdown';
 
 const INDUSTRIES = [
   'IT',
@@ -27,9 +28,11 @@ export default function AboutPage() {
       <header className="sticky top-0 z-40 border-b border-[#E2E6E3] bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
           <Link to="/" className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#079B55] text-sm font-bold text-white">
-              E
-            </span>
+            <img
+              src="/essprout-logo.jpg"
+              alt="ESSPROUT"
+              className="h-8 w-8 shrink-0 rounded-lg bg-white object-contain"
+            />
             <span className="text-lg font-bold tracking-tight">ESSPROUT</span>
           </Link>
           <nav className="hidden items-center gap-7 text-sm font-medium text-[#151515] md:flex">
@@ -42,9 +45,7 @@ export default function AboutPage() {
           </nav>
           <div className="flex items-center gap-4 text-sm">
             {user ? (
-              <Link to="/dashboard" className="rounded-full bg-[#079B55] px-4 py-2 font-semibold text-white hover:bg-[#056B3C]">
-                Dashboard
-              </Link>
+              <ProfileDropdown />
             ) : (
               <Link to="/login" className="rounded-full bg-[#079B55] px-4 py-2 font-semibold text-white hover:bg-[#056B3C]">
                 Login

@@ -107,7 +107,7 @@ export function RecruitmentCrmView() {
             key={t.key}
             onClick={() => setTab(t.key as typeof tab)}
             className={`rounded-xl px-4 py-2 text-xs font-semibold ${
-              tab === t.key ? 'bg-[#079B55] text-white' : 'border border-[#E2E6E3] bg-white'
+              tab === t.key ? 'bg-[#A6101E] text-white' : 'border border-[#E2E6E3] bg-white'
             }`}
           >
             {t.label}
@@ -121,7 +121,7 @@ export function RecruitmentCrmView() {
         </div>
       )}
       {feedback && (
-        <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] px-4 py-3 text-xs text-[#056B3C]">
+        <div className="rounded-xl border border-[#A6101E]/30 bg-[#FBECEE] px-4 py-3 text-xs text-[#7A0C16]">
           {feedback}
         </div>
       )}
@@ -169,7 +169,7 @@ export function RecruitmentCrmView() {
               onChange={(e) => setClientForm({ ...clientForm, location: e.target.value })}
               className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm"
             />
-            <button type="submit" className="rounded-xl bg-[#079B55] px-4 py-2 text-sm font-semibold text-white">
+            <button type="submit" className="rounded-xl bg-[#A6101E] px-4 py-2 text-sm font-semibold text-white">
               + Add Client
             </button>
           </form>
@@ -199,7 +199,7 @@ export function RecruitmentCrmView() {
                     <td className="px-3 py-2 text-xs">
                       <button
                         onClick={() => addAgreement(c._id)}
-                        className="rounded-lg border border-[#E2E6E3] px-2.5 py-1 hover:border-[#079B55]"
+                        className="rounded-lg border border-[#E2E6E3] px-2.5 py-1 hover:border-[#A6101E]"
                       >
                         + Agreement
                       </button>
@@ -230,7 +230,7 @@ export function RecruitmentCrmView() {
                   <td className="px-3 py-2 text-xs">{r.headcount}</td>
                   <td className="px-3 py-2 text-xs capitalize">{r.status.replace('_', ' ')}</td>
                   <td className="px-3 py-2 space-x-2 text-xs">
-                    <button onClick={() => updateRequestStatus(r._id, 'active')} className="rounded-lg border border-[#079B55] px-2 py-1 text-[#079B55]">
+                    <button onClick={() => updateRequestStatus(r._id, 'active')} className="rounded-lg border border-[#A6101E] px-2 py-1 text-[#A6101E]">
                       Activate
                     </button>
                     <button onClick={() => updateRequestStatus(r._id, 'on_hold')} className="rounded-lg border border-[#E2E6E3] px-2 py-1">
@@ -270,7 +270,7 @@ export function RecruitmentCrmView() {
                 <p className="font-semibold">{s.candidateId?.fullName || 'Candidate'}</p>
                 <p className="text-xs text-[#5C6460]">{s.requirementId?.title || 'Vacancy'}</p>
               </div>
-              <span className="rounded-full bg-[#E6F5ED] px-2.5 py-0.5 text-xs font-semibold capitalize text-[#056B3C]">
+              <span className="rounded-full bg-[#FBECEE] px-2.5 py-0.5 text-xs font-semibold capitalize text-[#7A0C16]">
                 {s.stage}
               </span>
             </div>

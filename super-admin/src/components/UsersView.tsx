@@ -136,7 +136,7 @@ export function UsersView() {
         </div>
         <button
           onClick={() => setShowCreate(!showCreate)}
-          className="rounded-xl bg-[#079B55] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#056B3C]"
+          className="rounded-xl bg-[#A6101E] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#7A0C16]"
         >
           {showCreate ? 'Close Form' : '+ Create User'}
         </button>
@@ -148,7 +148,7 @@ export function UsersView() {
         </div>
       )}
       {feedback && (
-        <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] px-4 py-3 text-xs text-[#056B3C]">
+        <div className="rounded-xl border border-[#A6101E]/30 bg-[#FBECEE] px-4 py-3 text-xs text-[#7A0C16]">
           {feedback}
         </div>
       )}
@@ -212,7 +212,7 @@ export function UsersView() {
           </select>
           <button
             type="submit"
-            className="rounded-xl bg-[#079B55] px-4 py-2 text-sm font-semibold text-white hover:bg-[#056B3C]"
+            className="rounded-xl bg-[#A6101E] px-4 py-2 text-sm font-semibold text-white hover:bg-[#7A0C16]"
           >
             Save User
           </button>
@@ -254,7 +254,7 @@ export function UsersView() {
           </select>
           <button
             onClick={loadUsers}
-            className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-sm font-medium hover:border-[#079B55]"
+            className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-sm font-medium hover:border-[#A6101E]"
           >
             Search
           </button>
@@ -293,14 +293,14 @@ export function UsersView() {
                     <td className="px-3 py-3 text-xs">{(u.assignedRoles ?? [u.role]).join(', ')}</td>
                     <td className="px-3 py-3 text-xs">
                       {u.isVerified ? (
-                        <span className="rounded-full bg-[#E6F5ED] px-2 py-0.5 text-[#056B3C]">Verified</span>
+                        <span className="rounded-full bg-[#FBECEE] px-2 py-0.5 text-[#7A0C16]">Verified</span>
                       ) : (
                         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">Unverified</span>
                       )}
                     </td>
                     <td className="px-3 py-3 text-xs">
                       {u.isActive ? (
-                        <span className="rounded-full bg-[#E6F5ED] px-2 py-0.5 text-[#056B3C]">Active</span>
+                        <span className="rounded-full bg-[#FBECEE] px-2 py-0.5 text-[#7A0C16]">Active</span>
                       ) : (
                         <span className="rounded-full bg-red-100 px-2 py-0.5 text-red-700">Suspended</span>
                       )}
@@ -308,13 +308,13 @@ export function UsersView() {
                     <td className="px-3 py-3 space-x-2 text-xs">
                       <button
                         onClick={() => inspectUser(u._id)}
-                        className="rounded-lg border border-[#E2E6E3] px-2.5 py-1 hover:border-[#079B55]"
+                        className="rounded-lg border border-[#E2E6E3] px-2.5 py-1 hover:border-[#A6101E]"
                       >
                         Details
                       </button>
                       <button
                         onClick={() => toggleVerify(u)}
-                        className="rounded-lg border border-[#E2E6E3] px-2.5 py-1 hover:border-[#079B55]"
+                        className="rounded-lg border border-[#E2E6E3] px-2.5 py-1 hover:border-[#A6101E]"
                       >
                         {u.isVerified ? 'Unverify' : 'Verify'}
                       </button>

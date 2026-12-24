@@ -19,9 +19,11 @@ export function RoleSelectionModal({
     >
       <div className="w-full max-w-2xl rounded-3xl border border-[#E2E6E3] bg-white p-6 shadow-[0_24px_70px_rgba(15,38,42,0.22)] sm:p-10">
         <div className="text-center">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[#079B55] text-base font-bold text-white">
-            E
-          </div>
+          <img
+            src="/essprout-logo.jpg"
+            alt="ESSPROUT"
+            className="mx-auto h-14 w-auto object-contain"
+          />
           <h2
             id="role-modal-title"
             className="mt-4 font-serif text-2xl font-bold text-[#151515] sm:text-3xl"
