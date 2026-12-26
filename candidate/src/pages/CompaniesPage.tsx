@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Building2, MapPin, Search, Briefcase } from 'lucide-react';
+import { Building2, MapPin, Search, Briefcase, CheckCircle2, ArrowRight } from 'lucide-react';
 import { candidateApi, getStoredUser } from '../lib/api';
 import ProfileDropdown from '../components/ProfileDropdown';
 
@@ -9,6 +9,11 @@ interface CompanyItem {
   name: string;
   location: string;
   companyType?: string;
+  industry?: string;
+  size?: string;
+  yearOfEstablishment?: string;
+  logoUrl?: string;
+  coverImageUrl?: string;
   openRoles: number;
 }
 
@@ -31,24 +36,23 @@ export default function CompaniesPage() {
 
   useEffect(() => {
     candidateApi
-      .get('/jobs', { params: { limit: 50 } })
+      .get('/companies/public')
       .then((res) => {
-        const jobs = res.data?.data ?? [];
-        const map = new Map<string, CompanyItem>();
-        for (const job of jobs) {
-          const comp = typeof job.companyId === 'object' ? job.companyId : null;
-          const id = comp?._id || job.companyName || job._id;
-          const name = comp?.name || job.companyName || 'Verified Employer';
-          const location = comp?.location || job.location || 'India';
-          const companyType = comp?.companyType || comp?.industry || 'Other';
-          const existing = map.get(id);
-          if (existing) {
-            existing.openRoles += 1;
-          } else {
-            map.set(id, { id, name, location, companyType, openRoles: 1 });
-          }
-        }
-        setCompanies(Array.from(map.values()));
+        const list = res.data?.data ?? [];
+        setCompanies(
+          list.map((c: any) => ({
+            id: c.id || String(c._id),
+            name: c.name || 'Verified Employer',
+            location: c.city || c.location || 'India',
+            companyType: c.businessType || c.industry || 'Other',
+            industry: c.industry || c.businessType || undefined,
+            size: c.size || undefined,
+            yearOfEstablishment: c.yearOfEstablishment ? String(c.yearOfEstablishment) : undefined,
+            logoUrl: c.logoUrl || undefined,
+            coverImageUrl: c.coverImageUrl || undefined,
+            openRoles: Number(c.openRolesCount ?? 0),
+          }))
+        );
       })
       .catch(() => setCompanies([]))
       .finally(() => setLoading(false));
@@ -236,9 +240,9 @@ export default function CompaniesPage() {
 
           <div className="min-w-0 flex-1">
             {loading ? (
-              <div className="grid gap-4 md:grid-cols-2">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="h-36 animate-pulse rounded-2xl border border-[#E2E6E3] bg-white p-6" />
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {[1, 2, 3, 4, 5, 6].map((i) => (
+                  <div key={i} className="h-60 animate-pulse rounded-2xl border border-[#E2E6E3] bg-white p-4" />
                 ))}
               </div>
             ) : filtered.length === 0 ? (
@@ -248,58 +252,90 @@ export default function CompaniesPage() {
                 <p className="mt-1 text-xs text-[#5C6460]">Check back soon as new employers publish openings.</p>
               </div>
             ) : (
-              <div className="grid gap-5 md:grid-cols-2">
-              {filtered.map((c) => (
-                <div
-                  key={c.id}
-                  className="overflow-hidden rounded-3xl border border-[#E2E6E3] bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-                >
-                  {/* Top Banner */}
-                  <div className="relative h-24 w-full overflow-hidden rounded-2xl bg-gradient-to-br from-[#DCEAF5] via-[#E8F1F5] to-[#D8EFE2]">
-                    <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-white/40 blur-xl" />
-                    <div className="absolute -bottom-6 -left-6 h-20 w-20 rounded-full bg-white/35 blur-xl" />
-                  </div>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {filtered.map((c) => {
+                const metaParts = [c.industry, c.size, c.yearOfEstablishment].filter(Boolean);
+                return (
+                  <div
+                    key={c.id}
+                    className="flex flex-col overflow-hidden rounded-2xl border border-[#E2E6E3] bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                  >
+                    {/* Top Banner */}
+                    <div className="relative h-24 w-full overflow-hidden bg-gradient-to-br from-[#DCEAF5] via-[#E8F1F5] to-[#D8EFE2]">
+                      {c.coverImageUrl ? (
+                        <img
+                          src={c.coverImageUrl}
+                          alt={`${c.name} cover`}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <>
+                          <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-white/40 blur-xl" />
+                          <div className="absolute -bottom-6 -left-6 h-20 w-20 rounded-full bg-[#079B55]/15 blur-xl" />
+                        </>
+                      )}
+                      {c.openRoles > 0 && (
+                        <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-[#E6F5ED]/95 px-2.5 py-0.5 text-[10px] font-semibold text-[#056B3C] shadow-sm">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#079B55]" />
+                          Actively Hiring
+                        </span>
+                      )}
+                    </div>
 
-                  {/* Overlapping Circular Avatar */}
-                  <div className="-mt-10 flex justify-center">
-                    <div className="relative z-10 flex h-20 w-20 items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-[#E6F5ED] to-[#F4FAF6] shadow-sm">
-                      <Building2 className="h-8 w-8 text-[#079B55]" />
+                    {/* Body */}
+                    <div className="flex flex-1 flex-col px-4 pb-4">
+                      {/* Overlapping Logo Left + Info */}
+                      <div className="-mt-8 flex items-end gap-3">
+                        <div className="relative z-10 flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-white bg-white shadow-sm">
+                          {c.logoUrl ? (
+                            <img
+                              src={c.logoUrl}
+                              alt={c.name}
+                              className="h-full w-full object-contain p-1"
+                            />
+                          ) : (
+                            <Building2 className="h-6 w-6 text-[#079B55]" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1 pb-0.5">
+                          <div className="flex items-center gap-1">
+                            <h2 className="truncate text-sm font-bold text-[#151515]">{c.name}</h2>
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 fill-[#079B55] text-white" />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-2.5 space-y-1 text-xs text-[#5C6460]">
+                        <p className="flex items-center gap-1.5 truncate">
+                          <MapPin className="h-3.5 w-3.5 shrink-0 text-[#5C6460]" />
+                          <span className="truncate">{c.location}</span>
+                        </p>
+                        {metaParts.length > 0 && (
+                          <p className="flex items-center gap-1.5 truncate">
+                            <Briefcase className="h-3.5 w-3.5 shrink-0 text-[#5C6460]" />
+                            <span className="truncate">{metaParts.join(' | ')}</span>
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Footer */}
+                      <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#E2E6E3] pt-3">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#079B55]">
+                          <Briefcase className="h-3.5 w-3.5" />
+                          {c.openRoles} Open {c.openRoles === 1 ? 'Job' : 'Jobs'}
+                        </span>
+                        <Link
+                          to={`/companies/${c.id}`}
+                          className="inline-flex items-center gap-1 rounded-full bg-[#079B55] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#056B3C]"
+                        >
+                          View Company
+                          <ArrowRight className="h-3 w-3" />
+                        </Link>
+                      </div>
                     </div>
                   </div>
-
-                  {/* Centered Name & Location */}
-                  <div className="mt-3 px-3 text-center">
-                    <h2 className="text-lg font-bold text-[#151515]">{c.name}</h2>
-                    <p className="mt-1 inline-flex items-center justify-center gap-1 text-xs text-[#5C6460]">
-                      <MapPin className="h-3.5 w-3.5 text-[#079B55]" /> {c.location}
-                    </p>
-                  </div>
-
-                  {/* Soft Gray Stats Box */}
-                  <div className="mx-1 mt-4 grid grid-cols-2 divide-x divide-[#E2E6E3] rounded-2xl bg-[#F6F7F6] py-3 text-center">
-                    <div>
-                      <p className="text-base font-bold text-[#151515]">{c.openRoles}</p>
-                      <p className="text-[11px] text-[#5C6460]">
-                        Open {c.openRoles === 1 ? 'Role' : 'Roles'}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-base font-bold text-[#079B55]">Verified</p>
-                      <p className="text-[11px] text-[#5C6460]">Employer</p>
-                    </div>
-                  </div>
-
-                  {/* Bottom Action */}
-                  <div className="mt-4 flex justify-center pb-2">
-                    <Link
-                      to={`/companies/${c.id}`}
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#079B55] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#056B3C]"
-                    >
-                      <Briefcase className="h-3.5 w-3.5" /> View Company
-                    </Link>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
           </div>

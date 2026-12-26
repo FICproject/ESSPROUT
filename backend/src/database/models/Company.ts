@@ -31,7 +31,16 @@ export interface ICompany extends Document {
   aboutCompany?: string;
   mission?: string;
   vision?: string;
+  productsServices?: string;
+  headquarters?: string;
+  workEnvironment?: string;
+  workingDays?: string;
+  officeTimings?: string;
   benefits?: string;
+  founderName?: string;
+  ceoName?: string;
+  facebookUrl?: string;
+  instagramUrl?: string;
   workplaceType?: 'Office' | 'Remote' | 'Hybrid';
   profileStatus: 'incomplete' | 'completed';
   profileCompletionPercent: number;
@@ -90,7 +99,16 @@ const CompanySchema = new Schema<ICompany>(
     aboutCompany: { type: String, trim: true },
     mission: { type: String, trim: true },
     vision: { type: String, trim: true },
+    productsServices: { type: String, trim: true },
+    headquarters: { type: String, trim: true },
+    workEnvironment: { type: String, trim: true },
+    workingDays: { type: String, trim: true },
+    officeTimings: { type: String, trim: true },
     benefits: { type: String, trim: true },
+    founderName: { type: String, trim: true },
+    ceoName: { type: String, trim: true },
+    facebookUrl: { type: String, trim: true },
+    instagramUrl: { type: String, trim: true },
     workplaceType: { type: String, enum: ['Office', 'Remote', 'Hybrid'] },
     profileStatus: {
       type: String,

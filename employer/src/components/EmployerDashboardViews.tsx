@@ -304,6 +304,7 @@ export function CompanyProfileView({
   ];
   const filledCount = mandatoryChecks.filter((v) => String(v || '').trim().length > 0).length;
   const completionPct = Math.round((filledCount / mandatoryChecks.length) * 100);
+  const isProfileLocked = !isOwner || company?.profileStatus === 'completed';
 
   const savePayload = async (nextStep?: number, submit = false) => {
     setError('');
@@ -387,9 +388,11 @@ export function CompanyProfileView({
           <div>
             <h1 className="font-serif text-2xl font-bold">Company Profile Setup</h1>
             <p className="mt-0.5 text-xs text-[#5C6460]">
-              {completionPct === 100
-                ? 'Company Profile Completed — Job Posting is unlocked.'
-                : 'Please complete your company profile to unlock job posting.'}
+              {company?.profileStatus === 'completed'
+                ? 'Company Profile Submitted & Locked — Job Posting is unlocked.'
+                : completionPct === 100
+                  ? 'All mandatory fields complete — click Submit Profile to lock and unlock Job Posting.'
+                  : 'Please complete your company profile to unlock job posting.'}
             </p>
           </div>
           <span className="rounded-full bg-[#EAEFF5] px-3 py-1 text-xs font-semibold text-[#1F3048]">
@@ -402,6 +405,11 @@ export function CompanyProfileView({
             style={{ width: `${completionPct}%` }}
           />
         </div>
+        {company?.profileStatus === 'completed' && (
+          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
+            Your company profile has been submitted and is locked for editing. All submitted details are visible to the Super Admin.
+          </div>
+        )}
         <div className="mt-4 flex flex-wrap gap-2">
           {[
             [1, '1. Basic Info'],
@@ -493,27 +501,27 @@ export function CompanyProfileView({
           )}
           {step === 5 && (
             <>
-              <input disabled={!isOwner} placeholder="Contact Person Name *" value={form.contactPersonName} onChange={(e) => setForm({ ...form, contactPersonName: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-              <input disabled={!isOwner} placeholder="Designation *" value={form.contactPersonDesignation} onChange={(e) => setForm({ ...form, contactPersonDesignation: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-              <input disabled={!isOwner} type="email" placeholder="Official Email *" value={form.contactPersonEmail} onChange={(e) => setForm({ ...form, contactPersonEmail: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-              <input disabled={!isOwner} placeholder="Contact Phone Number *" value={form.contactPersonPhone} onChange={(e) => setForm({ ...form, contactPersonPhone: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-              <input disabled={!isOwner} placeholder="Alternate Contact Number (optional)" value={form.contactPersonAltPhone} onChange={(e) => setForm({ ...form, contactPersonAltPhone: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm sm:col-span-2" />
+              <input disabled={isProfileLocked} placeholder="Contact Person Name *" value={form.contactPersonName} onChange={(e) => setForm({ ...form, contactPersonName: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm disabled:bg-[#F7F8F6] disabled:text-[#5C6460]" />
+              <input disabled={isProfileLocked} placeholder="Designation *" value={form.contactPersonDesignation} onChange={(e) => setForm({ ...form, contactPersonDesignation: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm disabled:bg-[#F7F8F6] disabled:text-[#5C6460]" />
+              <input disabled={isProfileLocked} type="email" placeholder="Official Email *" value={form.contactPersonEmail} onChange={(e) => setForm({ ...form, contactPersonEmail: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm disabled:bg-[#F7F8F6] disabled:text-[#5C6460]" />
+              <input disabled={isProfileLocked} placeholder="Contact Phone Number *" value={form.contactPersonPhone} onChange={(e) => setForm({ ...form, contactPersonPhone: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm disabled:bg-[#F7F8F6] disabled:text-[#5C6460]" />
+              <input disabled={isProfileLocked} placeholder="Alternate Contact Number (optional)" value={form.contactPersonAltPhone} onChange={(e) => setForm({ ...form, contactPersonAltPhone: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm sm:col-span-2 disabled:bg-[#F7F8F6] disabled:text-[#5C6460]" />
             </>
           )}
           {step === 6 && (
             <>
-              <select disabled={!isOwner} value={form.workplaceType} onChange={(e) => setForm({ ...form, workplaceType: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm sm:col-span-2">
+              <select disabled={isProfileLocked} value={form.workplaceType} onChange={(e) => setForm({ ...form, workplaceType: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm sm:col-span-2 disabled:bg-[#F7F8F6] disabled:text-[#5C6460]">
                 <option value="Office">Office</option>
                 <option value="Remote">Remote</option>
                 <option value="Hybrid">Hybrid</option>
               </select>
-              <textarea disabled={!isOwner} rows={2} placeholder="About Company (optional)" value={form.aboutCompany} onChange={(e) => setForm({ ...form, aboutCompany: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm sm:col-span-2" />
-              <textarea disabled={!isOwner} rows={2} placeholder="Company Mission (optional)" value={form.mission} onChange={(e) => setForm({ ...form, mission: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-              <textarea disabled={!isOwner} rows={2} placeholder="Company Vision (optional)" value={form.vision} onChange={(e) => setForm({ ...form, vision: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-              <textarea disabled={!isOwner} rows={2} placeholder="Company Benefits (optional)" value={form.benefits} onChange={(e) => setForm({ ...form, benefits: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm sm:col-span-2" />
+              <textarea disabled={isProfileLocked} rows={2} placeholder="About Company (optional)" value={form.aboutCompany} onChange={(e) => setForm({ ...form, aboutCompany: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm sm:col-span-2 disabled:bg-[#F7F8F6] disabled:text-[#5C6460]" />
+              <textarea disabled={isProfileLocked} rows={2} placeholder="Company Mission (optional)" value={form.mission} onChange={(e) => setForm({ ...form, mission: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm disabled:bg-[#F7F8F6] disabled:text-[#5C6460]" />
+              <textarea disabled={isProfileLocked} rows={2} placeholder="Company Vision (optional)" value={form.vision} onChange={(e) => setForm({ ...form, vision: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm disabled:bg-[#F7F8F6] disabled:text-[#5C6460]" />
+              <textarea disabled={isProfileLocked} rows={2} placeholder="Company Benefits (optional)" value={form.benefits} onChange={(e) => setForm({ ...form, benefits: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm sm:col-span-2 disabled:bg-[#F7F8F6] disabled:text-[#5C6460]" />
             </>
           )}
-          {isOwner && (
+          {!isProfileLocked ? (
             <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 pt-2">
               <div className="flex gap-2">
                 {step > 1 && (
@@ -536,6 +544,21 @@ export function CompanyProfileView({
                   </button>
                 )}
               </div>
+            </div>
+          ) : (
+            <div className="sm:col-span-2 flex items-center justify-between gap-3 pt-2">
+              {step > 1 ? (
+                <button type="button" onClick={() => setStep(step - 1)} className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-xs font-semibold">
+                  Previous
+                </button>
+              ) : (
+                <span />
+              )}
+              {step < 6 && (
+                <button type="button" onClick={() => setStep(step + 1)} className="rounded-xl bg-[#2C4364] px-5 py-2 text-xs font-semibold text-white">
+                  Next
+                </button>
+              )}
             </div>
           )}
         </form>

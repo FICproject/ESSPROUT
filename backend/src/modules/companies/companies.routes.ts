@@ -41,6 +41,35 @@ import { getAuthorizedCompanyBranchIds } from '../../services/rbac.service.js';
 
 export const companiesRouter = Router();
 
+companiesRouter.get('/public', async (_req, res, next) => {
+  try {
+    const [companies, jobCounts] = await Promise.all([
+      CompanyModel.find({ verificationStatus: 'approved', isDeleted: false })
+        .select(
+          'name logoUrl industry businessType location city state size yearOfEstablishment website description aboutCompany'
+        )
+        .sort({ createdAt: -1 })
+        .lean(),
+      JobModel.aggregate([
+        { $match: { status: 'published', isDeleted: false } },
+        { $group: { _id: '$companyId', count: { $sum: 1 } } },
+      ]),
+    ]);
+    const countMap = new Map<string, number>();
+    for (const row of jobCounts) {
+      countMap.set(String(row._id), row.count);
+    }
+    const data = companies.map((c) => ({
+      ...c,
+      id: String(c._id),
+      openRolesCount: countMap.get(String(c._id)) ?? 0,
+    }));
+    res.json({ success: true, message: 'Approved companies fetched', data });
+  } catch (err) {
+    next(err);
+  }
+});
+
 companiesRouter.get('/', async (_req, res, next) => {
   try {
     const companies = await CompanyModel.find({
@@ -254,6 +283,19 @@ companiesRouter.put(
   authorizeRoles('company_owner'),
   async (req: AuthenticatedRequest, res, next) => {
     try {
+      const existing = await CompanyModel.findOne({ ownerId: req.user!.id, isDeleted: false }).lean();
+      if (!existing) {
+        res.status(404).json({ success: false, message: 'Company not found' });
+        return;
+      }
+      if (existing.profileStatus === 'completed') {
+        res.status(403).json({
+          success: false,
+          message: 'Company profile has already been submitted and cannot be modified.',
+        });
+        return;
+      }
+
       const parsed = companyCreateSchema.partial().parse(req.body);
       const update: Record<string, unknown> = { ...parsed };
       if (parsed.phone) update.phone = normalizeIndianPhone(parsed.phone);

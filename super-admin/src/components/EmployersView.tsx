@@ -269,6 +269,53 @@ export function EmployersView() {
             {detail.company.location}
           </p>
 
+          <div className="grid gap-3 rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-4 text-xs sm:grid-cols-2">
+            <div>
+              <h3 className="mb-1.5 text-[11px] font-bold uppercase text-[#5C6460]">Basic Info</h3>
+              <p><span className="font-semibold">Legal Name:</span> {detail.company.legalName || '—'}</p>
+              <p><span className="font-semibold">Display Name:</span> {detail.company.displayName || detail.company.name || '—'}</p>
+              <p><span className="font-semibold">Industry:</span> {detail.company.industry || '—'}</p>
+              <p><span className="font-semibold">Website:</span> {detail.company.website || '—'}</p>
+              <p><span className="font-semibold">Profile Status:</span> <span className="capitalize font-semibold">{detail.company.profileStatus || 'incomplete'}</span> ({detail.company.profileCompletionPercent ?? 0}%)</p>
+            </div>
+            <div>
+              <h3 className="mb-1.5 text-[11px] font-bold uppercase text-[#5C6460]">Address</h3>
+              <p><span className="font-semibold">Country:</span> {detail.company.country || '—'}</p>
+              <p><span className="font-semibold">State / District:</span> {[detail.company.state, detail.company.district].filter(Boolean).join(', ') || '—'}</p>
+              <p><span className="font-semibold">City / Pincode:</span> {[detail.company.city, detail.company.pinCode].filter(Boolean).join(' - ') || '—'}</p>
+              <p><span className="font-semibold">Area / Address:</span> {[detail.company.areaStreet, detail.company.address].filter(Boolean).join(', ') || '—'}</p>
+            </div>
+            <div>
+              <h3 className="mb-1.5 text-[11px] font-bold uppercase text-[#5C6460]">Business Info</h3>
+              <p><span className="font-semibold">Company Type:</span> {detail.company.businessType || '—'}</p>
+              <p><span className="font-semibold">Established:</span> {detail.company.yearOfEstablishment || '—'}</p>
+              <p><span className="font-semibold">Company Size:</span> {detail.company.size || '—'}</p>
+              <p><span className="font-semibold">LinkedIn:</span> {detail.company.linkedinUrl || '—'}</p>
+            </div>
+            <div>
+              <h3 className="mb-1.5 text-[11px] font-bold uppercase text-[#5C6460]">Legal &amp; Registration</h3>
+              <p><span className="font-semibold">PAN:</span> {detail.company.pan || '—'}</p>
+              <p><span className="font-semibold">CIN / LLPIN:</span> {detail.company.cinOrLlpin || '—'}</p>
+              <p><span className="font-semibold">GSTIN:</span> {detail.company.gstin || '—'}</p>
+              <p><span className="font-semibold">TAN:</span> {detail.company.tan || '—'}</p>
+            </div>
+            <div>
+              <h3 className="mb-1.5 text-[11px] font-bold uppercase text-[#5C6460]">Contact Person</h3>
+              <p><span className="font-semibold">Name:</span> {detail.company.contactPersonName || '—'}</p>
+              <p><span className="font-semibold">Designation:</span> {detail.company.contactPersonDesignation || '—'}</p>
+              <p><span className="font-semibold">Email:</span> {detail.company.contactPersonEmail || '—'}</p>
+              <p><span className="font-semibold">Phone:</span> {detail.company.contactPersonPhone || '—'}{detail.company.contactPersonAltPhone ? ` / ${detail.company.contactPersonAltPhone}` : ''}</p>
+            </div>
+            <div>
+              <h3 className="mb-1.5 text-[11px] font-bold uppercase text-[#5C6460]">Branding</h3>
+              <p><span className="font-semibold">Workplace:</span> {detail.company.workplaceType || '—'}</p>
+              <p><span className="font-semibold">About:</span> {detail.company.aboutCompany || '—'}</p>
+              <p><span className="font-semibold">Mission:</span> {detail.company.mission || '—'}</p>
+              <p><span className="font-semibold">Vision:</span> {detail.company.vision || '—'}</p>
+              <p><span className="font-semibold">Benefits:</span> {detail.company.benefits || '—'}</p>
+            </div>
+          </div>
+
           <div>
             <h3 className="text-xs font-semibold uppercase text-[#5C6460]">Verification Documents</h3>
             {(detail.signedDocuments ?? []).length === 0 ? (

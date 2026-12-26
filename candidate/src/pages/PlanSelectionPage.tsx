@@ -221,7 +221,10 @@ export default function PlanSelectionPage() {
           </Link>
           <button
             type="button"
-            onClick={() => navigate('/')}
+            onClick={() => {
+              localStorage.removeItem('essprout_entry_role');
+              navigate('/');
+            }}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#079B55] hover:underline"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
