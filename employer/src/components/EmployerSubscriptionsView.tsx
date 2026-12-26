@@ -152,11 +152,83 @@ export function EmployerSubscriptionsView({ user }: { user: { id?: string; fullN
         </div>
       )}
 
-      {loading && <p className="text-sm text-[#5C6460]">Loading subscriptions...</p>}
-
-      {!loading && subscriptions.length === 0 && (
-        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-6 text-sm text-[#5C6460]">
-          No active subscriptions yet. Plans are managed by Essprout Admin.
+      {loading ? (
+        <p className="text-sm text-[#5C6460]">Loading plans...</p>
+      ) : (
+        <div className="space-y-8">
+          {CATEGORIES.map((cat) => {
+            const catPlans = plans.filter((p) => (p.category || 'job_posting') === cat.key);
+            if (catPlans.length === 0) return null;
+            return (
+              <section key={cat.key}>
+                <h2 className="mb-4 font-serif text-xl font-bold text-[#151515]">{cat.title}</h2>
+                <div className="grid gap-5 md:grid-cols-2">
+                  {catPlans.map((plan) => {
+                    const base = Number(plan.basePriceINR ?? plan.priceMonthlyINR ?? 0);
+                    const gst = plan.gstApplicable
+                      ? Number(plan.gstAmountINR ?? Math.round((base * Number(plan.gstPercent ?? 18)) / 100))
+                      : 0;
+                    const total = Number(plan.totalPriceINR ?? base + gst);
+                    const badge =
+                      cat.key === 'combo'
+                        ? 'Save ₹299'
+                        : plan.code === 'emp_job_2'
+                        ? 'Save ₹499'
+                        : plan.code === 'emp_hot_2'
+                        ? 'Save ₹399'
+                        : null;
+                    const perViewLabel =
+                      plan.code === 'emp_cand_search_999'
+                        ? '₹16.65 / view'
+                        : plan.code === 'emp_cand_views_100'
+                        ? '₹15 / view'
+                        : null;
+                    return (
+                      <div key={plan.code} className="relative flex flex-col justify-between rounded-2xl border border-[#E2E6E3] bg-white p-6 shadow-sm">
+                        {badge && (
+                          <span className="absolute -top-2.5 right-4 rounded-full bg-[#2C4364] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                            {badge}
+                          </span>
+                        )}
+                        <div>
+                          <h3 className="font-serif text-xl font-bold lining-nums tabular-nums">{plan.name}</h3>
+                          <p className="mt-1 text-xs text-[#5C6460]">{plan.shortDescription}</p>
+                          <div className="mt-4 border-y border-[#E2E6E3] py-3">
+                            <p className="text-2xl font-bold">{formatINR(total)}</p>
+                            <p className="text-xs text-[#5C6460]">
+                              {plan.gstApplicable
+                                ? `${formatINR(base)} + ${plan.gstPercent ?? 18}% GST (${formatINR(gst)})`
+                                : `${formatINR(base)} (No GST)`}
+                            </p>
+                            <p className="mt-0.5 text-[11px] font-medium text-[#1F3048]">
+                              Validity: {plan.validityDays ?? 30} Days
+                            </p>
+                          </div>
+                          {Array.isArray(plan.features) && plan.features.length > 0 && (
+                            <ul className="mt-3 space-y-1.5">
+                              {plan.features.map((f: string) => (
+                                <li key={f} className="flex items-start gap-2 text-xs">
+                                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2C4364]" />
+                                  <span>{f}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleBuy(plan)}
+                          className="mt-5 w-full rounded-xl bg-[#2C4364] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#1F3048]"
+                        >
+                          Buy Now
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
         </div>
       )}
 

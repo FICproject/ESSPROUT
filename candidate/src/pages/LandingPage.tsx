@@ -553,57 +553,55 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 5. Candidate Premium + Monthly Subscription */}
+      {/* 5. Dynamic Premium Plans & Subscriptions */}
       <section className="bg-[#F7F8F6] py-20">
         <div className="mx-auto max-w-6xl px-6">
           <div className="mb-10 text-center">
             <span className="inline-block rounded-full bg-[#E6F5ED] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#056B3C]">
-              Plans &amp; Pricing
+              {siteContent?.plansBadge || 'PLANS & PRICING'}
             </span>
             <h2 className="mt-3 font-serif text-4xl font-bold text-[#151515]">
-              Premium Plans &amp; Subscriptions
+              {siteContent?.plansTitle || 'Premium Plans & Subscriptions'}
             </h2>
           </div>
-          <div className="grid items-stretch gap-8 lg:grid-cols-12">
-            <div className="relative lg:col-span-6">
-              <div className="flex h-full flex-col justify-between rounded-3xl border border-[#079B55] bg-[#E6F5ED]/90 p-8 shadow-[0_14px_34px_rgba(21,21,21,0.06)] backdrop-blur-sm">
-                <div className="flex items-center justify-between">
-                  <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#056B3C]">
-                    3-Month Free Trial
-                  </span>
-                </div>
-                <h3 className="mt-5 font-serif text-3xl font-bold text-[#151515]">
-                  Candidate Premium
-                </h3>
-                <p className="mt-2 text-sm text-[#5C6460]">
-                  Priority profile visibility, advanced job alerts, and career insights. Job applications always remain free.
-                </p>
-                <Link
-                  to="/subscriptions"
-                  className="mt-6 inline-flex self-start items-center gap-2 rounded-full bg-[#079B55] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#056B3C]"
+          <div className="grid items-stretch gap-8 md:grid-cols-2">
+            {(Array.isArray(siteContent?.plansCards) ? siteContent.plansCards : []).map(
+              (
+                card: {
+                  badge?: string;
+                  title?: string;
+                  description?: string;
+                  buttonText?: string;
+                  buttonLink?: string;
+                },
+                idx: number
+              ) => (
+                <div
+                  key={idx}
+                  className="flex h-full flex-col justify-between rounded-3xl border border-[#079B55] bg-[#E6F5ED]/90 p-8 shadow-[0_14px_34px_rgba(21,21,21,0.06)] backdrop-blur-sm"
                 >
-                  View Plans <ArrowRight className="h-4 w-4" />
-                </Link>
-              </div>
-            </div>
-
-            <div className="flex h-full flex-col justify-between rounded-3xl border border-[#079B55] bg-[#E6F5ED]/90 p-8 shadow-[0_14px_34px_rgba(21,21,21,0.06)] backdrop-blur-sm lg:col-span-6">
-              <span className="inline-block self-start rounded-full bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#056B3C]">
-                Offer
-              </span>
-              <h2 className="mt-5 font-serif text-3xl font-bold leading-tight text-[#151515]">
-                Monthly Subscriptions
-              </h2>
-              <p className="mt-4 text-sm leading-relaxed text-[#5C6460]">
-                Start with a 3-month complimentary trial upon registration. Upgrade anytime to unlock priority visibility and career services.
-              </p>
-              <Link
-                to="/register"
-                className="mt-6 inline-flex self-start items-center gap-2 rounded-full bg-[#079B55] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#056B3C]"
-              >
-                Get Started <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
+                  <div>
+                    {card.badge && (
+                      <span className="inline-block rounded-full bg-white px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[#056B3C]">
+                        {card.badge}
+                      </span>
+                    )}
+                    <h3 className="mt-5 font-serif text-3xl font-bold leading-tight text-[#151515]">
+                      {card.title || ''}
+                    </h3>
+                    <p className="mt-3 text-sm leading-relaxed text-[#5C6460]">
+                      {card.description || ''}
+                    </p>
+                  </div>
+                  <Link
+                    to={card.buttonLink || '/subscriptions'}
+                    className="mt-6 inline-flex self-start items-center gap-2 rounded-full bg-[#079B55] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#056B3C]"
+                  >
+                    {card.buttonText || 'Get Started'} <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </div>
+              )
+            )}
           </div>
         </div>
       </section>

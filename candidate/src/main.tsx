@@ -7,6 +7,7 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import JobsPage from './pages/JobsPage';
 import CompaniesPage from './pages/CompaniesPage';
+import CompanyProfilePage from './pages/CompanyProfilePage';
 import HotJobsPage from './pages/HotJobsPage';
 import AboutPage from './pages/AboutPage';
 import PlanSelectionPage from './pages/PlanSelectionPage';
@@ -34,6 +35,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <Route path="/employer/register" element={<EmployerRegisterPage />} />
         <Route path="/jobs" element={<JobsPage />} />
         <Route path="/companies" element={<CompaniesPage />} />
+        <Route path="/companies/:id" element={<CompanyProfilePage />} />
         <Route path="/hot-jobs" element={<HotJobsPage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/plans/:audience" element={<PlanSelectionPage />} />

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { formatDate, formatDateTimeIST, formatINR } from '@essprout/utils';
 import { candidateApi, clearSession, getStoredUser } from '../lib/api';
+import { openRazorpayCheckout } from '../lib/razorpay';
 
 interface CandidateProfileData {
   headline?: string;
@@ -43,10 +44,11 @@ export default function DashboardPage() {
   const user = getStoredUser();
 
   const initialTab = searchParams.get('tab');
-  const validTabs = ['profile', 'recommended', 'applications', 'saved', 'interviews', 'offers', 'notifications', 'support', 'privacy'];
-  const [tab, setTab] = useState<'profile' | 'recommended' | 'applications' | 'saved' | 'interviews' | 'offers' | 'notifications' | 'support' | 'privacy'>(
+  const validTabs = ['profile', 'recommended', 'applications', 'saved', 'interviews', 'offers', 'plans', 'notifications', 'support', 'privacy'];
+  const [tab, setTab] = useState<'profile' | 'recommended' | 'applications' | 'saved' | 'interviews' | 'offers' | 'plans' | 'notifications' | 'support' | 'privacy'>(
     (initialTab && validTabs.includes(initialTab) ? initialTab : 'profile') as 'profile'
   );
+  const [candidatePlans, setCandidatePlans] = useState<Array<{ _id?: string; code: string; name: string; priceMonthlyINR: number; totalPriceINR?: number; validityDays?: number; features?: string[]; shortDescription?: string }>>([]);
   const [recommendedJobs, setRecommendedJobs] = useState<Array<{ _id: string; title: string; location: string; jobType: string; companyId?: { name: string } }>>([]);
   const [profile, setProfile] = useState<CandidateProfileData | null>(null);
   const [applications, setApplications] = useState<ApplicationItem[]>([]);
@@ -293,6 +295,54 @@ export default function DashboardPage() {
     }
   }
 
+  useEffect(() => {
+    candidateApi
+      .get('/payments/plans?audience=candidate')
+      .then((res) => setCandidatePlans(Array.isArray(res.data?.data) ? res.data.data : []))
+      .catch(() => setCandidatePlans([]));
+  }, []);
+
+  async function handleUpgradePlan(plan: { code: string; name: string; priceMonthlyINR: number; totalPriceINR?: number; validityDays?: number }) {
+    const amount = Number(plan.totalPriceINR ?? plan.priceMonthlyINR ?? 299);
+    try {
+      const { data: cfgRes } = await candidateApi.get('/payments/razorpay/config');
+      const keyId = cfgRes?.data?.keyId;
+      if (!cfgRes?.data?.configured || !keyId) {
+        setSaveMsg('Razorpay is not configured yet in backend/.env.');
+        return;
+      }
+      const { data: orderRes } = await candidateApi.post('/payments/razorpay/order', {
+        amountINR: amount,
+        receipt: `cand_upg_${Date.now()}`.slice(0, 40),
+        notes: { planCode: plan.code },
+      });
+      const rzpOrder = orderRes?.data;
+      if (!rzpOrder?.id) {
+        setSaveMsg('Could not initiate payment order.');
+        return;
+      }
+      await openRazorpayCheckout({
+        keyId,
+        orderId: rzpOrder.id,
+        amountPaise: rzpOrder.amount || Math.round(amount * 100),
+        description: `${plan.name} (${plan.validityDays ?? 30} Days)`,
+        prefill: { name: user?.fullName, email: user?.email },
+        onSuccess: async (resp) => {
+          await candidateApi.post('/payments/verify', {
+            razorpayOrderId: resp.razorpay_order_id,
+            razorpayPaymentId: resp.razorpay_payment_id,
+            razorpaySignature: resp.razorpay_signature,
+          });
+          setSaveMsg(`Payment successful! Upgraded to ${plan.name}.`);
+          loadAll();
+        },
+        onDismiss: () => setSaveMsg('Payment cancelled.'),
+      });
+    } catch {
+      setSaveMsg('Could not initiate payment.');
+    }
+  }
+
   async function handleLogout() {
     try {
       await candidateApi.post('/auth/logout');
@@ -312,7 +362,7 @@ export default function DashboardPage() {
     { key: 'applications', label: `Applications (${applications.length})` },
     { key: 'saved', label: `Saved (${savedJobs.length})` },
     { key: 'interviews', label: `Interviews (${interviews.length})` },
-    { key: 'offers', label: `Offers (${offers.length})` },
+    { key: 'plans', label: 'Subscription Plans' },
     { key: 'notifications', label: `Notifications (${notifications.filter((n) => !n.isRead).length})` },
     { key: 'support', label: 'Support' },
     { key: 'privacy', label: 'Privacy & Consent' },
@@ -320,7 +370,7 @@ export default function DashboardPage() {
 
   return (
     <div className="flex min-h-screen bg-[#F7F8F6] text-[#151515]">
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col justify-between overflow-y-auto border-r border-[#E2E6E3] bg-white p-5 md:flex">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col justify-between overflow-y-auto border-r border-[#E2E6E3] bg-white p-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex">
         <div>
           <div className="flex justify-center px-2 pb-6">
             <img
@@ -632,48 +682,110 @@ export default function DashboardPage() {
             )}
 
             {tab === 'applications' && (
-              <div className="rounded-2xl border border-[#E2E6E3] bg-white p-6">
-                <h2 className="font-serif text-xl font-bold">My Applications &amp; Status Timeline</h2>
+              <div className="space-y-5">
+                <div className="rounded-2xl border border-[#E2E6E3] bg-white p-6">
+                  <h2 className="font-serif text-xl font-bold">My Applications &amp; Status Timeline</h2>
+                  <p className="mt-0.5 text-xs text-[#5C6460]">
+                    Track all your applied jobs and real-time HR status updates.
+                  </p>
+                </div>
                 {applications.length === 0 ? (
-                  <p className="mt-3 text-sm text-[#5C6460]">No applications submitted yet.</p>
+                  <div className="rounded-2xl border border-[#E2E6E3] bg-white p-12 text-center">
+                    <p className="font-serif text-lg font-bold text-[#151515]">No applications submitted yet</p>
+                    <p className="mt-1 text-xs text-[#5C6460]">
+                      Discover verified openings and apply for free.
+                    </p>
+                    <Link
+                      to="/jobs"
+                      className="mt-4 inline-block rounded-xl bg-[#079B55] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#056B3C]"
+                    >
+                      Explore Jobs
+                    </Link>
+                  </div>
                 ) : (
-                  <div className="mt-4 space-y-4">
-                    {applications.map((a) => (
-                      <div key={a._id} className="rounded-xl border border-[#E2E6E3] p-4">
-                        <div className="flex justify-between">
+                  <div className="grid gap-5 md:grid-cols-2">
+                    {applications.map((a) => {
+                      const statusStyle =
+                        a.status === 'selected' || a.status === 'joined'
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : a.status === 'rejected' || a.status === 'withdrawn'
+                          ? 'bg-red-50 text-red-700'
+                          : a.status === 'shortlisted' || a.status === 'interview_scheduled'
+                          ? 'bg-blue-50 text-blue-700'
+                          : 'bg-[#E6F5ED] text-[#056B3C]';
+                      const logo = (a.companyId as { logoUrl?: string } | undefined)?.logoUrl;
+                      const isHot = (a.jobId as { classification?: string } | undefined)?.classification === 'hot';
+                      return (
+                        <div
+                          key={a._id}
+                          className="flex h-full flex-col justify-between rounded-2xl border border-[#E2E6E3] bg-white p-5 shadow-sm transition hover:border-[#079B55]/50 hover:shadow-md"
+                        >
                           <div>
-                            <p className="font-semibold">{a.jobId?.title}</p>
-                            <p className="text-xs text-[#5C6460]">
-                              {a.companyId?.name} • {a.jobId?.location} • Applied {formatDate(a.createdAt)}
-                            </p>
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex min-w-0 items-center gap-3">
+                                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] text-sm font-bold text-[#079B55]">
+                                  {logo ? (
+                                    <img src={logo} alt={a.companyId?.name} className="h-full w-full object-contain p-0.5" />
+                                  ) : (
+                                    (a.companyId?.name || 'C').charAt(0).toUpperCase()
+                                  )}
+                                </div>
+                                <div className="min-w-0">
+                                  <h3 className="truncate font-serif text-lg font-bold text-[#151515]">
+                                    {a.jobId?.title || 'Job Opening'}
+                                  </h3>
+                                  <p className="truncate text-xs text-[#5C6460]">
+                                    {a.companyId?.name || 'Verified Employer'}
+                                  </p>
+                                </div>
+                              </div>
+                              <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize ${statusStyle}`}>
+                                {a.status.replace(/_/g, ' ')}
+                              </span>
+                            </div>
+
+                            <div className="mt-4 flex flex-wrap gap-2 text-[11px] text-[#5C6460]">
+                              <span className="rounded-lg bg-[#F7F8F6] px-2.5 py-1">{a.jobId?.location || 'India'}</span>
+                              {(a.jobId as { jobType?: string } | undefined)?.jobType && (
+                                <span className="rounded-lg bg-[#F7F8F6] px-2.5 py-1">
+                                  {(a.jobId as { jobType?: string }).jobType}
+                                </span>
+                              )}
+                              <span
+                                className={`rounded-lg px-2.5 py-1 font-semibold ${
+                                  isHot ? 'bg-amber-50 text-amber-700' : 'bg-[#F7F8F6] text-[#5C6460]'
+                                }`}
+                              >
+                                {isHot ? 'Hot Job' : 'Normal Job'}
+                              </span>
+                            </div>
+
+                            <div className="mt-3 space-y-1 text-xs text-[#5C6460]">
+                              <p>Applied: <span className="font-medium text-[#151515]">{formatDate(a.createdAt)}</span></p>
+                              <p>Application ID: <span className="font-mono text-[11px] text-[#151515]">{a._id.slice(-8).toUpperCase()}</span></p>
+                            </div>
                           </div>
-                          <div className="flex items-center gap-2">
-                            <span className="rounded-full bg-[#E6F5ED] px-3 py-1 text-xs font-semibold capitalize text-[#056B3C]">
-                              {a.status.replace('_', ' ')}
-                            </span>
+
+                          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E6E3] pt-3">
+                            <Link
+                              to={isHot ? '/hot-jobs' : `/jobs?q=${encodeURIComponent(a.jobId?.title || '')}`}
+                              className="rounded-lg bg-[#079B55] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#056B3C]"
+                            >
+                              View Details
+                            </Link>
                             {!['withdrawn', 'rejected', 'joined'].includes(a.status) && (
                               <button
                                 type="button"
                                 onClick={() => handleWithdrawApplication(a._id)}
-                                className="rounded-lg border border-red-300 px-2.5 py-1 text-xs font-semibold text-red-700"
+                                className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
                               >
                                 Withdraw
                               </button>
                             )}
                           </div>
                         </div>
-                        {a.history && a.history.length > 0 && (
-                          <div className="mt-3 flex flex-wrap gap-2 border-t border-[#E2E6E3] pt-2 text-[11px] text-[#5C6460]">
-                            {a.history.map((h, idx) => (
-                              <span key={idx}>
-                                {h.status} ({formatDate(h.changedAt)})
-                                {idx < a.history!.length - 1 ? ' → ' : ''}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -744,6 +856,78 @@ export default function DashboardPage() {
                     ))}
                   </div>
                 )}
+              </div>
+            )}
+
+            {tab === 'plans' && (
+              <div className="space-y-5">
+                <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-serif text-xl font-bold">Subscription Plans</h2>
+                      <p className="mt-0.5 text-xs text-[#5C6460]">
+                        Current Plan:{' '}
+                        <span className="font-semibold text-[#056B3C]">
+                          {profile?.isPremium ? 'Premium Plan – Active' : 'Free Plan – Active'}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <div className="grid gap-6 md:grid-cols-2">
+                  {candidatePlans.map((plan) => {
+                    const price = Number(plan.totalPriceINR ?? plan.priceMonthlyINR ?? 0);
+                    const isFree = price === 0;
+                    const isCurrent = isFree ? !profile?.isPremium : Boolean(profile?.isPremium);
+                    return (
+                      <div
+                        key={plan.code}
+                        className={`flex flex-col justify-between rounded-2xl border bg-white p-6 shadow-sm ${
+                          !isFree ? 'border-2 border-[#079B55]' : 'border-[#E2E6E3]'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between">
+                            <h3 className="font-serif text-2xl font-bold">{plan.name}</h3>
+                            {isCurrent && (
+                              <span className="rounded-full bg-[#E6F5ED] px-2.5 py-0.5 text-[11px] font-semibold text-[#056B3C]">
+                                Active
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-3 text-3xl font-bold">{formatINR(price)}</p>
+                          {!isFree && (
+                            <p className="mt-0.5 text-xs text-[#056B3C]">
+                              Validity: {plan.validityDays ?? 30} Days
+                            </p>
+                          )}
+                          {Array.isArray(plan.features) && plan.features.length > 0 && (
+                            <ul className="mt-4 space-y-2 text-xs">
+                              {plan.features.map((f) => (
+                                <li key={f} className="flex items-start gap-2">
+                                  <span className="text-[#079B55]">✓</span>
+                                  <span>{f}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isCurrent}
+                          onClick={() => handleUpgradePlan(plan)}
+                          className="mt-6 w-full rounded-xl bg-[#079B55] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#056B3C] disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {isCurrent
+                            ? 'Current Plan'
+                            : isFree
+                            ? 'Free Plan'
+                            : 'Upgrade'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
 

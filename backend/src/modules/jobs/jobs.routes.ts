@@ -102,13 +102,6 @@ jobsRouter.get('/', async (req, res, next) => {
     if (workMode) filter.workMode = String(workMode);
     if (classification) {
       filter.classification = String(classification);
-      if (String(classification) === 'hot') {
-        filter.hotJobPaymentStatus = 'paid';
-        filter.$and = [
-          ...(Array.isArray(filter.$and) ? (filter.$and as unknown[]) : []),
-          { $or: [{ hotJobExpiresAt: { $gt: new Date() } }, { hotJobExpiresAt: null }] },
-        ];
-      }
     }
     if (hiringChannel) filter.hiringChannel = String(hiringChannel);
 

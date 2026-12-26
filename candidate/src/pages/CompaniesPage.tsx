@@ -101,52 +101,154 @@ export default function CompaniesPage() {
       </header>
 
       <main className="mx-auto max-w-7xl px-6 py-8">
-        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-6">
+        <div className="mb-6">
           <h1 className="font-serif text-3xl font-bold">Top Hiring Companies</h1>
           <p className="mt-1 text-sm text-[#5C6460]">
             Explore verified employers actively hiring across India on Essprout.
           </p>
-          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex max-w-md flex-1 items-center gap-2 rounded-lg border border-[#E2E6E3] px-3 py-2">
-              <Search className="h-4 w-4 text-[#5C6460]" />
-              <input
-                type="text"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Search company name or city..."
-                className="w-full text-sm focus:outline-none"
-              />
-            </div>
-            <select
-              value={companyTypeFilter}
-              onChange={(e) => setCompanyTypeFilter(e.target.value)}
-              className="w-full rounded-lg border border-[#E2E6E3] bg-white px-3.5 py-2 text-sm text-[#151515] focus:border-[#079B55] focus:outline-none sm:w-56"
-            >
-              <option value="">All Company Types</option>
-              {COMPANY_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-            </select>
-          </div>
         </div>
 
-        <div className="mt-6">
-          {loading ? (
-            <div className="grid gap-4 md:grid-cols-3">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="h-36 animate-pulse rounded-2xl border border-[#E2E6E3] bg-white p-6" />
-              ))}
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+          <aside className="w-full shrink-0 rounded-2xl border border-[#E2E6E3] bg-white p-5 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:w-72 lg:overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="flex items-center justify-between border-b border-[#E2E6E3] pb-3">
+              <h2 className="text-base font-bold text-[#151515]">All Filters</h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setQ('');
+                  setCompanyTypeFilter('');
+                }}
+                className="text-xs font-semibold text-[#079B55] hover:underline"
+              >
+                Clear All
+              </button>
             </div>
-          ) : filtered.length === 0 ? (
-            <div className="rounded-2xl border border-[#E2E6E3] bg-white p-12 text-center">
-              <Building2 className="mx-auto h-10 w-10 text-[#5C6460]/50" />
-              <h2 className="mt-3 text-base font-semibold">No verified companies found</h2>
-              <p className="mt-1 text-xs text-[#5C6460]">Check back soon as new employers publish openings.</p>
+
+            <div className="mt-4 space-y-5">
+              <div>
+                <label className="block text-xs font-bold text-[#151515]">Company Name</label>
+                <div className="mt-2 flex items-center gap-2 rounded-lg border border-[#E2E6E3] px-3 py-2">
+                  <Search className="h-4 w-4 shrink-0 text-[#5C6460]" />
+                  <input
+                    type="text"
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    placeholder="Search company or city..."
+                    className="w-full text-sm focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="border-t border-[#E2E6E3] pt-4">
+                <label className="block text-xs font-bold text-[#151515]">Company Type</label>
+                <div className="mt-2.5 space-y-2 text-xs text-[#151515]">
+                  {COMPANY_TYPES.map((type) => (
+                    <label key={type} className="flex cursor-pointer items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={companyTypeFilter === type}
+                        onChange={(e) => setCompanyTypeFilter(e.target.checked ? type : '')}
+                        className="h-4 w-4 rounded border-[#CBD5E1] accent-[#079B55]"
+                      />
+                      <span>{type}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="border-t border-[#E2E6E3] pt-4">
+                <label className="block text-xs font-bold text-[#151515]">Location</label>
+                <div className="mt-2.5 space-y-2 text-xs text-[#151515]">
+                  {['Bengaluru', 'Delhi / NCR', 'Mumbai', 'Hyderabad', 'Chennai'].map((loc) => (
+                    <label key={loc} className="flex cursor-pointer items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={q.toLowerCase() === loc.toLowerCase()}
+                        onChange={(e) => setQ(e.target.checked ? loc : '')}
+                        className="h-4 w-4 rounded border-[#CBD5E1] accent-[#079B55]"
+                      />
+                      <span>{loc}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="border-t border-[#E2E6E3] pt-4">
+                <label className="block text-xs font-bold text-[#151515]">Industry</label>
+                <div className="mt-2.5 space-y-2 text-xs text-[#151515]">
+                  {['IT Services & Consulting', 'Software Product', 'Healthcare', 'Banking & Finance', 'Education'].map((ind) => (
+                    <label key={ind} className="flex cursor-pointer items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={q.toLowerCase() === ind.toLowerCase()}
+                        onChange={(e) => setQ(e.target.checked ? ind : '')}
+                        className="h-4 w-4 rounded border-[#CBD5E1] accent-[#079B55]"
+                      />
+                      <span>{ind}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="border-t border-[#E2E6E3] pt-4">
+                <label className="block text-xs font-bold text-[#151515]">Experience</label>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {['Entry Level', 'Experienced'].map((exp) => (
+                    <span
+                      key={exp}
+                      className="rounded-full border border-[#E2E6E3] px-3 py-1 text-[11px] font-medium text-[#5C6460]"
+                    >
+                      {exp}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="border-t border-[#E2E6E3] pt-4">
+                <label className="block text-xs font-bold text-[#151515]">Nature of Business</label>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {['B2B', 'B2C', 'SaaS', 'D2C'].map((n) => (
+                    <span
+                      key={n}
+                      className="rounded-full border border-[#E2E6E3] px-3 py-1 text-[11px] font-medium text-[#5C6460]"
+                    >
+                      {n}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="border-t border-[#E2E6E3] pt-4">
+                <label className="block text-xs font-bold text-[#151515]">Job Posting Date</label>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {['< 7 Days', '< 15 Days'].map((d) => (
+                    <span
+                      key={d}
+                      className="rounded-full border border-[#E2E6E3] px-3 py-1 text-[11px] font-medium text-[#5C6460]"
+                    >
+                      {d}
+                    </span>
+                  ))}
+                </div>
+              </div>
             </div>
-          ) : (
-            <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3">
+          </aside>
+
+          <div className="min-w-0 flex-1">
+            {loading ? (
+              <div className="grid gap-4 md:grid-cols-2">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="h-36 animate-pulse rounded-2xl border border-[#E2E6E3] bg-white p-6" />
+                ))}
+              </div>
+            ) : filtered.length === 0 ? (
+              <div className="rounded-2xl border border-[#E2E6E3] bg-white p-12 text-center">
+                <Building2 className="mx-auto h-10 w-10 text-[#5C6460]/50" />
+                <h2 className="mt-3 text-base font-semibold">No verified companies found</h2>
+                <p className="mt-1 text-xs text-[#5C6460]">Check back soon as new employers publish openings.</p>
+              </div>
+            ) : (
+              <div className="grid gap-5 md:grid-cols-2">
               {filtered.map((c) => (
                 <div
                   key={c.id}
@@ -190,16 +292,17 @@ export default function CompaniesPage() {
                   {/* Bottom Action */}
                   <div className="mt-4 flex justify-center pb-2">
                     <Link
-                      to={`/jobs?q=${encodeURIComponent(c.name)}`}
+                      to={`/companies/${c.id}`}
                       className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#079B55] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#056B3C]"
                     >
-                      <Briefcase className="h-3.5 w-3.5" /> View Jobs
+                      <Briefcase className="h-3.5 w-3.5" /> View Company
                     </Link>
                   </div>
                 </div>
               ))}
             </div>
           )}
+          </div>
         </div>
       </main>
     </div>

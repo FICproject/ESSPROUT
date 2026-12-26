@@ -180,15 +180,45 @@ export function CompanyProfileView({
 }) {
   const [company, setCompany] = useState<any>(null);
   const [docs, setDocs] = useState<any[]>([]);
+  const [step, setStep] = useState(1);
   const [form, setForm] = useState({
     name: '',
+    legalName: '',
+    displayName: '',
     email: '',
     phone: '',
     website: '',
     industry: '',
-    size: '',
-    location: '',
+    description: '',
+    country: 'India',
+    state: '',
+    district: '',
+    city: '',
+    areaStreet: '',
+    pinCode: '',
     address: '',
+    location: '',
+    businessType: '',
+    yearOfEstablishment: '',
+    size: '',
+    totalEmployees: '',
+    businessCategory: '',
+    linkedinUrl: '',
+    socialLinks: '',
+    pan: '',
+    cinOrLlpin: '',
+    gstin: '',
+    tan: '',
+    contactPersonName: '',
+    contactPersonDesignation: '',
+    contactPersonEmail: '',
+    contactPersonPhone: '',
+    contactPersonAltPhone: '',
+    aboutCompany: '',
+    mission: '',
+    vision: '',
+    benefits: '',
+    workplaceType: 'Office',
   });
   const [docType, setDocType] = useState<'gst' | 'pan' | 'incorporation' | 'other'>('gst');
   const [feedback, setFeedback] = useState('');
@@ -202,13 +232,42 @@ export function CompanyProfileView({
           setCompany(c);
           setForm({
             name: c.name || '',
+            legalName: c.legalName || c.name || '',
+            displayName: c.displayName || c.name || '',
             email: c.email || '',
             phone: c.phone || '',
             website: c.website || '',
             industry: c.industry || '',
-            size: c.size || '',
-            location: c.location || '',
+            description: c.description || '',
+            country: c.country || 'India',
+            state: c.state || '',
+            district: c.district || '',
+            city: c.city || c.location || '',
+            areaStreet: c.areaStreet || '',
+            pinCode: c.pinCode || '',
             address: c.address || '',
+            location: c.location || '',
+            businessType: c.businessType || '',
+            yearOfEstablishment: c.yearOfEstablishment ? String(c.yearOfEstablishment) : '',
+            size: c.size || '',
+            totalEmployees: c.totalEmployees ? String(c.totalEmployees) : '',
+            businessCategory: c.businessCategory || '',
+            linkedinUrl: c.linkedinUrl || '',
+            socialLinks: c.socialLinks || '',
+            pan: c.pan || '',
+            cinOrLlpin: c.cinOrLlpin || '',
+            gstin: c.gstin || '',
+            tan: c.tan || '',
+            contactPersonName: c.contactPersonName || '',
+            contactPersonDesignation: c.contactPersonDesignation || '',
+            contactPersonEmail: c.contactPersonEmail || '',
+            contactPersonPhone: c.contactPersonPhone || '',
+            contactPersonAltPhone: c.contactPersonAltPhone || '',
+            aboutCompany: c.aboutCompany || '',
+            mission: c.mission || '',
+            vision: c.vision || '',
+            benefits: c.benefits || '',
+            workplaceType: c.workplaceType || 'Office',
           });
         }
         setDocs(dRes.data?.data ?? []);
@@ -220,21 +279,67 @@ export function CompanyProfileView({
     load();
   }, []);
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const mandatoryChecks = [
+    form.legalName,
+    form.displayName,
+    form.email,
+    form.phone,
+    form.industry,
+    form.description,
+    form.country,
+    form.state,
+    form.district,
+    form.city,
+    form.areaStreet,
+    form.pinCode,
+    form.address,
+    form.businessType,
+    form.yearOfEstablishment,
+    form.size,
+    form.pan,
+    form.contactPersonName,
+    form.contactPersonDesignation,
+    form.contactPersonEmail,
+    form.contactPersonPhone,
+  ];
+  const filledCount = mandatoryChecks.filter((v) => String(v || '').trim().length > 0).length;
+  const completionPct = Math.round((filledCount / mandatoryChecks.length) * 100);
+
+  const savePayload = async (nextStep?: number, submit = false) => {
     setError('');
     setFeedback('');
+    const payload = {
+      ...form,
+      name: form.displayName || form.name || form.legalName,
+      location: form.city || form.location || 'India',
+      yearOfEstablishment: form.yearOfEstablishment ? Number(form.yearOfEstablishment) : undefined,
+      totalEmployees: form.totalEmployees ? Number(form.totalEmployees) : undefined,
+      profileCompletionPercent: completionPct,
+      profileStatus: completionPct === 100 ? 'completed' : 'incomplete',
+    };
     try {
       if (company) {
-        await employerApi.put('/companies/me', form);
+        await employerApi.put('/companies/me', payload);
       } else {
-        await employerApi.post('/companies', form);
+        await employerApi.post('/companies', payload);
       }
-      setFeedback('Company profile saved.');
+      setFeedback(
+        submit
+          ? completionPct === 100
+            ? 'Company profile completed! Job Posting is now unlocked.'
+            : 'Saved as draft. Complete all mandatory (*) fields to reach 100%.'
+          : 'Progress saved.'
+      );
+      if (nextStep) setStep(nextStep);
       load();
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Failed to save company profile.');
     }
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await savePayload(undefined, true);
   };
 
   const handleUploadDoc = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -279,10 +384,46 @@ export function CompanyProfileView({
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="rounded-2xl border border-[#E2E6E3] bg-white p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-serif text-2xl font-bold">Company Profile &amp; Verification</h1>
-          <span className="rounded-full bg-[#EAEFF5] px-3 py-1 text-xs font-semibold capitalize text-[#1F3048]">
-            {company?.verificationStatus?.replace('_', ' ') || 'pending'}
+          <div>
+            <h1 className="font-serif text-2xl font-bold">Company Profile Setup</h1>
+            <p className="mt-0.5 text-xs text-[#5C6460]">
+              {completionPct === 100
+                ? 'Company Profile Completed — Job Posting is unlocked.'
+                : 'Please complete your company profile to unlock job posting.'}
+            </p>
+          </div>
+          <span className="rounded-full bg-[#EAEFF5] px-3 py-1 text-xs font-semibold text-[#1F3048]">
+            {completionPct}% Complete
           </span>
+        </div>
+        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#EAEFF5]">
+          <div
+            className="h-full rounded-full bg-[#2C4364] transition-all"
+            style={{ width: `${completionPct}%` }}
+          />
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {[
+            [1, '1. Basic Info'],
+            [2, '2. Address'],
+            [3, '3. Business'],
+            [4, '4. Legal'],
+            [5, '5. Contact'],
+            [6, '6. Branding'],
+          ].map(([num, label]) => (
+            <button
+              key={num}
+              type="button"
+              onClick={() => setStep(Number(num))}
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                step === num
+                  ? 'bg-[#2C4364] text-white'
+                  : 'border border-[#E2E6E3] bg-white text-[#5C6460] hover:text-[#151515]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
         {company?.verificationReason && (
           <p className="mt-2 text-xs text-amber-800">Admin Note: {company.verificationReason}</p>
@@ -290,25 +431,111 @@ export function CompanyProfileView({
         {error && <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
         {feedback && <div className="mt-3 rounded-xl border border-[#2C4364]/30 bg-[#EAEFF5] p-3 text-xs text-[#1F3048]">{feedback}</div>}
 
-        <form onSubmit={handleSave} className="mt-4 grid gap-3 sm:grid-cols-2">
-          <input required disabled={!isOwner} placeholder="Company Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-          <input required disabled={!isOwner} type="email" placeholder="Company Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-          <input required disabled={!isOwner} placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-          <input disabled={!isOwner} placeholder="Website" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-          <input required disabled={!isOwner} placeholder="Industry" value={form.industry} onChange={(e) => setForm({ ...form, industry: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-          <input required disabled={!isOwner} placeholder="Location (City)" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-          <input disabled={!isOwner} placeholder="Company Size (e.g. 50-200)" value={form.size} onChange={(e) => setForm({ ...form, size: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-          <input disabled={!isOwner} placeholder="Registered Address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+        <form onSubmit={handleSave} className="mt-5 grid gap-3 sm:grid-cols-2">
+          {step === 1 && (
+            <>
+              <input disabled={!isOwner} placeholder="Company Legal Name *" value={form.legalName} onChange={(e) => setForm({ ...form, legalName: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input disabled={!isOwner} placeholder="Company Display Name *" value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input disabled={!isOwner} type="email" placeholder="Official Email *" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input disabled={!isOwner} placeholder="Contact Number *" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <select disabled={!isOwner} value={form.industry} onChange={(e) => setForm({ ...form, industry: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm">
+                <option value="">Select Industry Type *</option>
+                {['IT & Software', 'Healthcare', 'Banking & Finance', 'Education', 'Manufacturing', 'Retail & E-commerce', 'Construction', 'Telecommunications', 'Hospitality', 'Other'].map((ind) => (
+                  <option key={ind} value={ind}>{ind}</option>
+                ))}
+              </select>
+              <input disabled={!isOwner} placeholder="Company Website (optional)" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <textarea disabled={!isOwner} rows={3} placeholder="Company Description *" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm sm:col-span-2" />
+            </>
+          )}
+          {step === 2 && (
+            <>
+              <input disabled={!isOwner} placeholder="Country *" value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input disabled={!isOwner} placeholder="State *" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input disabled={!isOwner} placeholder="District *" value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input disabled={!isOwner} placeholder="City *" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input disabled={!isOwner} placeholder="Area / Street *" value={form.areaStreet} onChange={(e) => setForm({ ...form, areaStreet: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input disabled={!isOwner} placeholder="Pincode *" value={form.pinCode} onChange={(e) => setForm({ ...form, pinCode: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <textarea disabled={!isOwner} rows={2} placeholder="Full Company Address *" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm sm:col-span-2" />
+            </>
+          )}
+          {step === 3 && (
+            <>
+              <select disabled={!isOwner} value={form.businessType} onChange={(e) => setForm({ ...form, businessType: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm">
+                <option value="">Company Type *</option>
+                {['Private Limited', 'Public Limited', 'LLP', 'Partnership', 'Proprietorship', 'Startup', 'Other'].map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+              <input disabled={!isOwner} type="number" placeholder="Year of Establishment *" value={form.yearOfEstablishment} onChange={(e) => setForm({ ...form, yearOfEstablishment: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <select disabled={!isOwner} value={form.size} onChange={(e) => setForm({ ...form, size: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm">
+                <option value="">Company Size *</option>
+                {['1–10 Employees', '11–50 Employees', '51–200 Employees', '201–500 Employees', '500+ Employees'].map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+              <input disabled={!isOwner} type="number" placeholder="Total Employees (optional)" value={form.totalEmployees} onChange={(e) => setForm({ ...form, totalEmployees: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input disabled={!isOwner} placeholder="Business Category (optional)" value={form.businessCategory} onChange={(e) => setForm({ ...form, businessCategory: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input disabled={!isOwner} placeholder="LinkedIn Company URL (optional)" value={form.linkedinUrl} onChange={(e) => setForm({ ...form, linkedinUrl: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input disabled={!isOwner} placeholder="Other Social Links (optional)" value={form.socialLinks} onChange={(e) => setForm({ ...form, socialLinks: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm sm:col-span-2" />
+            </>
+          )}
+          {step === 4 && (
+            <>
+              <input disabled={!isOwner} placeholder="PAN Number *" value={form.pan} onChange={(e) => setForm({ ...form, pan: e.target.value.toUpperCase() })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input disabled={!isOwner} placeholder="CIN Number (optional)" value={form.cinOrLlpin} onChange={(e) => setForm({ ...form, cinOrLlpin: e.target.value.toUpperCase() })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input disabled={!isOwner} placeholder="GST Number (optional)" value={form.gstin} onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input disabled={!isOwner} placeholder="TAN Number (optional)" value={form.tan} onChange={(e) => setForm({ ...form, tan: e.target.value.toUpperCase() })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <p className="text-xs text-[#5C6460] sm:col-span-2">
+                Upload Company Registration Certificate (*) and GST Certificate below in <strong>Verification Documents</strong>.
+              </p>
+            </>
+          )}
+          {step === 5 && (
+            <>
+              <input disabled={!isOwner} placeholder="Contact Person Name *" value={form.contactPersonName} onChange={(e) => setForm({ ...form, contactPersonName: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input disabled={!isOwner} placeholder="Designation *" value={form.contactPersonDesignation} onChange={(e) => setForm({ ...form, contactPersonDesignation: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input disabled={!isOwner} type="email" placeholder="Official Email *" value={form.contactPersonEmail} onChange={(e) => setForm({ ...form, contactPersonEmail: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input disabled={!isOwner} placeholder="Contact Phone Number *" value={form.contactPersonPhone} onChange={(e) => setForm({ ...form, contactPersonPhone: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input disabled={!isOwner} placeholder="Alternate Contact Number (optional)" value={form.contactPersonAltPhone} onChange={(e) => setForm({ ...form, contactPersonAltPhone: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm sm:col-span-2" />
+            </>
+          )}
+          {step === 6 && (
+            <>
+              <select disabled={!isOwner} value={form.workplaceType} onChange={(e) => setForm({ ...form, workplaceType: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm sm:col-span-2">
+                <option value="Office">Office</option>
+                <option value="Remote">Remote</option>
+                <option value="Hybrid">Hybrid</option>
+              </select>
+              <textarea disabled={!isOwner} rows={2} placeholder="About Company (optional)" value={form.aboutCompany} onChange={(e) => setForm({ ...form, aboutCompany: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm sm:col-span-2" />
+              <textarea disabled={!isOwner} rows={2} placeholder="Company Mission (optional)" value={form.mission} onChange={(e) => setForm({ ...form, mission: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <textarea disabled={!isOwner} rows={2} placeholder="Company Vision (optional)" value={form.vision} onChange={(e) => setForm({ ...form, vision: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <textarea disabled={!isOwner} rows={2} placeholder="Company Benefits (optional)" value={form.benefits} onChange={(e) => setForm({ ...form, benefits: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm sm:col-span-2" />
+            </>
+          )}
           {isOwner && (
-            <div className="sm:col-span-2 flex flex-wrap gap-3 pt-2">
-              <button type="submit" className="rounded-xl bg-[#2C4364] px-5 py-2 text-xs font-semibold text-white">
-                Save Company Details
-              </button>
-              {company && ['docs_requested', 'rejected'].includes(company.verificationStatus) && (
-                <button type="button" onClick={handleSubmitVerification} className="rounded-xl border border-[#2C4364] px-5 py-2 text-xs font-semibold text-[#2C4364]">
-                  Resubmit for Admin Verification
+            <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 pt-2">
+              <div className="flex gap-2">
+                {step > 1 && (
+                  <button type="button" onClick={() => setStep(step - 1)} className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-xs font-semibold">
+                    Previous
+                  </button>
+                )}
+                <button type="button" onClick={() => savePayload()} className="rounded-xl border border-[#2C4364] px-4 py-2 text-xs font-semibold text-[#2C4364]">
+                  Save as Draft
                 </button>
-              )}
+              </div>
+              <div className="flex gap-2">
+                {step < 6 ? (
+                  <button type="button" onClick={() => savePayload(step + 1)} className="rounded-xl bg-[#2C4364] px-5 py-2 text-xs font-semibold text-white">
+                    Save &amp; Continue
+                  </button>
+                ) : (
+                  <button type="submit" className="rounded-xl bg-[#2C4364] px-5 py-2 text-xs font-semibold text-white">
+                    Submit Profile
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </form>
@@ -761,14 +988,16 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
         ) : (
           <input readOnly value="HR Employee" className="rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] px-3 py-2 text-xs text-[#5C6460]" />
         )}
-        <div className="flex gap-2">
-          <select value={form.branchId} onChange={(e) => setForm({ ...form, branchId: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-2 py-2 text-xs">
-            <option value="">Assign Branch...</option>
-            {branches.map((b) => (
-              <option key={b._id} value={b._id}>{b.name}</option>
-            ))}
-          </select>
-        </div>
+        {isCompanyOwner && (
+          <div className="flex gap-2">
+            <select value={form.branchId} onChange={(e) => setForm({ ...form, branchId: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-2 py-2 text-xs">
+              <option value="">Assign Branch...</option>
+              {branches.map((b) => (
+                <option key={b._id} value={b._id}>{b.name}</option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
             <button
               type="button"

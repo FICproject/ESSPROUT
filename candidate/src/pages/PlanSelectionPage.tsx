@@ -154,7 +154,6 @@ export default function PlanSelectionPage() {
                 </p>
                 <p className="mt-0.5 text-[11px] font-medium text-[#056B3C]">
                   Validity: {validityDays} Days
-                  {perViewLabel ? ` • ${perViewLabel}` : ''}
                 </p>
               </>
             )}

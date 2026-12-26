@@ -30,7 +30,7 @@ export default function JobsPage() {
   const [category, setCategory] = useState(searchParams.get('category') || '');
   const [jobType, setJobType] = useState(searchParams.get('jobType') || '');
   const [salaryMin, setSalaryMin] = useState(searchParams.get('salaryMin') || '');
-  const [classification, setClassification] = useState(searchParams.get('classification') || '');
+  const [classification, setClassification] = useState(searchParams.get('classification') || 'normal');
   const [selectedJob, setSelectedJob] = useState<JobSummary | null>(null);
   const [detailJob, setDetailJob] = useState<JobSummary | null>(null);
   const [applyConsent, setApplyConsent] = useState(true);
@@ -49,7 +49,7 @@ export default function JobsPage() {
           category: category || undefined,
           jobType: jobType || undefined,
           salaryMin: salaryMin || undefined,
-          classification: classification || undefined,
+          classification: classification || 'normal',
         },
       });
       setJobs(Array.isArray(data?.data) ? data.data : []);
@@ -61,7 +61,7 @@ export default function JobsPage() {
   }
 
   useEffect(() => {
-    setClassification(searchParams.get('classification') || '');
+    setClassification(searchParams.get('classification') || 'normal');
   }, [searchParams]);
 
   useEffect(() => {
@@ -99,7 +99,7 @@ export default function JobsPage() {
   }, []);
 
   useEffect(() => {
-    setClassification(searchParams.get('classification') || '');
+    setClassification(searchParams.get('classification') || 'normal');
   }, [searchParams]);
 
   useEffect(() => {
@@ -244,7 +244,7 @@ export default function JobsPage() {
                   setLocation('');
                   setCategory('');
                   setJobType('');
-                  setClassification('');
+                  setClassification('normal');
                   setSalaryMin('');
                 }}
                 className="text-xs font-semibold text-[#079B55] hover:underline"
