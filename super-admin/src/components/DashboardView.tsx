@@ -99,68 +99,6 @@ export function DashboardView() {
         </p>
       </div>
 
-      {/* Filters */}
-      <div className="grid gap-3 rounded-2xl border border-[#E2E6E3] bg-white p-4 sm:grid-cols-2 lg:grid-cols-7">
-        <input
-          type="date"
-          value={filters.startDate}
-          onChange={(e) => setFilters({ ...filters, startDate: e.target.value })}
-          className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
-          title="Start Date"
-        />
-        <input
-          type="date"
-          value={filters.endDate}
-          onChange={(e) => setFilters({ ...filters, endDate: e.target.value })}
-          className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
-          title="End Date"
-        />
-        <select
-          value={filters.branchId}
-          onChange={(e) => setFilters({ ...filters, branchId: e.target.value })}
-          className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
-        >
-          <option value="">All Branches</option>
-          {branches.map((b) => (
-            <option key={b._id} value={b._id}>
-              {b.name}
-            </option>
-          ))}
-        </select>
-        <input
-          type="text"
-          placeholder="Team (e.g. Pod-Alpha)"
-          value={filters.team}
-          onChange={(e) => setFilters({ ...filters, team: e.target.value })}
-          className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
-        />
-        <select
-          value={filters.clientId}
-          onChange={(e) => setFilters({ ...filters, clientId: e.target.value })}
-          className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
-        >
-          <option value="">All Clients</option>
-          {clients.map((c) => (
-            <option key={c._id} value={c._id}>
-              {c.companyName}
-            </option>
-          ))}
-        </select>
-        <input
-          type="text"
-          placeholder="Location"
-          value={filters.location}
-          onChange={(e) => setFilters({ ...filters, location: e.target.value })}
-          className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
-        />
-        <button
-          onClick={loadOverview}
-          className="rounded-xl bg-[#A6101E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#7A0C16]"
-        >
-          Apply Filters
-        </button>
-      </div>
-
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
           {error}

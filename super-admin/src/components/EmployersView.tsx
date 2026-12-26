@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { formatDateTimeIST } from '@essprout/utils';
-import { Building2, MapPin, Users, Briefcase, CheckCircle2, X } from 'lucide-react';
+import { Building2, MapPin, Users, Briefcase, CheckCircle2, X, Search } from 'lucide-react';
 import { adminApi } from '../lib/api';
 
 interface CompanyRow {
@@ -9,6 +9,8 @@ interface CompanyRow {
   email: string;
   phone?: string;
   logoUrl?: string;
+  logo?: string;
+  companyLogo?: string;
   industry: string;
   location: string;
   verificationStatus: string;
@@ -24,6 +26,7 @@ interface CompanyRow {
 export function EmployersView() {
   const [companies, setCompanies] = useState<CompanyRow[]>([]);
   const [statusFilter, setStatusFilter] = useState('');
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
@@ -99,25 +102,37 @@ export function EmployersView() {
       )}
 
       <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
-        <div className="flex items-center gap-3">
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-xl border border-[#E2E6E3] px-3.5 py-2 text-sm"
-          >
-            <option value="">All Statuses</option>
-            <option value="pending">Pending</option>
-            <option value="docs_requested">Docs Requested</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Rejected</option>
-            <option value="suspended">Suspended</option>
-          </select>
-          <button
-            onClick={loadCompanies}
-            className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-sm font-medium hover:border-[#A6101E]"
-          >
-            Refresh
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative w-full sm:w-80">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5C6460]" />
+            <input
+              type="text"
+              placeholder="Search company, owner, email..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full rounded-xl border border-[#E2E6E3] py-2 pl-9 pr-3.5 text-sm focus:border-[#A6101E] focus:outline-none"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="rounded-xl border border-[#E2E6E3] px-3.5 py-2 text-sm"
+            >
+              <option value="">All Statuses</option>
+              <option value="pending">Pending</option>
+              <option value="docs_requested">Docs Requested</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+              <option value="suspended">Suspended</option>
+            </select>
+            <button
+              onClick={loadCompanies}
+              className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-sm font-medium hover:border-[#A6101E]"
+            >
+              Refresh
+            </button>
+          </div>
         </div>
 
         <div className="mt-5">
@@ -134,7 +149,18 @@ export function EmployersView() {
             </div>
           ) : (
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {companies.map((c) => {
+              {companies
+                .filter((c) => {
+                  const q = search.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    (c.name || '').toLowerCase().includes(q) ||
+                    (c.ownerId?.fullName || '').toLowerCase().includes(q) ||
+                    (c.ownerId?.email || '').toLowerCase().includes(q) ||
+                    (c.location || '').toLowerCase().includes(q)
+                  );
+                })
+                .map((c) => {
                 const statusColor =
                   c.verificationStatus === 'approved'
                     ? 'bg-[#FBECEE] text-[#7A0C16]'

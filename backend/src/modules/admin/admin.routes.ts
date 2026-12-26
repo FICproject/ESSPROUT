@@ -965,6 +965,58 @@ adminRouter.get('/candidates/:id/audit', async (req, res, next) => {
   }
 });
 
+adminRouter.get('/jobs/:id/details', async (req, res, next) => {
+  try {
+    const job = await JobModel.findById(req.params.id)
+      .populate({
+        path: 'companyId',
+        select: 'name logoUrl email phone location ownerId',
+        populate: { path: 'ownerId', select: 'fullName email' },
+      })
+      .populate('createdBy', 'fullName email role')
+      .lean();
+
+    if (!job) {
+      res.status(404).json({ success: false, message: 'Job not found' });
+      return;
+    }
+
+    const apps = await ApplicationModel.find({ jobId: job._id })
+      .populate('candidateId', 'fullName email phone')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const candidateIds = apps
+      .map((a) => (a.candidateId as { _id?: unknown })?._id ?? a.candidateId)
+      .filter(Boolean);
+    const profiles = await CandidateProfile.find({ userId: { $in: candidateIds } }).lean();
+    const profileMap = new Map(profiles.map((p) => [String(p.userId), p]));
+
+    const applications = apps.map((a) => {
+      const uid = String((a.candidateId as { _id?: unknown })?._id ?? a.candidateId ?? '');
+      return {
+        ...a,
+        profile: profileMap.get(uid) ?? null,
+      };
+    });
+
+    const stats = {
+      total: applications.length,
+      shortlisted: applications.filter((a) => a.status === 'shortlisted').length,
+      selected: applications.filter((a) => a.status === 'selected').length,
+      rejected: applications.filter((a) => a.status === 'rejected').length,
+    };
+
+    res.json({
+      success: true,
+      message: 'Job details fetched',
+      data: { job, stats, applications },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 adminRouter.get('/jobs', async (req, res, next) => {
   try {
     const filter: Record<string, unknown> = { isDeleted: false };

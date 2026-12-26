@@ -270,7 +270,7 @@ export function TransactionsView() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
           <p className="text-xs text-[#5C6460]">Total Transactions</p>
-          <p className="mt-1 font-serif text-2xl font-bold">{counts.total}</p>
+          <p className="mt-1 font-sans text-2xl font-bold lining-nums tabular-nums">{counts.total}</p>
           <p className="mt-1 text-[11px] text-[#5C6460]">
             {counts.paidCount} paid • {counts.pendingCount} pending
             {counts.failedCount > 0 ? ` • ${counts.failedCount} failed` : ''}
@@ -278,14 +278,14 @@ export function TransactionsView() {
         </div>
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
           <p className="text-xs text-[#5C6460]">Total Collected (Paid)</p>
-          <p className="mt-1 font-serif text-2xl font-bold text-[#A6101E]">
+          <p className="mt-1 font-sans text-2xl font-bold lining-nums tabular-nums text-[#A6101E]">
             {formatINR(counts.totalCollected)}
           </p>
           <p className="mt-1 text-[11px] text-[#5C6460]">Across all plan &amp; service orders</p>
         </div>
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
           <p className="text-xs text-[#5C6460]">Candidate Payments ({counts.candidateCount})</p>
-          <p className="mt-1 font-serif text-2xl font-bold">
+          <p className="mt-1 font-sans text-2xl font-bold lining-nums tabular-nums">
             {formatINR(counts.candidateCollected)}
           </p>
           <p className="mt-1 text-[11px] text-[#5C6460]">Premium plans &amp; career services</p>
@@ -294,7 +294,7 @@ export function TransactionsView() {
           <p className="text-xs text-[#5C6460]">
             Employer Payments ({counts.employerAllCount})
           </p>
-          <p className="mt-1 font-serif text-2xl font-bold">
+          <p className="mt-1 font-sans text-2xl font-bold lining-nums tabular-nums">
             {formatINR(counts.employerCollected)}
           </p>
           <p className="mt-1 text-[11px] text-[#5C6460]">

@@ -20,6 +20,23 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
   const [feedback, setFeedback] = useState('');
   const [packages, setPackages] = useState<any[]>([]);
   const [pkgForm, setPkgForm] = useState({ name: '', durationDays: 7, priceINR: 499 });
+  const [selectedDetail, setSelectedDetail] = useState<any>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [appFilter, setAppFilter] = useState('all');
+  const [outcomeFilter, setOutcomeFilter] = useState<'all' | 'shortlisted' | 'selected'>('all');
+
+  const openJobDetail = async (jobId: string) => {
+    setDetailLoading(true);
+    setError('');
+    try {
+      const { data } = await adminApi.get(`/admin/jobs/${jobId}/details`);
+      setSelectedDetail(data?.data ?? null);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Could not load job details.');
+    } finally {
+      setDetailLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (!feedback && !error) return;
@@ -92,7 +109,11 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
     const params: Record<string, string> = {};
     if (search) params.q = search;
     if (statusFilter) params.status = statusFilter;
-    if (hotOnly) params.classification = 'hot';
+    if (hotOnly) {
+      params.classification = 'hot';
+    } else {
+      params.classification = 'normal';
+    }
 
     adminApi
       .get('/admin/jobs', { params })
@@ -112,10 +133,225 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
       await adminApi.patch(`/jobs/${jobId}/decision`, { action, reason });
       setFeedback(`Job ${action}d successfully.`);
       loadJobs();
+      if (selectedDetail?.job?._id === jobId) {
+        openJobDetail(jobId);
+      }
     } catch (err: any) {
       setError(err?.response?.data?.message || `Could not ${action} job.`);
     }
   };
+
+  if (detailLoading) {
+    return (
+      <div className="rounded-2xl border border-[#E2E6E3] bg-white p-8 text-sm text-[#5C6460]">
+        Loading job details...
+      </div>
+    );
+  }
+
+  if (selectedDetail?.job) {
+    const job = selectedDetail.job;
+    const company = job.companyId || {};
+    const stats = selectedDetail.stats || { total: 0, shortlisted: 0, selected: 0, rejected: 0 };
+    const applications: any[] = selectedDetail.applications || [];
+    const filteredApps =
+      appFilter === 'all'
+        ? applications
+        : applications.filter((a) => String(a.status || '').toLowerCase() === appFilter);
+    const shortlisted = applications.filter((a) => a.status === 'shortlisted');
+    const selected = applications.filter((a) => a.status === 'selected');
+
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setSelectedDetail(null)}
+            className="rounded-xl border border-[#E2E6E3] bg-white px-4 py-2 text-xs font-semibold text-[#A6101E] hover:border-[#A6101E]"
+          >
+            ← Back to Jobs
+          </button>
+          <div className="flex flex-wrap gap-2">
+            {job.status === 'published' && (
+              <button
+                type="button"
+                onClick={() => handleDecision(job._id, 'pause')}
+                className="rounded-xl border border-[#E2E6E3] bg-white px-3 py-1.5 text-xs font-semibold"
+              >
+                Pause Job
+              </button>
+            )}
+            {job.status === 'paused' && (
+              <button
+                type="button"
+                onClick={() => handleDecision(job._id, 'approve')}
+                className="rounded-xl bg-[#A6101E] px-3 py-1.5 text-xs font-semibold text-white"
+              >
+                Resume Job
+              </button>
+            )}
+            {job.status !== 'closed' && (
+              <button
+                type="button"
+                onClick={() => handleDecision(job._id, 'close')}
+                className="rounded-xl border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700"
+              >
+                Close Job
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div className="rounded-2xl border border-[#E2E6E3] bg-white p-6">
+            <div className="flex items-start gap-3">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] text-base font-bold text-[#A6101E]">
+                {company.logoUrl ? (
+                  <img src={company.logoUrl} alt={company.name} className="h-full w-full object-contain p-1" />
+                ) : (
+                  (company.name || 'C').charAt(0).toUpperCase()
+                )}
+              </div>
+              <div>
+                <h1 className="font-serif text-2xl font-bold text-[#151515]">{job.title}</h1>
+                <p className="mt-0.5 text-xs text-[#5C6460]">
+                  {company.name || '—'} • {job.category} • {job.location} • {job.jobType || 'Full-Time'}
+                </p>
+              </div>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+              <div><span className="text-[#5C6460]">Status:</span> <span className="font-semibold capitalize">{job.status}</span></div>
+              <div><span className="text-[#5C6460]">Type:</span> <span className="font-semibold">{job.classification === 'hot' ? 'Hot Job' : 'Normal Job'}</span></div>
+              <div>
+                <span className="text-[#5C6460]">Salary:</span>{' '}
+                <span className="font-semibold">
+                  {job.salaryMin || job.salaryMax ? `₹${job.salaryMin ?? 0} – ₹${job.salaryMax ?? 0}` : 'Not disclosed'}
+                </span>
+              </div>
+              <div>
+                <span className="text-[#5C6460]">Posted:</span>{' '}
+                <span className="font-semibold">{job.createdAt ? new Date(job.createdAt).toLocaleDateString() : '—'}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-[#E2E6E3] bg-white p-6 text-xs">
+            <h2 className="font-serif text-lg font-bold">Company Details</h2>
+            <div className="mt-3 space-y-2">
+              <p><span className="text-[#5C6460]">Company:</span> <span className="font-semibold">{company.name || '—'}</span></p>
+              <p><span className="text-[#5C6460]">Email:</span> <span className="font-semibold">{company.email || '—'}</span></p>
+              <p><span className="text-[#5C6460]">Phone:</span> <span className="font-semibold">{company.phone || '—'}</span></p>
+              <p><span className="text-[#5C6460]">Location:</span> <span className="font-semibold">{company.location || '—'}</span></p>
+              <p><span className="text-[#5C6460]">Owner:</span> <span className="font-semibold">{company.ownerId?.fullName || '—'}</span></p>
+              <p><span className="text-[#5C6460]">Posted By:</span> <span className="font-semibold">{job.createdBy?.fullName || '—'} ({job.createdBy?.role || '—'})</span></p>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
+            <p className="text-xs text-[#5C6460]">Total Applications</p>
+            <p className="mt-1 font-sans text-2xl font-bold lining-nums tabular-nums">{stats.total}</p>
+          </div>
+          <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
+            <p className="text-xs text-[#5C6460]">Shortlisted Candidates</p>
+            <p className="mt-1 font-sans text-2xl font-bold lining-nums tabular-nums text-[#A6101E]">{stats.shortlisted}</p>
+          </div>
+          <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
+            <p className="text-xs text-[#5C6460]">Selected Candidates</p>
+            <p className="mt-1 font-sans text-2xl font-bold lining-nums tabular-nums text-emerald-700">{stats.selected}</p>
+          </div>
+          <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
+            <p className="text-xs text-[#5C6460]">Rejected Candidates</p>
+            <p className="mt-1 font-sans text-2xl font-bold lining-nums tabular-nums text-red-700">{stats.rejected}</p>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-serif text-lg font-bold">
+              Candidate Applications ({filteredApps.length})
+            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={appFilter}
+                onChange={(e) => setAppFilter(e.target.value)}
+                className="rounded-xl border border-[#E2E6E3] px-3 py-1.5 text-xs focus:border-[#A6101E] focus:outline-none"
+              >
+                <option value="all">All Candidates</option>
+                <option value="applied">Applied</option>
+                <option value="under_review">Under Review</option>
+                <option value="shortlisted">Shortlisted</option>
+                <option value="interview_scheduled">Interview Scheduled</option>
+                <option value="selected">Selected</option>
+                <option value="rejected">Rejected</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => {
+                  const header = ['Candidate', 'Email', 'Phone', 'Experience', 'Skills', 'Applied Date', 'Status'];
+                  const rows = filteredApps.map((a) => [
+                    a.candidateId?.fullName || '',
+                    a.candidateId?.email || '',
+                    a.candidateId?.phone || '',
+                    `${a.profile?.experienceYears ?? 0} yrs`,
+                    (a.profile?.skills ?? []).join('; '),
+                    a.createdAt ? new Date(a.createdAt).toLocaleDateString() : '',
+                    a.status || '',
+                  ]);
+                  const csv = [header, ...rows]
+                    .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
+                    .join('\n');
+                  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const link = document.createElement('a');
+                  link.href = url;
+                  link.download = `${(job.title || 'job').replace(/[^a-z0-9]+/gi, '_')}_applications.csv`;
+                  link.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="rounded-xl bg-[#A6101E] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#7A0C16]"
+              >
+                Export CSV
+              </button>
+            </div>
+          </div>
+          {filteredApps.length === 0 ? (
+            <p className="mt-2 text-xs text-[#5C6460]">No matching applications found.</p>
+          ) : (
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full min-w-[720px] text-left text-xs">
+                <thead className="border-b border-[#E2E6E3] text-[#5C6460]">
+                  <tr>
+                    <th className="py-2 pr-3">Candidate</th>
+                    <th className="py-2 pr-3">Email</th>
+                    <th className="py-2 pr-3">Phone</th>
+                    <th className="py-2 pr-3">Exp</th>
+                    <th className="py-2 pr-3">Skills</th>
+                    <th className="py-2 pr-3">Applied</th>
+                    <th className="py-2">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredApps.map((a) => (
+                    <tr key={a._id} className="border-b border-[#E2E6E3]/70">
+                      <td className="py-2.5 pr-3 font-semibold">{a.candidateId?.fullName || '—'}</td>
+                      <td className="py-2.5 pr-3">{a.candidateId?.email || '—'}</td>
+                      <td className="py-2.5 pr-3">{a.candidateId?.phone || '—'}</td>
+                      <td className="py-2.5 pr-3">{a.profile?.experienceYears ?? 0} yrs</td>
+                      <td className="py-2.5 pr-3">{(a.profile?.skills ?? []).join(', ') || '—'}</td>
+                      <td className="py-2.5 pr-3">{a.createdAt ? new Date(a.createdAt).toLocaleDateString() : '—'}</td>
+                      <td className="py-2.5 capitalize">{a.status}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -235,7 +471,11 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
                 </tr>
               ) : (
                 jobs.map((j) => (
-                  <tr key={j._id} className="border-b border-[#E2E6E3] last:border-0">
+                  <tr
+                    key={j._id}
+                    onClick={() => openJobDetail(j._id)}
+                    className="cursor-pointer border-b border-[#E2E6E3] transition last:border-0 hover:bg-[#F7F8F6]"
+                  >
                     <td className="px-3 py-3 font-medium">
                       {j.title}{' '}
                       {j.classification === 'hot' && (
