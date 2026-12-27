@@ -116,17 +116,45 @@ authRouter.post('/register', async (req: RequestWithId, res, next) => {
         preferredLocations: [],
       });
     } else if (parsed.role === 'company_owner' && parsed.companyName) {
-      const logoUrl =
-        typeof req.body?.logoUrl === 'string' && req.body.logoUrl.trim()
-          ? req.body.logoUrl.trim()
-          : undefined;
+      const b = req.body ?? {};
+      const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+      const logoUrl = str(b.logoUrl);
+      const city = str(b.city);
+      const state = str(b.state);
+      const fullAddress = [str(b.doorBuilding), str(b.streetAddress), city, state, str(b.country), str(b.pinCode)]
+        .filter(Boolean)
+        .join(', ');
       const company = await CompanyModel.create({
         name: parsed.companyName,
-        email: user.email,
-        phone: user.phone ?? normalizedPhone,
-        industry: 'General',
-        location: 'India',
+        legalName: parsed.companyName,
+        displayName: parsed.companyName,
+        email: str(b.officialCompanyEmail) || user.email,
+        phone: str(b.companyContactNumber) || user.phone || normalizedPhone,
+        industry: str(b.industry) || 'General',
+        location: city || state || 'India',
         logoUrl,
+        cinOrLlpin: str(b.registrationNumber),
+        gstin: str(b.gstNumber),
+        businessType: str(b.companyType),
+        website: str(b.website),
+        yearOfEstablishment: b.yearOfEstablishment ? Number(b.yearOfEstablishment) : undefined,
+        size: str(b.companySize),
+        description: str(b.description),
+        aboutCompany: str(b.aboutCompany),
+        linkedinUrl: str(b.linkedinUrl),
+        contactPersonName: parsed.fullName,
+        contactPersonDesignation: str(b.ownerDesignation),
+        contactPersonEmail: user.email,
+        contactPersonPhone: user.phone ?? normalizedPhone,
+        country: str(b.country) || 'India',
+        state,
+        district: str(b.district),
+        city,
+        areaStreet: [str(b.doorBuilding), str(b.streetAddress)].filter(Boolean).join(', ') || undefined,
+        pinCode: str(b.pinCode),
+        address: fullAddress || undefined,
+        profileStatus: b.fullRegistration ? 'completed' : 'incomplete',
+        profileCompletionPercent: b.fullRegistration ? 100 : 20,
         ownerId: user._id,
         verificationStatus: 'pending',
       });

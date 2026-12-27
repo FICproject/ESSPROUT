@@ -209,20 +209,6 @@ export default function CompaniesPage() {
               </div>
 
               <div className="border-t border-[#E2E6E3] pt-4">
-                <label className="block text-xs font-bold text-[#151515]">Nature of Business</label>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {['B2B', 'B2C', 'SaaS', 'D2C'].map((n) => (
-                    <span
-                      key={n}
-                      className="rounded-full border border-[#E2E6E3] px-3 py-1 text-[11px] font-medium text-[#5C6460]"
-                    >
-                      {n}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <div className="border-t border-[#E2E6E3] pt-4">
                 <label className="block text-xs font-bold text-[#151515]">Job Posting Date</label>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {['< 7 Days', '< 15 Days'].map((d) => (

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
 import { EmployerSubscriptionsView } from './components/EmployerSubscriptionsView';
+import { EmployerFullRegistrationForm } from './components/EmployerFullRegistrationForm';
 import {
   PERMISSIONS,
   getDashboardRouteForRole,
@@ -224,7 +225,7 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F7F8F6] p-6 text-[#151515]">
-      <div className="w-full max-w-md rounded-3xl border border-[#E2E6E3] bg-white p-8 shadow-[0_20px_60px_rgba(21,21,21,0.08)]">
+      <div className={`w-full ${mode === 'register' ? 'max-w-2xl' : 'max-w-md'} rounded-3xl border border-[#E2E6E3] bg-white p-8 shadow-[0_20px_60px_rgba(21,21,21,0.08)]`}>
         <div className="flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#2C4364] text-sm font-bold text-white">
             E
@@ -237,12 +238,12 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
               {mode === 'login'
                 ? 'Sign In (Employer & Internal HR)'
                 : mode === 'register'
-                ? 'Register Company'
-                : mode === 'otp'
-                ? 'Verify OTP'
-                : mode === 'forgot'
-                ? 'Forgot Password'
-                : 'Reset Password'}
+                  ? 'Register Company'
+                  : mode === 'otp'
+                    ? 'Verify OTP'
+                    : mode === 'forgot'
+                      ? 'Forgot Password'
+                      : 'Reset Password'}
             </h1>
           </div>
         </div>
@@ -256,9 +257,8 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
                 setError('');
                 setInfo('');
               }}
-              className={`rounded-lg py-2 text-xs font-semibold transition ${
-                mode === 'login' ? 'bg-white text-[#2C4364] shadow-sm' : 'text-[#5C6460]'
-              }`}
+              className={`rounded-lg py-2 text-xs font-semibold transition ${mode === 'login' ? 'bg-white text-[#2C4364] shadow-sm' : 'text-[#5C6460]'
+                }`}
             >
               Sign In
             </button>
@@ -269,9 +269,8 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
                 setError('');
                 setInfo('');
               }}
-              className={`rounded-lg py-2 text-xs font-semibold transition ${
-                mode === 'register' ? 'bg-white text-[#2C4364] shadow-sm' : 'text-[#5C6460]'
-              }`}
+              className={`rounded-lg py-2 text-xs font-semibold transition ${mode === 'register' ? 'bg-white text-[#2C4364] shadow-sm' : 'text-[#5C6460]'
+                }`}
             >
               Register Company
             </button>
@@ -289,8 +288,17 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
           </div>
         )}
 
+        {mode === 'register' ? (
+          <EmployerFullRegistrationForm
+            onRegistered={(regEmail, message) => {
+              setEmail(regEmail);
+              setInfo(message);
+              setMode('otp');
+            }}
+          />
+        ) : (
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          {mode === 'register' && (
+          {false && (
             <>
               <div>
                 <label className="block text-xs font-semibold text-[#151515]">Company Name</label>
@@ -390,7 +398,7 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
             />
           </div>
 
-          {(mode === 'login' || mode === 'register') && (
+          {mode === 'login' && (
             <div>
               <label className="block text-xs font-semibold text-[#151515]">Password</label>
               <div className="relative mt-1.5">
@@ -463,16 +471,15 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
             {loading
               ? 'Please wait...'
               : mode === 'login'
-              ? 'Sign In'
-              : mode === 'register'
-              ? 'Register Company'
-              : mode === 'otp'
-              ? 'Verify OTP'
-              : mode === 'forgot'
-              ? 'Send Recovery OTP'
-              : 'Reset Password'}
+                ? 'Sign In'
+                : mode === 'otp'
+                  ? 'Verify OTP'
+                  : mode === 'forgot'
+                    ? 'Send Recovery OTP'
+                    : 'Reset Password'}
           </button>
         </form>
+        )}
 
         <div className="mt-4 flex items-center justify-between text-xs text-[#5C6460]">
           <button
@@ -676,11 +683,10 @@ function DashboardLayout({
                 <Link
                   key={item.name}
                   to={item.href}
-                  className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
-                    active
-                      ? 'bg-[#CBB89D] text-[#2C4364]'
-                      : 'text-white/80 hover:bg-[#CBB89D]/15 hover:text-[#CBB89D]'
-                  }`}
+                  className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${active
+                    ? 'bg-[#CBB89D] text-[#2C4364]'
+                    : 'text-white/80 hover:bg-[#CBB89D]/15 hover:text-[#CBB89D]'
+                    }`}
                 >
                   <Icon className="h-4 w-4" />
                   {item.name}
@@ -998,19 +1004,17 @@ function App() {
       <div className="min-h-screen bg-[#F7F8F6] p-6 text-[#151515]">
         <div className="mx-auto max-w-4xl space-y-6">
           <div
-            className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 ${
-              isRejected
-                ? 'border-red-200 bg-red-50'
-                : 'border-amber-200 bg-amber-50'
-            }`}
+            className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 ${isRejected
+              ? 'border-red-200 bg-red-50'
+              : 'border-amber-200 bg-amber-50'
+              }`}
           >
             <div>
               <span
-                className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${
-                  isRejected
-                    ? 'bg-red-100 text-red-800'
-                    : 'bg-amber-100 text-amber-800'
-                }`}
+                className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${isRejected
+                  ? 'bg-red-100 text-red-800'
+                  : 'bg-amber-100 text-amber-800'
+                  }`}
               >
                 {isRejected
                   ? 'Company Verification Rejected'
