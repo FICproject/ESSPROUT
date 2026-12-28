@@ -1,6 +1,25 @@
-import React, { useState } from 'react';
-import { CheckCircle2, Eye, EyeOff, FileText, Pencil } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Check, CheckCircle2, Eye, EyeOff, FileText, Pencil } from 'lucide-react';
+import { formatINR } from '@essprout/utils';
 import { employerApi } from '../lib/api';
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
+  }
+}
+
+function loadRazorpay(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (window.Razorpay) return resolve(true);
+    const s = document.createElement('script');
+    s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    s.async = true;
+    s.onload = () => resolve(true);
+    s.onerror = () => resolve(false);
+    document.body.appendChild(s);
+  });
+}
 
 const COMPANY_TYPES = [
   'Private Limited',
@@ -79,17 +98,44 @@ export function EmployerFullRegistrationForm({
   const [linkedinUrl, setLinkedinUrl] = useState('');
   const [aboutCompany, setAboutCompany] = useState('');
   const [regCertName, setRegCertName] = useState('');
+  const [regCertData, setRegCertData] = useState('');
   const [gstCertName, setGstCertName] = useState('');
+  const [gstCertData, setGstCertData] = useState('');
   const [otherDocName, setOtherDocName] = useState('');
+  const [otherDocData, setOtherDocData] = useState('');
 
   // Step 5
   const [accuracyConfirmed, setAccuracyConfirmed] = useState(false);
+  const [stage, setStage] = useState<'form' | 'payment' | 'done'>('form');
+  const [selectedPlan, setSelectedPlan] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('plan') || localStorage.getItem('essprout_selected_plan') || '';
+    if (!code) return;
+    employerApi
+      .get('/payments/plans?audience=employer')
+      .then((res) => {
+        const list: any[] = res.data?.data ?? [];
+        const match = list.find((p) => p.code === code) || null;
+        if (match) {
+          setSelectedPlan(match);
+          localStorage.setItem('essprout_selected_plan', code);
+        }
+      })
+      .catch(() => null);
+  }, []);
+
+  const basePrice = Number(selectedPlan?.basePriceINR ?? selectedPlan?.priceMonthlyINR ?? 0);
+  const gstAmount = selectedPlan?.gstApplicable
+    ? Number(selectedPlan?.gstAmountINR ?? Math.round((basePrice * Number(selectedPlan?.gstPercent ?? 18)) / 100))
+    : 0;
+  const totalPayable = Number(selectedPlan?.totalPriceINR ?? basePrice + gstAmount);
 
   const inputCls =
-    'mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs text-[#151515] focus:border-[#2C4364] focus:outline-none';
+    'mt-0.5 w-full rounded-lg border border-[#E2E6E3] px-3 py-1.5 text-xs text-[#151515] focus:border-[#2C4364] focus:outline-none';
 
   const validate = (s: number) => {
     setError('');
@@ -122,11 +168,7 @@ export function EmployerFullRegistrationForm({
     return true;
   };
 
-  const handleSubmit = async () => {
-    if (!accuracyConfirmed) {
-      setError('Please confirm that the provided company information is accurate.');
-      return;
-    }
+  const registerAccount = async (paymentMeta?: { razorpayPaymentId?: string; razorpayOrderId?: string }) => {
     setError('');
     setLoading(true);
     try {
@@ -158,12 +200,21 @@ export function EmployerFullRegistrationForm({
         pinCode,
         linkedinUrl,
         aboutCompany,
+        verificationDocuments: [
+          regCertData ? { docType: 'incorporation', fileName: regCertName, dataUrl: regCertData } : null,
+          gstCertData ? { docType: 'gst', fileName: gstCertName, dataUrl: gstCertData } : null,
+          otherDocData ? { docType: 'other', fileName: otherDocName, dataUrl: otherDocData } : null,
+        ].filter(Boolean),
+        selectedPlanCode: selectedPlan?.code,
+        razorpayPaymentId: paymentMeta?.razorpayPaymentId,
+        razorpayOrderId: paymentMeta?.razorpayOrderId,
+        paymentStatus: paymentMeta?.razorpayPaymentId ? 'paid' : totalPayable === 0 ? 'paid' : 'pending',
         fullRegistration: true,
         termsAccepted: true,
         privacyAccepted: true,
       });
       if (data?.success) {
-        setDone(true);
+        setStage('done');
         const hint = data?.data?.devOtp ? ` (Dev OTP: ${data.data.devOtp})` : '';
         onRegistered(email, (data.message || 'Account created. Verify OTP.') + hint);
       } else {
@@ -176,7 +227,77 @@ export function EmployerFullRegistrationForm({
     }
   };
 
-  if (done) {
+  const handleSubmit = async () => {
+    if (!accuracyConfirmed) {
+      setError('Please confirm that the provided company information is accurate.');
+      return;
+    }
+    setError('');
+    if (selectedPlan && totalPayable > 0) {
+      setStage('payment');
+      return;
+    }
+    await registerAccount();
+  };
+
+  const handlePayNow = async () => {
+    setError('');
+    setLoading(true);
+    try {
+      const { data: cfgRes } = await employerApi.get('/payments/razorpay/config');
+      const keyId = cfgRes?.data?.keyId;
+      if (!cfgRes?.data?.configured || !keyId) {
+        setError('Razorpay is not configured yet in backend/.env.');
+        setLoading(false);
+        return;
+      }
+      const ok = await loadRazorpay();
+      if (!ok || !window.Razorpay) {
+        setError('Could not load Razorpay Checkout. Please retry.');
+        setLoading(false);
+        return;
+      }
+      const { data: orderRes } = await employerApi.post('/payments/razorpay/registration-order', {
+        planCode: selectedPlan?.code,
+        companyName,
+        email,
+      });
+      const order = orderRes?.data;
+      if (!order?.id) {
+        setError('Could not create payment order. Please retry.');
+        setLoading(false);
+        return;
+      }
+      const rzp = new window.Razorpay({
+        key: keyId,
+        amount: order.amount || Math.round(totalPayable * 100),
+        currency: 'INR',
+        name: 'ESSPROUT',
+        description: `${selectedPlan?.name || 'Employer Plan'} (${selectedPlan?.validityDays ?? 30} Days)`,
+        order_id: order.id,
+        prefill: { name: fullName, email, contact: phone },
+        theme: { color: '#2C4364' },
+        handler: async (resp: any) => {
+          await registerAccount({
+            razorpayPaymentId: resp.razorpay_payment_id,
+            razorpayOrderId: resp.razorpay_order_id,
+          });
+        },
+        modal: {
+          ondismiss: () => {
+            setError('Payment cancelled. Click Pay Now to retry without re-entering your details.');
+            setLoading(false);
+          },
+        },
+      });
+      rzp.open();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Could not initiate payment. Please retry.');
+      setLoading(false);
+    }
+  };
+
+  if (stage === 'done') {
     return (
       <div className="mt-5 space-y-3 text-center">
         <CheckCircle2 className="mx-auto h-10 w-10 text-[#079B55]" />
@@ -187,8 +308,74 @@ export function EmployerFullRegistrationForm({
     );
   }
 
+  if (stage === 'payment' && selectedPlan) {
+    return (
+      <div className="mt-4 space-y-3">
+        <h3 className="font-serif text-lg font-bold text-[#151515]">Complete Plan Payment</h3>
+        <p className="text-xs text-[#5C6460]">
+          Complete your payment below to proceed to OTP verification and submit your registration for Super Admin approval.
+        </p>
+        {error && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            {error}
+          </div>
+        )}
+        <div className="rounded-2xl border border-[#E2E6E3] bg-[#F7F8F6] p-4 text-xs space-y-2">
+          <div className="flex justify-between">
+            <span className="text-[#5C6460]">Selected Plan</span>
+            <strong className="text-[#151515]">{selectedPlan.name}</strong>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-[#5C6460]">Validity</span>
+            <span className="font-medium">{selectedPlan.validityDays ?? 30} Days</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-[#5C6460]">Plan Price</span>
+            <span>{formatINR(basePrice)}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-[#5C6460]">GST ({selectedPlan.gstApplicable ? `${selectedPlan.gstPercent ?? 18}%` : 'N/A'})</span>
+            <span>{formatINR(gstAmount)}</span>
+          </div>
+          <div className="flex justify-between border-t border-[#E2E6E3] pt-2 text-sm font-bold text-[#2C4364]">
+            <span>Final Payable</span>
+            <span>{formatINR(totalPayable)}</span>
+          </div>
+          {Array.isArray(selectedPlan.features) && selectedPlan.features.length > 0 && (
+            <ul className="border-t border-[#E2E6E3] pt-2 space-y-1">
+              {selectedPlan.features.map((f: string) => (
+                <li key={f} className="flex items-start gap-1.5 text-[11px] text-[#5C6460]">
+                  <Check className="mt-0.5 h-3 w-3 shrink-0 text-[#079B55]" />
+                  <span>{f}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => setStage('form')}
+            className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-xs font-semibold"
+          >
+            Back to Review
+          </button>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={handlePayNow}
+            className="rounded-xl bg-[#2C4364] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#1F3048] disabled:opacity-50"
+          >
+            {loading ? 'Processing...' : `Pay Now ${formatINR(totalPayable)}`}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="mt-5 space-y-4">
+    <div className="mt-3 space-y-2.5">
       <div className="flex flex-wrap gap-1.5">
         {STEPS.map((s) => (
           <button
@@ -217,7 +404,7 @@ export function EmployerFullRegistrationForm({
       )}
 
       {step === 1 && (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-2.5 sm:grid-cols-2">
           <div>
             <label className="text-[11px] font-semibold">Company Name *</label>
             <input value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="Acme Technologies Pvt. Ltd." className={inputCls} />
@@ -287,7 +474,7 @@ export function EmployerFullRegistrationForm({
       )}
 
       {step === 2 && (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-2.5 sm:grid-cols-2">
           <div>
             <label className="text-[11px] font-semibold">Owner Full Name *</label>
             <input value={fullName} onChange={(e) => setFullName(e.target.value)} className={inputCls} />
@@ -326,7 +513,7 @@ export function EmployerFullRegistrationForm({
       )}
 
       {step === 3 && (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-2.5 sm:grid-cols-2">
           <div>
             <label className="text-[11px] font-semibold">Door No. / Building</label>
             <input value={doorBuilding} onChange={(e) => setDoorBuilding(e.target.value)} className={inputCls} />
@@ -371,17 +558,53 @@ export function EmployerFullRegistrationForm({
           <div className="grid gap-2 sm:grid-cols-3 text-[11px]">
             <div className="rounded-xl border border-[#E2E6E3] p-2">
               <label className="font-semibold">Reg. Certificate</label>
-              <input type="file" accept=".pdf,image/*" onChange={(e) => setRegCertName(e.target.files?.[0]?.name || '')} className="mt-1 w-full text-[10px]" />
+              <input
+                type="file"
+                accept=".pdf,image/*"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  setRegCertName(file.name);
+                  const r = new FileReader();
+                  r.onload = () => setRegCertData(String(r.result || ''));
+                  r.readAsDataURL(file);
+                }}
+                className="mt-1 w-full text-[10px]"
+              />
               {regCertName && <p className="mt-1 flex items-center gap-1 text-[#056B3C]"><FileText className="h-3 w-3" />{regCertName}</p>}
             </div>
             <div className="rounded-xl border border-[#E2E6E3] p-2">
               <label className="font-semibold">GST Certificate</label>
-              <input type="file" accept=".pdf,image/*" onChange={(e) => setGstCertName(e.target.files?.[0]?.name || '')} className="mt-1 w-full text-[10px]" />
+              <input
+                type="file"
+                accept=".pdf,image/*"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  setGstCertName(file.name);
+                  const r = new FileReader();
+                  r.onload = () => setGstCertData(String(r.result || ''));
+                  r.readAsDataURL(file);
+                }}
+                className="mt-1 w-full text-[10px]"
+              />
               {gstCertName && <p className="mt-1 flex items-center gap-1 text-[#056B3C]"><FileText className="h-3 w-3" />{gstCertName}</p>}
             </div>
             <div className="rounded-xl border border-[#E2E6E3] p-2">
               <label className="font-semibold">Other Document</label>
-              <input type="file" accept=".pdf,image/*" onChange={(e) => setOtherDocName(e.target.files?.[0]?.name || '')} className="mt-1 w-full text-[10px]" />
+              <input
+                type="file"
+                accept=".pdf,image/*"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  setOtherDocName(file.name);
+                  const r = new FileReader();
+                  r.onload = () => setOtherDocData(String(r.result || ''));
+                  r.readAsDataURL(file);
+                }}
+                className="mt-1 w-full text-[10px]"
+              />
               {otherDocName && <p className="mt-1 flex items-center gap-1 text-[#056B3C]"><FileText className="h-3 w-3" />{otherDocName}</p>}
             </div>
           </div>

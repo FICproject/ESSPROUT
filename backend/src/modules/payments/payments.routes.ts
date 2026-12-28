@@ -78,6 +78,44 @@ paymentsRouter.get('/razorpay/config', (_req, res) => {
   });
 });
 
+paymentsRouter.post('/razorpay/registration-order', async (req, res, next) => {
+  try {
+    if (!isRazorpayConfigured()) {
+      res.status(503).json({ success: false, message: 'Razorpay is not configured on the server.' });
+      return;
+    }
+    const planCode = typeof req.body?.planCode === 'string' ? req.body.planCode.trim() : '';
+    const plan = planCode
+      ? await SubscriptionPlan.findOne({ code: planCode, isActive: true }).lean()
+      : null;
+    if (!plan) {
+      res.status(404).json({ success: false, message: 'Selected subscription plan not found.' });
+      return;
+    }
+    const base = Number((plan as any).basePriceINR ?? (plan as any).priceMonthlyINR ?? 0);
+    const gst = (plan as any).gstApplicable
+      ? Number((plan as any).gstAmountINR ?? Math.round((base * Number((plan as any).gstPercent ?? 18)) / 100))
+      : 0;
+    const total = Number((plan as any).totalPriceINR ?? base + gst);
+    if (total <= 0) {
+      res.status(400).json({ success: false, message: 'Free plans do not require payment.' });
+      return;
+    }
+    const order = await createRazorpayOrder({
+      amountINR: total,
+      receipt: `emp_reg_${Date.now()}`.slice(0, 40),
+      notes: {
+        planCode,
+        companyName: String(req.body?.companyName || '').slice(0, 60),
+        email: String(req.body?.email || '').slice(0, 60),
+      },
+    });
+    res.json({ success: true, message: 'Registration order created', data: order });
+  } catch (err) {
+    next(err);
+  }
+});
+
 async function resolvePlanDetails(input: {
   planId?: string;
   planCode?: string;

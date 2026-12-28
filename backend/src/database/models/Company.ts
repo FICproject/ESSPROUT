@@ -63,6 +63,7 @@ export interface ICompany extends Document {
     reason: string;
   }>;
   documentKeys: string[];
+  documents?: Array<{ docType: string; fileName: string; url: string; s3Key?: string }>;
   isDeleted: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -143,6 +144,14 @@ const CompanySchema = new Schema<ICompany>(
       },
     ],
     documentKeys: [{ type: String }],
+    documents: [
+      {
+        docType: { type: String },
+        fileName: { type: String },
+        url: { type: String },
+        s3Key: { type: String },
+      },
+    ],
     isDeleted: { type: Boolean, default: false, index: true },
   },
   { timestamps: true }

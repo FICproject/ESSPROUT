@@ -318,19 +318,36 @@ export function EmployersView() {
 
           <div>
             <h3 className="text-xs font-semibold uppercase text-[#5C6460]">Verification Documents</h3>
-            {(detail.signedDocuments ?? []).length === 0 ? (
-              <p className="mt-1 text-xs text-[#5C6460]">No documents uploaded.</p>
-            ) : (
-              <ul className="mt-1 space-y-1 text-xs">
-                {detail.signedDocuments.map((d: any) => (
-                  <li key={d.key}>
-                    <a href={d.url} target="_blank" rel="noreferrer" className="text-[#A6101E] underline">
-                      {d.key}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {(() => {
+              const allDocs = [
+                ...(detail.signedDocuments ?? []).map((d: any) => ({
+                  id: d.key,
+                  label: d.fileName || d.key,
+                  url: d.url,
+                })),
+                ...(detail.company?.documents ?? [])
+                  .filter((d: any) => d?.url || d?.s3Key)
+                  .map((d: any, idx: number) => ({
+                    id: `${d.fileName || 'doc'}-${idx}`,
+                    label: `${d.docType ? String(d.docType).toUpperCase() + ': ' : ''}${d.fileName || 'Document'}`,
+                    url: d.url || d.s3Key,
+                  })),
+              ];
+              if (allDocs.length === 0) {
+                return <p className="mt-1 text-xs text-[#5C6460]">No documents uploaded.</p>;
+              }
+              return (
+                <ul className="mt-1 space-y-1 text-xs">
+                  {allDocs.map((d) => (
+                    <li key={d.id}>
+                      <a href={d.url} target="_blank" rel="noreferrer" className="text-[#A6101E] underline">
+                        {d.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              );
+            })()}
           </div>
 
           <div>

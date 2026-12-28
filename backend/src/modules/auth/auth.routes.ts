@@ -153,6 +153,16 @@ authRouter.post('/register', async (req: RequestWithId, res, next) => {
         areaStreet: [str(b.doorBuilding), str(b.streetAddress)].filter(Boolean).join(', ') || undefined,
         pinCode: str(b.pinCode),
         address: fullAddress || undefined,
+        documents: Array.isArray(b.verificationDocuments)
+          ? b.verificationDocuments
+              .filter((d: any) => d && typeof d.fileName === 'string' && typeof d.dataUrl === 'string')
+              .map((d: any) => ({
+                docType: d.docType || 'other',
+                fileName: d.fileName,
+                url: d.dataUrl,
+                s3Key: d.dataUrl,
+              }))
+          : [],
         profileStatus: b.fullRegistration ? 'completed' : 'incomplete',
         profileCompletionPercent: b.fullRegistration ? 100 : 20,
         ownerId: user._id,

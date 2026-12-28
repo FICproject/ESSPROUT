@@ -224,8 +224,16 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F7F8F6] p-6 text-[#151515]">
-      <div className={`w-full ${mode === 'register' ? 'max-w-2xl' : 'max-w-md'} rounded-3xl border border-[#E2E6E3] bg-white p-8 shadow-[0_20px_60px_rgba(21,21,21,0.08)]`}>
+    <div className="grid min-h-screen w-full overflow-x-hidden bg-white text-[#151515] lg:h-screen lg:grid-cols-12 lg:overflow-hidden">
+      <div className="relative hidden bg-[#06152B] lg:col-span-7 lg:block lg:h-screen lg:overflow-hidden">
+        <img
+          src="/employer-hero-banner.jpg"
+          alt="ESSPROUT - Connect, Hire, Grow"
+          className="h-full w-full object-cover object-left"
+        />
+      </div>
+      <div className={`flex min-h-screen flex-col items-center bg-white px-6 py-8 sm:px-10 lg:col-span-5 lg:h-screen lg:overflow-y-auto ${mode === 'register' ? 'justify-start' : 'justify-center'}`}>
+        <div className={`w-full ${mode === 'register' ? 'max-w-xl' : 'max-w-sm'}`}>
         <div className="flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#2C4364] text-sm font-bold text-white">
             E
@@ -494,6 +502,7 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
             {mode === 'login' ? 'Forgot password?' : 'Back to Sign In'}
           </button>
           <span>External Employer &amp; Internal HR</span>
+        </div>
         </div>
       </div>
     </div>
