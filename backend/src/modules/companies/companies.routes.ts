@@ -611,6 +611,73 @@ companiesRouter.post(
 );
 
 companiesRouter.patch(
+  '/hr-accounts/:userId',
+  authenticate,
+  requirePermission(PERMISSIONS.MANAGE_HR_ACCOUNTS),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      if (!req.user?.companyId) {
+        res.status(400).json({ success: false, message: 'Company context required' });
+        return;
+      }
+      const parsed = z
+        .object({
+          fullName: z.string().min(2).optional(),
+          role: z.enum(['employer_hr', 'recruitment_manager']).optional(),
+          branchId: z.string().nullable().optional(),
+        })
+        .parse(req.body);
+
+      const updateFields: Record<string, unknown> = {};
+      if (parsed.fullName !== undefined) updateFields.fullName = parsed.fullName;
+      if (parsed.role !== undefined) updateFields.role = parsed.role;
+      if (parsed.branchId !== undefined) {
+        if (parsed.branchId) {
+          updateFields.branchId = parsed.branchId;
+          updateFields.assignedBranchIds = [parsed.branchId];
+        } else {
+          updateFields.branchId = null;
+          updateFields.assignedBranchIds = [];
+        }
+      }
+
+      const hrUser = await UserModel.findOneAndUpdate(
+        {
+          _id: req.params.userId,
+          companyId: req.user.companyId,
+          role: { $in: ['employer_hr', 'recruitment_manager'] },
+          isDeleted: false,
+        },
+        updateFields,
+        { new: true }
+      ).select('-passwordHash -refreshTokenHash -otpCode');
+
+      if (!hrUser) {
+        res.status(404).json({ success: false, message: 'Company HR user not found' });
+        return;
+      }
+
+      const employerUserUpdate: Record<string, unknown> = {};
+      if (parsed.role !== undefined) employerUserUpdate.role = parsed.role;
+      if (parsed.branchId !== undefined) {
+        employerUserUpdate.branchId = parsed.branchId || null;
+        employerUserUpdate.assignedBranchIds = parsed.branchId ? [parsed.branchId] : [];
+      }
+      if (Object.keys(employerUserUpdate).length > 0) {
+        await EmployerUserModel.findOneAndUpdate(
+          { companyId: req.user.companyId, userId: hrUser._id },
+          employerUserUpdate
+        );
+      }
+
+      res.json({ success: true, message: 'HR user updated', data: hrUser });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+companiesRouter.patch(
   '/hr-accounts/:userId/status',
   authenticate,
   requirePermission(PERMISSIONS.MANAGE_HR_ACCOUNTS),

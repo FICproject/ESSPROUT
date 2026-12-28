@@ -350,16 +350,26 @@ jobsRouter.post(
         resolvedBranchId = authorizedBranches[0];
       }
 
-      const requestedStatus = parsed.status ?? 'pending_approval';
       const canApprove = hasPermission(req.user.role, PERMISSIONS.APPROVE_JOBS);
+      let requestedStatus: JobStatus = parsed.status ?? (canApprove ? 'published' : 'pending_approval');
 
-      if (['approved', 'published'].includes(requestedStatus) && !canApprove) {
+      if (!canApprove && ['approved', 'published'].includes(requestedStatus)) {
         res.status(403).json({
           success: false,
           message:
             'HR employees cannot approve or publish vacancies without HR Manager approval',
         });
         return;
+      }
+
+      // Company Owner and HR Manager publish normal jobs directly (unless explicitly saving as draft/approved)
+      if (canApprove && parsed.classification !== 'hot' && !['draft', 'approved'].includes(requestedStatus)) {
+        requestedStatus = 'published';
+      }
+
+      // Hot jobs require payment before publishing
+      if (canApprove && parsed.classification === 'hot' && !parsed.status) {
+        requestedStatus = 'pending_approval';
       }
 
       if (requestedStatus === 'published') {
@@ -656,7 +666,7 @@ jobsRouter.post(
 jobsRouter.post(
   '/:id/hot-payment',
   authenticate,
-  requirePermission(PERMISSIONS.CREATE_JOBS),
+  authorizeRoles('company_owner'),
   async (req: AuthenticatedRequest, res, next) => {
     try {
       const job = await JobModel.findOne({ _id: req.params.id, isDeleted: false });

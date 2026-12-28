@@ -106,7 +106,8 @@ export function EmployerFullRegistrationForm({
 
   // Step 5
   const [accuracyConfirmed, setAccuracyConfirmed] = useState(false);
-  const [stage, setStage] = useState<'form' | 'payment' | 'done'>('form');
+  const [stage, setStage] = useState<'form' | 'plan' | 'payment' | 'done'>('form');
+  const [availablePlans, setAvailablePlans] = useState<any[]>([]);
   const [selectedPlan, setSelectedPlan] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -114,15 +115,17 @@ export function EmployerFullRegistrationForm({
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const code = params.get('plan') || localStorage.getItem('essprout_selected_plan') || '';
-    if (!code) return;
     employerApi
       .get('/payments/plans?audience=employer')
       .then((res) => {
         const list: any[] = res.data?.data ?? [];
-        const match = list.find((p) => p.code === code) || null;
-        if (match) {
-          setSelectedPlan(match);
-          localStorage.setItem('essprout_selected_plan', code);
+        setAvailablePlans(list);
+        if (code) {
+          const match = list.find((p) => p.code === code) || null;
+          if (match) {
+            setSelectedPlan(match);
+            localStorage.setItem('essprout_selected_plan', code);
+          }
         }
       })
       .catch(() => null);
@@ -233,7 +236,11 @@ export function EmployerFullRegistrationForm({
       return;
     }
     setError('');
-    if (selectedPlan && totalPayable > 0) {
+    if (!selectedPlan) {
+      setStage('plan');
+      return;
+    }
+    if (totalPayable > 0) {
       setStage('payment');
       return;
     }
@@ -308,6 +315,89 @@ export function EmployerFullRegistrationForm({
     );
   }
 
+  if (stage === 'plan') {
+    return (
+      <div className="mt-4 space-y-3">
+        <h3 className="font-serif text-lg font-bold text-[#151515]">Select a Subscription Plan</h3>
+        <p className="text-xs text-[#5C6460]">
+          Choose a plan to continue to payment and activate your employer registration.
+        </p>
+        {availablePlans.length === 0 ? (
+          <p className="text-xs text-[#5C6460]">Loading available plans...</p>
+        ) : (
+          <div className="space-y-2.5 max-h-[55vh] overflow-y-auto pr-1">
+            {availablePlans.map((plan) => {
+              const pBase = Number(plan.basePriceINR ?? plan.priceMonthlyINR ?? 0);
+              const pGst = plan.gstApplicable
+                ? Number(plan.gstAmountINR ?? Math.round((pBase * Number(plan.gstPercent ?? 18)) / 100))
+                : 0;
+              const pTotal = Number(plan.totalPriceINR ?? pBase + pGst);
+              const isSelected = selectedPlan?.code === plan.code;
+              return (
+                <button
+                  key={plan.code}
+                  type="button"
+                  onClick={() => {
+                    setSelectedPlan(plan);
+                    localStorage.setItem('essprout_selected_plan', plan.code);
+                    setError('');
+                  }}
+                  className={`w-full rounded-xl border p-3.5 text-left transition ${
+                    isSelected
+                      ? 'border-[#2C4364] bg-[#EAEFF5]/50'
+                      : 'border-[#E2E6E3] bg-white hover:border-[#2C4364]/50'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-[#151515]">{plan.name}</span>
+                    <span className="text-sm font-bold text-[#2C4364]">{formatINR(pTotal)}</span>
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-[#5C6460]">
+                    {plan.gstApplicable
+                      ? `${formatINR(pBase)} + ${plan.gstPercent ?? 18}% GST`
+                      : `${formatINR(pBase)} (No GST)`}{' '}
+                    • Validity: {plan.validityDays ?? 30} Days
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {error && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            {error}
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => setStage('form')}
+            className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-xs font-semibold"
+          >
+            Back to Review
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (!selectedPlan) {
+                setError('Please select a subscription plan to continue.');
+                return;
+              }
+              if (totalPayable > 0) {
+                setStage('payment');
+              } else {
+                registerAccount();
+              }
+            }}
+            className="rounded-xl bg-[#2C4364] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1F3048]"
+          >
+            Continue to Payment
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (stage === 'payment' && selectedPlan) {
     return (
       <div className="mt-4 space-y-3">
@@ -356,10 +446,10 @@ export function EmployerFullRegistrationForm({
           <button
             type="button"
             disabled={loading}
-            onClick={() => setStage('form')}
+            onClick={() => setStage('plan')}
             className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-xs font-semibold"
           >
-            Back to Review
+            Change Plan
           </button>
           <button
             type="button"

@@ -19,6 +19,8 @@ import {
   Users,
   Wrench,
   LayoutGrid,
+  Menu,
+  X,
 } from 'lucide-react';
 import { JOB_CATEGORIES } from '@essprout/constants';
 import type { JobSummary } from '@essprout/types';
@@ -88,6 +90,7 @@ export default function LandingPage() {
   const [query, setQuery] = useState('');
   const [selectedLocation, setSelectedLocation] = useState('');
   const [heroIndex, setHeroIndex] = useState(0);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -191,14 +194,14 @@ export default function LandingPage() {
       )}
       {/* Header */}
       <header className="sticky top-0 z-50 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 sm:py-5">
           <Link to="/" className="flex items-center gap-2">
             <img
               src="/essprout-logo.jpg"
               alt="ESSPROUT"
               className="h-8 w-8 shrink-0 rounded-lg bg-white object-contain"
             />
-            <span className="text-xl font-bold tracking-tight text-[#151515]">ESSPROUT</span>
+            <span className="text-lg font-bold tracking-tight text-[#151515] sm:text-xl">ESSPROUT</span>
           </Link>
 
           <nav className="hidden items-center gap-8 text-sm font-medium text-[#5C6460] md:flex">
@@ -212,7 +215,7 @@ export default function LandingPage() {
             <Link to="/about" className="hover:text-[#079B55]">About Us</Link>
           </nav>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-4">
             {user ? (
               <ProfileDropdown />
             ) : (
@@ -222,18 +225,52 @@ export default function LandingPage() {
                 </Link>
                 <Link
                   to="/register"
-                  className="rounded-full bg-[#079B55] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#056B3C]"
+                  className="rounded-full bg-[#079B55] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#056B3C] sm:px-5 sm:py-2.5 sm:text-sm"
                 >
                   Register
                 </Link>
               </>
             )}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2E6E3] text-[#151515] md:hidden"
+              aria-label="Toggle menu"
+            >
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
           </div>
         </div>
+        {mobileMenuOpen && (
+          <nav className="border-t border-[#E2E6E3] bg-white px-4 py-3 text-sm font-medium text-[#5C6460] md:hidden">
+            <div className="flex flex-col gap-2">
+              {!user && (
+                <Link to="/" onClick={() => setMobileMenuOpen(false)} className="rounded-lg px-3 py-2 font-semibold text-[#079B55]">
+                  Home
+                </Link>
+              )}
+              <Link to="/jobs" onClick={() => setMobileMenuOpen(false)} className="rounded-lg px-3 py-2 hover:bg-[#F7F8F6]">
+                Find Jobs
+              </Link>
+              <Link to="/companies" onClick={() => setMobileMenuOpen(false)} className="rounded-lg px-3 py-2 hover:bg-[#F7F8F6]">
+                Companies
+              </Link>
+              <Link to="/hot-jobs" onClick={() => setMobileMenuOpen(false)} className="rounded-lg px-3 py-2 hover:bg-[#F7F8F6]">
+                Hot Jobs
+              </Link>
+              <Link to="/subscriptions" onClick={() => setMobileMenuOpen(false)} className="rounded-lg px-3 py-2 hover:bg-[#F7F8F6]">
+                Premium
+              </Link>
+              <Link to="/about" onClick={() => setMobileMenuOpen(false)} className="rounded-lg px-3 py-2 hover:bg-[#F7F8F6]">
+                About Us
+              </Link>
+            </div>
+          </nav>
+        )}
       </header>
 
       {/* Centered Editorial Hero */}
-      <section className="relative flex min-h-[calc(100svh-64px)] flex-col justify-center overflow-hidden py-16">
+      <section className="relative flex min-h-[calc(100svh-64px)] flex-col justify-center overflow-hidden py-10 sm:py-16">
         {/* Rotating Hero Background Images */}
         <div className="pointer-events-none absolute inset-0 z-0">
           {HERO_IMAGES.map((src, idx) => (
@@ -250,16 +287,16 @@ export default function LandingPage() {
 
         {/* Soft Emerald Glow */}
         <div
-          className="pointer-events-none absolute top-44 left-1/2 z-0 h-[420px] w-[760px] -translate-x-1/2 rounded-full opacity-25 blur-3xl"
+          className="pointer-events-none absolute top-44 left-1/2 z-0 h-[420px] w-full max-w-[760px] -translate-x-1/2 rounded-full opacity-25 blur-3xl"
           style={{ background: 'radial-gradient(circle, #079B55 0%, transparent 70%)' }}
         />
 
-        <div className="relative z-10 mx-auto max-w-5xl px-6 text-center">
+        <div className="relative z-10 mx-auto w-full max-w-5xl px-4 text-center sm:px-6">
           <p className="text-xs font-semibold tracking-wide text-[#5C6460]">
             {siteContent.heroBadge || 'India-First Recruitment & Career Ecosystem'}
           </p>
           <RotatingHeadline headlines={siteContent.heroHeadlines} />
-          <p className="mx-auto mt-5 max-w-xl text-base text-[#5C6460]">
+          <p className="mx-auto mt-4 max-w-xl text-sm text-[#5C6460] sm:mt-5 sm:text-base">
             {siteContent.heroSubtitle ||
               'A platform where you can discover verified opportunities, track applications, and grow your career without any hassle.'}
           </p>
@@ -267,10 +304,10 @@ export default function LandingPage() {
           {/* Pill Search Bar */}
           <form
             action="/jobs"
-            className="mx-auto mt-9 flex max-w-2xl flex-col items-center gap-2 rounded-full border border-[#E2E6E3] bg-white p-2 shadow-[0_10px_30px_rgba(21,21,21,0.06)] sm:flex-row"
+            className="mx-auto mt-7 flex w-full max-w-2xl flex-col items-stretch gap-1 rounded-2xl border border-[#E2E6E3] bg-white p-2.5 shadow-[0_10px_30px_rgba(21,21,21,0.06)] sm:mt-9 sm:flex-row sm:items-center sm:gap-2 sm:rounded-full sm:p-2"
           >
-            <div className="flex flex-1 items-center gap-2.5 px-4 py-2">
-              <Search className="h-4 w-4 text-[#5C6460]" />
+            <div className="flex w-full flex-1 items-center gap-2.5 border-b border-[#E2E6E3] px-3 py-2.5 sm:border-b-0 sm:px-4 sm:py-2">
+              <Search className="h-4 w-4 shrink-0 text-[#5C6460]" />
               <input
                 type="text"
                 name="q"
@@ -283,8 +320,8 @@ export default function LandingPage() {
 
             <div className="hidden h-6 w-px bg-[#E2E6E3] sm:block" />
 
-            <div className="flex items-center gap-2 px-4 py-2 sm:w-48">
-              <MapPin className="h-4 w-4 text-[#5C6460]" />
+            <div className="flex w-full items-center gap-2 px-3 py-2.5 sm:w-48 sm:px-4 sm:py-2">
+              <MapPin className="h-4 w-4 shrink-0 text-[#5C6460]" />
               <select
                 name="location"
                 value={selectedLocation}
@@ -302,7 +339,7 @@ export default function LandingPage() {
 
             <button
               type="submit"
-              className="w-full rounded-full bg-[#079B55] px-7 py-3 text-sm font-semibold text-white transition hover:bg-[#056B3C] sm:w-auto"
+              className="mt-1 w-full rounded-xl bg-[#079B55] px-7 py-3 text-sm font-semibold text-white transition hover:bg-[#056B3C] sm:mt-0 sm:w-auto sm:rounded-full"
             >
               Search Jobs
             </button>

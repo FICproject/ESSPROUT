@@ -1077,6 +1077,19 @@ adminRouter.patch('/hot-packages/:id', async (req, res, next) => {
   }
 });
 
+adminRouter.delete('/hot-packages/:id', async (req, res, next) => {
+  try {
+    const pkg = await HotJobPackageModel.findByIdAndDelete(req.params.id);
+    if (!pkg) {
+      res.status(404).json({ success: false, message: 'Hot job package not found' });
+      return;
+    }
+    res.json({ success: true, message: 'Hot job package deleted', data: pkg });
+  } catch (err) {
+    next(err);
+  }
+});
+
 adminRouter.get('/hot-jobs', async (_req, res, next) => {
   try {
     const jobs = await JobModel.find({ classification: 'hot', isDeleted: false })

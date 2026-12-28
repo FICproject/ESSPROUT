@@ -53,6 +53,7 @@ export function VacancyWizardModal({
   const [step, setStep] = useState(0);
   const [packages, setPackages] = useState<any[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [modalError, setModalError] = useState('');
 
   const defaultBranch = branches[0];
   const [form, setForm] = useState({
@@ -103,7 +104,7 @@ export function VacancyWizardModal({
     preferredInterviewProcess: initialJob?.preferredInterviewProcess || '',
     classification: (initialJob?.classification || 'normal') as 'normal' | 'hot',
     hotJobPackageId: initialJob?.hotJobPackageId?._id || initialJob?.hotJobPackageId || '',
-    status: initialJob?.status || 'pending_approval',
+    status: initialJob?.status || (canApprove ? 'published' : 'pending_approval'),
   });
 
   useEffect(() => {
@@ -130,9 +131,16 @@ export function VacancyWizardModal({
 
   const submitVacancy = async (overrideStatus?: string) => {
     setSubmitting(true);
+    setModalError('');
     onError('');
     try {
-      const targetStatus = overrideStatus ?? form.status;
+      const targetStatus =
+        overrideStatus ??
+        (canApprove
+          ? form.classification === 'hot'
+            ? 'pending_approval'
+            : 'published'
+          : form.status);
       const payload = {
         title: form.title,
         category: form.category,
@@ -190,11 +198,19 @@ export function VacancyWizardModal({
         onSaved('Vacancy updated.');
       } else {
         await employerApi.post('/jobs', payload);
-        onSaved(targetStatus === 'draft' ? 'Vacancy saved as draft.' : 'Vacancy submitted.');
+        onSaved(
+          targetStatus === 'draft'
+            ? 'Vacancy saved as draft.'
+            : targetStatus === 'published'
+              ? 'Vacancy published directly.'
+              : 'Vacancy submitted for approval.'
+        );
       }
       onClose();
     } catch (err: any) {
-      onError(err?.response?.data?.message || 'Failed to save vacancy.');
+      const msg = err?.response?.data?.message || 'Failed to save vacancy.';
+      setModalError(msg);
+      onError(msg);
     } finally {
       setSubmitting(false);
     }
@@ -393,32 +409,42 @@ export function VacancyWizardModal({
 
           {step === 6 && (
             <div className="grid gap-3 sm:grid-cols-2">
-              <select value={form.interviewMode} onChange={(e) => setForm({ ...form, interviewMode: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm">
-                <option value="Online">Online</option>
-                <option value="Offline">Offline</option>
-              </select>
-              <input type="number" min={1} placeholder="Interview Rounds" value={form.interviewRoundsCount} onChange={(e) => setForm({ ...form, interviewRoundsCount: Number(e.target.value) })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <Field label="Interview Mode">
+                <select value={form.interviewMode} onChange={(e) => setForm({ ...form, interviewMode: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm">
+                  <option value="Online">Online</option>
+                  <option value="Offline">Offline</option>
+                </select>
+              </Field>
+              <Field label="Number of Interview Rounds">
+                <input type="number" min={1} placeholder="e.g. 2" value={form.interviewRoundsCount} onChange={(e) => setForm({ ...form, interviewRoundsCount: Number(e.target.value) })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              </Field>
               {form.interviewMode === 'Offline' && (
-                <input placeholder="Interview Location" value={form.interviewLocation} onChange={(e) => setForm({ ...form, interviewLocation: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm sm:col-span-2" />
+                <Field label="Interview Location" span2>
+                  <input placeholder="Enter full office / venue address" value={form.interviewLocation} onChange={(e) => setForm({ ...form, interviewLocation: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+                </Field>
               )}
-              <input placeholder="Preferred Interview Process" value={form.preferredInterviewProcess} onChange={(e) => setForm({ ...form, preferredInterviewProcess: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm sm:col-span-2" />
-              <textarea rows={2} placeholder="Interview Instructions" value={form.interviewInstructions} onChange={(e) => setForm({ ...form, interviewInstructions: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm sm:col-span-2" />
+              <Field label="Preferred Interview Process" span2>
+                <input placeholder="e.g. Aptitude → Technical → HR Round" value={form.preferredInterviewProcess} onChange={(e) => setForm({ ...form, preferredInterviewProcess: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              </Field>
+              <Field label="Interview Instructions" span2>
+                <textarea rows={2} placeholder="e.g. Bring updated resume and ID proof" value={form.interviewInstructions} onChange={(e) => setForm({ ...form, interviewInstructions: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              </Field>
             </div>
           )}
 
           {step === 7 && (
             <div className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className={canApprove ? 'grid gap-3' : 'grid gap-3 sm:grid-cols-2'}>
                 <select value={form.classification} onChange={(e) => setForm({ ...form, classification: e.target.value as 'normal' | 'hot' })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm">
                   <option value="normal">Normal Job (Free — Find Jobs)</option>
                   <option value="hot">Hot Job (Paid / Sponsored)</option>
                 </select>
-                <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm">
-                  <option value="pending_approval">Submit for Approval</option>
-                  <option value="draft">Save as Draft</option>
-                  {canApprove && form.classification === 'normal' && <option value="approved">Create as Approved</option>}
-                  {canApprove && form.classification === 'normal' && <option value="published">Create &amp; Publish</option>}
-                </select>
+                {!canApprove && (
+                  <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm">
+                    <option value="pending_approval">Submit for Approval</option>
+                    <option value="draft">Save as Draft</option>
+                  </select>
+                )}
               </div>
 
               {form.classification === 'hot' && (
@@ -450,6 +476,12 @@ export function VacancyWizardModal({
           )}
         </div>
 
+        {modalError && (
+          <div className="mx-6 mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-700">
+            {modalError}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E6E3] px-6 py-4">
           <div className="flex gap-2">
             {step > 0 && (
@@ -468,7 +500,15 @@ export function VacancyWizardModal({
               </button>
             ) : (
               <button type="button" disabled={submitting} onClick={() => submitVacancy()} className="rounded-xl bg-[#2C4364] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1F3048]">
-                {submitting ? 'Saving...' : 'Submit Vacancy'}
+                {submitting
+                  ? 'Saving...'
+                  : canApprove
+                    ? form.classification === 'hot'
+                      ? 'Submit Vacancy'
+                      : 'Publish Vacancy'
+                    : form.status === 'draft'
+                      ? 'Save as Draft'
+                      : 'Submit for Approval'}
               </button>
             )}
           </div>

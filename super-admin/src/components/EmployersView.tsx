@@ -96,7 +96,7 @@ export function EmployersView() {
         </div>
       )}
       {feedback && (
-        <div className="rounded-xl border border-[#A6101E]/30 bg-[#FBECEE] px-4 py-3 text-xs text-[#7A0C16]">
+        <div className="rounded-xl border border-[#1E354D]/30 bg-[#FFF4DC] px-4 py-3 text-xs text-[#152638]">
           {feedback}
         </div>
       )}
@@ -110,7 +110,7 @@ export function EmployersView() {
               placeholder="Search company, owner, email..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-xl border border-[#E2E6E3] py-2 pl-9 pr-3.5 text-sm focus:border-[#A6101E] focus:outline-none"
+              className="w-full rounded-xl border border-[#E2E6E3] py-2 pl-9 pr-3.5 text-sm focus:border-[#1E354D] focus:outline-none"
             />
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -128,7 +128,7 @@ export function EmployersView() {
             </select>
             <button
               onClick={loadCompanies}
-              className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-sm font-medium hover:border-[#A6101E]"
+              className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-sm font-medium hover:border-[#1E354D]"
             >
               Refresh
             </button>
@@ -163,7 +163,7 @@ export function EmployersView() {
                 .map((c) => {
                 const statusColor =
                   c.verificationStatus === 'approved'
-                    ? 'bg-[#FBECEE] text-[#7A0C16]'
+                    ? 'bg-[#FFF4DC] text-[#152638]'
                     : c.verificationStatus === 'rejected' || c.verificationStatus === 'suspended'
                     ? 'bg-red-50 text-red-700'
                     : 'bg-amber-50 text-amber-800';
@@ -171,12 +171,12 @@ export function EmployersView() {
                   <div
                     key={c._id}
                     onClick={() => openVerification(c._id)}
-                    className="flex h-full cursor-pointer flex-col justify-between rounded-2xl border border-[#E2E6E3] bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-[#A6101E]/50 hover:shadow-md"
+                    className="flex h-full cursor-pointer flex-col justify-between rounded-2xl border border-[#E2E6E3] bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-[#1E354D]/50 hover:shadow-md"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-3">
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] text-base font-bold text-[#A6101E]">
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] text-base font-bold text-[#1E354D]">
                             {c.logoUrl || c.logo || c.companyLogo ? (
                               <img
                                 src={c.logoUrl || c.logo || c.companyLogo}
@@ -212,7 +212,7 @@ export function EmployersView() {
                           <p className="text-[10px] text-[#5C6460]">Jobs</p>
                         </div>
                         <div>
-                          <p className="text-sm font-bold text-[#A6101E]">{c.selectedCount ?? '—'}</p>
+                          <p className="text-sm font-bold text-[#1E354D]">{c.selectedCount ?? '—'}</p>
                           <p className="text-[10px] text-[#5C6460]">Selected</p>
                         </div>
                       </div>
@@ -228,7 +228,7 @@ export function EmployersView() {
                         e.stopPropagation();
                         openVerification(c._id);
                       }}
-                      className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#A6101E] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#7A0C16]"
+                      className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#1E354D] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#152638]"
                     >
                       View Details
                     </button>
@@ -245,7 +245,7 @@ export function EmployersView() {
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E2E6E3] bg-white p-6 shadow-xl space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] text-base font-bold text-[#A6101E]">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] text-base font-bold text-[#1E354D]">
                 {detail.company.logoUrl ? (
                   <img
                     src={detail.company.logoUrl}
@@ -340,7 +340,7 @@ export function EmployersView() {
                 <ul className="mt-1 space-y-1 text-xs">
                   {allDocs.map((d) => (
                     <li key={d.id}>
-                      <a href={d.url} target="_blank" rel="noreferrer" className="text-[#A6101E] underline">
+                      <a href={d.url} target="_blank" rel="noreferrer" className="text-[#1E354D] underline">
                         {d.label}
                       </a>
                     </li>
@@ -361,7 +361,7 @@ export function EmployersView() {
                     <span className="font-medium text-[#151515]">{u.fullName}</span>
                     <span className="ml-1.5 text-[#5C6460]">({u.email})</span>
                   </div>
-                  <span className="rounded-full bg-[#FBECEE] px-2.5 py-0.5 text-[10px] font-semibold capitalize text-[#7A0C16]">
+                  <span className="rounded-full bg-[#FFF4DC] px-2.5 py-0.5 text-[10px] font-semibold capitalize text-[#152638]">
                     {u.role.replace('_', ' ')}
                   </span>
                 </div>
@@ -390,13 +390,13 @@ export function EmployersView() {
                 <p className="text-[10px] text-[#5C6460]">Applied</p>
               </div>
               <div>
-                <p className="text-base font-bold text-[#A6101E]">
+                <p className="text-base font-bold text-[#1E354D]">
                   {detail.summary?.totalSelected ?? 0}
                 </p>
                 <p className="text-[10px] text-[#5C6460]">Selected</p>
               </div>
               <div>
-                <p className="text-base font-bold text-[#7A0C16]">
+                <p className="text-base font-bold text-[#152638]">
                   {detail.summary?.totalJoined ?? 0}
                 </p>
                 <p className="text-[10px] text-[#5C6460]">Joined</p>
@@ -427,7 +427,7 @@ export function EmployersView() {
                       className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                         b.isActive === false
                           ? 'bg-red-50 text-red-700'
-                          : 'bg-[#FBECEE] text-[#7A0C16]'
+                          : 'bg-[#FFF4DC] text-[#152638]'
                       }`}
                     >
                       {b.isActive === false ? 'Suspended' : 'Active'}
@@ -464,10 +464,10 @@ export function EmployersView() {
                         <td className="px-3 py-2 font-medium text-[#151515]">{j.title}</td>
                         <td className="px-3 py-2 text-[#5C6460]">{j.postedBy || 'HR Team'}</td>
                         <td className="px-3 py-2 text-center font-semibold">{j.appliedCount ?? 0}</td>
-                        <td className="px-3 py-2 text-center font-semibold text-[#A6101E]">
+                        <td className="px-3 py-2 text-center font-semibold text-[#1E354D]">
                           {j.selectedCount ?? 0}
                         </td>
-                        <td className="px-3 py-2 text-center font-semibold text-[#7A0C16]">
+                        <td className="px-3 py-2 text-center font-semibold text-[#152638]">
                           {j.joinedCount ?? 0}
                         </td>
                       </tr>
@@ -502,7 +502,7 @@ export function EmployersView() {
               {detail.company.verificationStatus !== 'approved' && (
                 <button
                   onClick={() => handleDecision(detail.company._id, 'approved')}
-                  className="rounded-xl bg-[#A6101E] px-4 py-2 text-xs font-semibold text-white"
+                  className="rounded-xl bg-[#1E354D] px-4 py-2 text-xs font-semibold text-white"
                 >
                   Approve
                 </button>

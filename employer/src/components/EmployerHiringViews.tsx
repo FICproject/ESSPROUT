@@ -6,9 +6,11 @@ import { VacancyWizardModal } from './VacancyWizardModal';
 export function JobPostingsView({
   canApprove,
   approvalsOnly = false,
+  isCompanyOwner = false,
 }: {
   canApprove: boolean;
   approvalsOnly?: boolean;
+  isCompanyOwner?: boolean;
 }) {
   const [jobs, setJobs] = useState<any[]>([]);
   const [branches, setBranches] = useState<any[]>([]);
@@ -91,6 +93,7 @@ export function JobPostingsView({
   };
 
   const handleHotPayment = async (jobId: string) => {
+    if (!isCompanyOwner) return;
     setError('');
     setFeedback('');
     try {
@@ -221,7 +224,7 @@ export function JobPostingsView({
                     Submit for Approval
                   </button>
                 )}
-                {j.classification === 'hot' && j.hotJobPaymentStatus !== 'paid' && j.hotJobPaymentStatus !== 'refunded' && (
+                {isCompanyOwner && j.classification === 'hot' && j.hotJobPaymentStatus !== 'paid' && j.hotJobPaymentStatus !== 'refunded' && (
                   <button
                     type="button"
                     onClick={() => handleHotPayment(j._id)}
@@ -291,7 +294,7 @@ export function JobPostingsView({
               <div><strong>Qualification:</strong> {selectedJob.qualification}{selectedJob.preferredQualification ? ` (Preferred: ${selectedJob.preferredQualification})` : ''}</div>
               <div><strong>Salary:</strong> {selectedJob.salaryMin ? `${formatINR(selectedJob.salaryMin)} – ${formatINR(selectedJob.salaryMax || 0)} (${selectedJob.salaryPeriod || 'Annual'}, ${selectedJob.salaryType || 'Fixed'})` : 'Not disclosed'}</div>
               {selectedJob.incentives && <div><strong>Incentives:</strong> {selectedJob.incentives}</div>}
-              {selectedJob.classification === 'hot' && (
+              {isCompanyOwner && selectedJob.classification === 'hot' && (
                 <div><strong>Hot Job Payment:</strong> <span className="capitalize">{selectedJob.hotJobPaymentStatus || 'pending'}</span></div>
               )}
               <div className="sm:col-span-2"><strong>Required Skills:</strong> {(selectedJob.skills ?? []).join(', ') || '—'}</div>

@@ -54,7 +54,7 @@ function getUserTypeLabel(tx: TransactionRecord): string {
 function getUserTypeBadgeClass(userType: string): string {
   if (userType === 'candidate') return 'bg-blue-50 text-blue-700 border border-blue-200/70';
   if (userType === 'employer_hr') return 'bg-purple-50 text-purple-700 border border-purple-200/70';
-  return 'bg-[#FBECEE] text-[#7A0C16] border border-[#A6101E]/20';
+  return 'bg-[#FFF4DC] text-[#152638] border border-[#1E354D]/20';
 }
 
 function getStatusBadgeClass(status: string): string {
@@ -253,7 +253,7 @@ export function TransactionsView() {
             type="button"
             onClick={handleExportCsv}
             disabled={visible.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#A6101E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#7A0C16] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E354D] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#152638] disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5" />
             Export CSV
@@ -278,7 +278,7 @@ export function TransactionsView() {
         </div>
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
           <p className="text-xs text-[#5C6460]">Total Collected (Paid)</p>
-          <p className="mt-1 font-sans text-2xl font-bold lining-nums tabular-nums text-[#A6101E]">
+          <p className="mt-1 font-sans text-2xl font-bold lining-nums tabular-nums text-[#1E354D]">
             {formatINR(counts.totalCollected)}
           </p>
           <p className="mt-1 text-[11px] text-[#5C6460]">Across all plan &amp; service orders</p>
@@ -320,7 +320,7 @@ export function TransactionsView() {
                 onClick={() => setUserTypeFilter(key)}
                 className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                   userTypeFilter === key
-                    ? 'bg-[#A6101E] text-white'
+                    ? 'bg-[#1E354D] text-white'
                     : 'border border-[#E2E6E3] bg-white text-[#5C6460] hover:text-[#151515]'
                 }`}
               >
@@ -337,13 +337,13 @@ export function TransactionsView() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search name, plan, invoice, ID..."
-                className="w-full rounded-xl border border-[#E2E6E3] py-1.5 pl-8 pr-3 text-xs focus:border-[#A6101E] focus:outline-none sm:w-56"
+                className="w-full rounded-xl border border-[#E2E6E3] py-1.5 pl-8 pr-3 text-xs focus:border-[#1E354D] focus:outline-none sm:w-56"
               />
             </div>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-              className="rounded-xl border border-[#E2E6E3] bg-white px-3 py-1.5 text-xs font-medium text-[#151515] focus:border-[#A6101E] focus:outline-none"
+              className="rounded-xl border border-[#E2E6E3] bg-white px-3 py-1.5 text-xs font-medium text-[#151515] focus:border-[#1E354D] focus:outline-none"
             >
               <option value="all">All Statuses</option>
               <option value="paid">Paid</option>
@@ -396,7 +396,7 @@ export function TransactionsView() {
                           {getBuyerEmail(p) || '—'}
                         </p>
                         {company && (
-                          <p className="text-[11px] font-medium text-[#7A0C16]">{company}</p>
+                          <p className="text-[11px] font-medium text-[#152638]">{company}</p>
                         )}
                       </td>
                       <td className="py-3 pr-3">
@@ -471,7 +471,7 @@ export function TransactionsView() {
           >
             <div className="flex items-start justify-between gap-3 border-b border-[#E2E6E3] pb-3">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#A6101E]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#1E354D]">
                   Transaction Details
                 </p>
                 <h2 className="mt-0.5 font-serif text-xl font-bold text-[#151515]">
@@ -520,7 +520,7 @@ export function TransactionsView() {
               {getCompanyName(selectedTx) && (
                 <div className="col-span-2">
                   <dt className="text-[#5C6460]">Company</dt>
-                  <dd className="mt-0.5 font-semibold text-[#7A0C16]">
+                  <dd className="mt-0.5 font-semibold text-[#152638]">
                     {getCompanyName(selectedTx)}
                   </dd>
                 </div>
@@ -555,7 +555,7 @@ export function TransactionsView() {
               </div>
               <div>
                 <dt className="text-[#5C6460]">Amount</dt>
-                <dd className="mt-0.5 text-sm font-bold text-[#A6101E]">
+                <dd className="mt-0.5 text-sm font-bold text-[#1E354D]">
                   {formatINR(selectedTx.amountINR ?? 0)}
                 </dd>
               </div>

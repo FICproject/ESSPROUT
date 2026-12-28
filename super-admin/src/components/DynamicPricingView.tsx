@@ -250,20 +250,20 @@ export function DynamicPricingView() {
         <button
           type="button"
           onClick={openCreate}
-          className="rounded-xl bg-[#A6101E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#7A0C16]"
+          className="rounded-xl bg-[#1E354D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#152638]"
         >
           + Add New Plan
         </button>
       </div>
 
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
-      {feedback && <div className="rounded-xl border border-[#A6101E]/30 bg-[#FBECEE] p-3 text-xs text-[#7A0C16]">{feedback}</div>}
+      {feedback && <div className="rounded-xl border border-[#1E354D]/30 bg-[#FFF4DC] p-3 text-xs text-[#152638]">{feedback}</div>}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-3.5">
           <p className="text-[11px] text-[#5C6460]">Total / Active / Inactive Plans</p>
           <p className="mt-1 font-serif text-xl font-bold">
-            {overview?.totalPlans ?? 0} / <span className="text-[#7A0C16]">{overview?.activePlans ?? 0}</span> / {overview?.inactivePlans ?? 0}
+            {overview?.totalPlans ?? 0} / <span className="text-[#152638]">{overview?.activePlans ?? 0}</span> / {overview?.inactivePlans ?? 0}
           </p>
         </div>
         <div className="rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-3.5">
@@ -273,12 +273,12 @@ export function DynamicPricingView() {
         <div className="rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-3.5">
           <p className="text-[11px] text-[#5C6460]">Active / Expired Subscriptions</p>
           <p className="mt-1 font-serif text-xl font-bold">
-            <span className="text-[#7A0C16]">{overview?.activeSubscriptions ?? 0}</span> / {overview?.expiredSubscriptions ?? 0}
+            <span className="text-[#152638]">{overview?.activeSubscriptions ?? 0}</span> / {overview?.expiredSubscriptions ?? 0}
           </p>
         </div>
         <div className="rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-3.5">
           <p className="text-[11px] text-[#5C6460]">Total Subscription Revenue</p>
-          <p className="mt-1 font-serif text-xl font-bold text-[#7A0C16]">
+          <p className="mt-1 font-serif text-xl font-bold text-[#152638]">
             {formatINR(overview?.totalRevenueINR ?? 0)}
           </p>
         </div>
@@ -292,7 +292,7 @@ export function DynamicPricingView() {
             onClick={() => setCategoryTab(key)}
             className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
               categoryTab === key
-                ? 'bg-[#A6101E] text-white'
+                ? 'bg-[#1E354D] text-white'
                 : 'border border-[#E2E6E3] bg-white text-[#5C6460] hover:text-[#151515]'
             }`}
           >
@@ -346,7 +346,7 @@ export function DynamicPricingView() {
                 <td className="py-2.5 pr-3">
                   {p.gstApplicable ? `${p.gstPercent}% (${formatINR(p.gstAmountINR ?? 0)})` : '—'}
                 </td>
-                <td className="py-2.5 pr-3 font-semibold text-[#7A0C16]">
+                <td className="py-2.5 pr-3 font-semibold text-[#152638]">
                   {formatINR(p.totalPriceINR ?? p.priceMonthlyINR ?? 0)}
                 </td>
                 <td className="py-2.5 pr-3">{p.validityDays ?? 30}d</td>
@@ -358,7 +358,7 @@ export function DynamicPricingView() {
                   <span
                     className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                       p.status === 'published'
-                        ? 'bg-[#FBECEE] text-[#7A0C16]'
+                        ? 'bg-[#FFF4DC] text-[#152638]'
                         : 'bg-gray-100 text-gray-600'
                     }`}
                   >
@@ -367,7 +367,7 @@ export function DynamicPricingView() {
                 </td>
                 <td className="py-2.5">
                   <div className="flex gap-1.5">
-                    <button onClick={() => openEdit(p)} className="rounded border border-[#A6101E] px-2 py-0.5 text-[#A6101E]">
+                    <button onClick={() => openEdit(p)} className="rounded border border-[#1E354D] px-2 py-0.5 text-[#1E354D]">
                       Edit
                     </button>
                     <button onClick={() => duplicatePlan(p)} className="rounded border border-[#E2E6E3] px-2 py-0.5">
@@ -410,7 +410,7 @@ export function DynamicPricingView() {
                     <td className="py-2 pr-3">{s.endsAt ? new Date(s.endsAt).toLocaleDateString() : '—'}</td>
                     <td className="py-2 pr-3">{s.status}</td>
                     <td className="py-2">
-                      <button onClick={() => openSubDetail(s._id)} className="rounded border border-[#A6101E] px-2 py-0.5 text-[#A6101E]">
+                      <button onClick={() => openSubDetail(s._id)} className="rounded border border-[#1E354D] px-2 py-0.5 text-[#1E354D]">
                         Manage
                       </button>
                     </td>
@@ -483,9 +483,9 @@ export function DynamicPricingView() {
                 onChange={(e) => setForm({ ...form, gstPercent: Number(e.target.value) })}
                 className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
               />
-              <div className="rounded-xl border border-[#A6101E]/30 bg-[#FBECEE] p-3 text-xs sm:col-span-2">
+              <div className="rounded-xl border border-[#1E354D]/30 bg-[#FFF4DC] p-3 text-xs sm:col-span-2">
                 Live Preview: Base {formatINR(form.basePriceINR)} + GST {formatINR(gstAmount)} ={' '}
-                <strong className="text-[#7A0C16]">{formatINR(totalAmount)}</strong>
+                <strong className="text-[#152638]">{formatINR(totalAmount)}</strong>
               </div>
               <input
                 type="number"
@@ -547,10 +547,10 @@ export function DynamicPricingView() {
               <button onClick={() => setModalOpen(false)} className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-xs">
                 Cancel
               </button>
-              <button onClick={() => savePlan('draft')} className="rounded-xl border border-[#A6101E] px-4 py-2 text-xs font-semibold text-[#A6101E]">
+              <button onClick={() => savePlan('draft')} className="rounded-xl border border-[#1E354D] px-4 py-2 text-xs font-semibold text-[#1E354D]">
                 Save as Draft
               </button>
-              <button onClick={() => savePlan('published')} className="rounded-xl bg-[#A6101E] px-4 py-2 text-xs font-semibold text-white">
+              <button onClick={() => savePlan('published')} className="rounded-xl bg-[#1E354D] px-4 py-2 text-xs font-semibold text-white">
                 Publish Plan
               </button>
             </div>
@@ -586,14 +586,14 @@ export function DynamicPricingView() {
                 <input type="number" min={1} value={creditForm.quantity} onChange={(e) => setCreditForm({ ...creditForm, quantity: Number(e.target.value) })} className="rounded-lg border px-2 py-1.5 text-xs" />
               </div>
               <input required placeholder="Reason" value={creditForm.reason} onChange={(e) => setCreditForm({ ...creditForm, reason: e.target.value })} className="w-full rounded-lg border px-3 py-1.5 text-xs" />
-              <button type="submit" className="rounded-lg bg-[#A6101E] px-3 py-1.5 text-xs font-semibold text-white">Apply Adjustment</button>
+              <button type="submit" className="rounded-lg bg-[#1E354D] px-3 py-1.5 text-xs font-semibold text-white">Apply Adjustment</button>
             </form>
 
             <form onSubmit={submitExtendValidity} className="mt-4 space-y-2 border-t pt-4">
               <h4 className="text-xs font-bold">Extend Validity</h4>
               <input required type="date" value={extendForm.newEndsAt} onChange={(e) => setExtendForm({ ...extendForm, newEndsAt: e.target.value })} className="w-full rounded-lg border px-3 py-1.5 text-xs" />
               <input required placeholder="Reason" value={extendForm.reason} onChange={(e) => setExtendForm({ ...extendForm, reason: e.target.value })} className="w-full rounded-lg border px-3 py-1.5 text-xs" />
-              <button type="submit" className="rounded-lg bg-[#A6101E] px-3 py-1.5 text-xs font-semibold text-white">Update Expiry</button>
+              <button type="submit" className="rounded-lg bg-[#1E354D] px-3 py-1.5 text-xs font-semibold text-white">Update Expiry</button>
             </form>
 
             <div className="mt-5 flex justify-end">

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Flame, MapPin, Briefcase, Building2, Search } from 'lucide-react';
 import { formatINR } from '@essprout/utils';
 import type { JobSummary } from '@essprout/types';
@@ -16,6 +16,7 @@ export default function HotJobsPage() {
   const [salaryMin, setSalaryMin] = useState('');
   const [selectedJob, setSelectedJob] = useState<JobSummary | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const navigate = useNavigate();
   const user = getStoredUser();
 
   useEffect(() => {
@@ -190,7 +191,19 @@ export default function HotJobsPage() {
                     ? (job.companyId as { logoUrl?: string }).logoUrl
                     : undefined;
                 return (
-                  <div key={job._id} className="flex flex-col justify-between rounded-2xl border border-[#E2E6E3] bg-white p-6">
+                  <div
+                    key={job._id}
+                    onClick={() => navigate(`/jobs/${job._id}`)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        navigate(`/jobs/${job._id}`);
+                      }
+                    }}
+                    className="flex cursor-pointer flex-col justify-between rounded-2xl border border-[#E2E6E3] bg-white p-6 transition hover:border-[#079B55]/50 hover:shadow-sm"
+                  >
                     <div>
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-start gap-3">
@@ -230,7 +243,8 @@ export default function HotJobsPage() {
                     <div className="mt-5 flex justify-end border-t border-[#E2E6E3] pt-4">
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={(e) => {
+                          e.stopPropagation();
                           setFeedback(null);
                           setSelectedJob(job);
                         }}

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Save, Loader2, Plus, Trash2 } from 'lucide-react';
+import { Save, Loader2, Plus, Trash2, X, Upload } from 'lucide-react';
+import { JOB_CATEGORIES } from '@essprout/constants';
 import { adminApi } from '../lib/api';
 
 interface HeroHeadlinePair {
@@ -12,6 +13,18 @@ interface HeroHeadlinePair {
 interface TopCompanyItem {
   name: string;
   logo: string;
+}
+
+interface FeaturedJobItem {
+  title: string;
+  company: string;
+  location: string;
+  badge?: string;
+}
+
+interface CategoryItem {
+  name: string;
+  count?: string;
 }
 
 interface PlanCardItem {
@@ -42,6 +55,7 @@ interface SiteContentForm {
   topCompanies: TopCompanyItem[];
   featuredJobsBadge: string;
   featuredJobsTitle: string;
+  featuredJobsItems: FeaturedJobItem[];
   nextOpportunityTitle: string;
   nextOpportunitySubtitle: string;
   plansBadge: string;
@@ -52,6 +66,7 @@ interface SiteContentForm {
   howItWorksSteps: StepItem[];
   categoriesBadge: string;
   categoriesTitle: string;
+  categoriesItems: CategoryItem[];
   whyChooseBadge: string;
   whyChooseTitle: string;
   whyChooseItems: BenefitItem[];
@@ -97,6 +112,7 @@ const DEFAULT_CONTENT: SiteContentForm = {
   ],
   featuredJobsBadge: 'HOT & FEATURED',
   featuredJobsTitle: 'Featured & Hot Jobs',
+  featuredJobsItems: [],
   nextOpportunityTitle: 'Find Your Next Opportunity',
   nextOpportunitySubtitle: 'Explore verified openings across India tailored to your skills.',
   plansBadge: 'PLANS & PRICING',
@@ -128,6 +144,7 @@ const DEFAULT_CONTENT: SiteContentForm = {
   ],
   categoriesBadge: 'CATEGORIES',
   categoriesTitle: 'Browse Job Categories',
+  categoriesItems: JOB_CATEGORIES.map((name) => ({ name })),
   whyChooseBadge: 'PLATFORM BENEFITS',
   whyChooseTitle: 'Why Choose ESSPROUT?',
   whyChooseItems: [
@@ -153,6 +170,18 @@ export function BannersView() {
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
+  const [showAddCompanyModal, setShowAddCompanyModal] = useState(false);
+  const [newCompanyName, setNewCompanyName] = useState('');
+  const [newCompanyLogo, setNewCompanyLogo] = useState('');
+  const [logoUploadError, setLogoUploadError] = useState('');
+  const [showAddJobModal, setShowAddJobModal] = useState(false);
+  const [newJobTitle, setNewJobTitle] = useState('');
+  const [newJobCompany, setNewJobCompany] = useState('');
+  const [newJobLocation, setNewJobLocation] = useState('');
+  const [newJobBadge, setNewJobBadge] = useState('Hot Job');
+  const [showAddCategoryModal, setShowAddCategoryModal] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryCount, setNewCategoryCount] = useState('');
 
   useEffect(() => {
     adminApi
@@ -171,6 +200,13 @@ export function BannersView() {
               Array.isArray(d.topCompanies) && d.topCompanies.length > 0
                 ? d.topCompanies
                 : prev.topCompanies,
+            featuredJobsItems: Array.isArray(d.featuredJobsItems)
+              ? d.featuredJobsItems
+              : prev.featuredJobsItems,
+            categoriesItems:
+              Array.isArray(d.categoriesItems) && d.categoriesItems.length > 0
+                ? d.categoriesItems
+                : prev.categoriesItems,
             plansCards:
               Array.isArray(d.plansCards) && d.plansCards.length > 0
                 ? d.plansCards
@@ -231,7 +267,7 @@ export function BannersView() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20 text-sm text-[#5C6460]">
-        <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#A6101E]" />
+        <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#1E354D]" />
         Loading landing page content...
       </div>
     );
@@ -251,7 +287,7 @@ export function BannersView() {
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#A6101E] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#7A0C16] disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#1E354D] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#152638] disabled:opacity-60"
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           {saving ? 'Saving...' : 'Save Changes'}
@@ -259,7 +295,7 @@ export function BannersView() {
       </div>
 
       {feedback && (
-        <div className="rounded-xl border border-[#A6101E]/30 bg-[#FBECEE] px-4 py-3 text-xs font-medium text-[#7A0C16]">
+        <div className="rounded-xl border border-[#1E354D]/30 bg-[#FFF4DC] px-4 py-3 text-xs font-medium text-[#152638]">
           {feedback}
         </div>
       )}
@@ -279,7 +315,7 @@ export function BannersView() {
               type="text"
               value={form.heroBadge}
               onChange={(e) => updateField('heroBadge', e.target.value)}
-              className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2 text-sm focus:border-[#A6101E] focus:outline-none"
+              className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2 text-sm focus:border-[#1E354D] focus:outline-none"
             />
           </div>
           <div>
@@ -288,7 +324,7 @@ export function BannersView() {
               type="text"
               value={form.heroSubtitle}
               onChange={(e) => updateField('heroSubtitle', e.target.value)}
-              className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2 text-sm focus:border-[#A6101E] focus:outline-none"
+              className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2 text-sm focus:border-[#1E354D] focus:outline-none"
             />
           </div>
         </div>
@@ -299,9 +335,9 @@ export function BannersView() {
           {form.heroHeadlines.map((pair, idx) => (
             <div key={idx} className="grid gap-2 rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-3 sm:grid-cols-4">
               <input type="text" value={pair.line1Prefix} onChange={(e) => updateHeadline(idx, 'line1Prefix', e.target.value)} placeholder="Line 1 prefix" className="rounded-lg border border-[#E2E6E3] bg-white px-2.5 py-1.5 text-xs" />
-              <input type="text" value={pair.line1Highlight} onChange={(e) => updateHeadline(idx, 'line1Highlight', e.target.value)} placeholder="Line 1 green" className="rounded-lg border border-[#A6101E]/40 bg-white px-2.5 py-1.5 text-xs text-[#A6101E]" />
+              <input type="text" value={pair.line1Highlight} onChange={(e) => updateHeadline(idx, 'line1Highlight', e.target.value)} placeholder="Line 1 green" className="rounded-lg border border-[#1E354D]/40 bg-white px-2.5 py-1.5 text-xs text-[#1E354D]" />
               <input type="text" value={pair.line2Prefix} onChange={(e) => updateHeadline(idx, 'line2Prefix', e.target.value)} placeholder="Line 2 prefix" className="rounded-lg border border-[#E2E6E3] bg-white px-2.5 py-1.5 text-xs" />
-              <input type="text" value={pair.line2Highlight} onChange={(e) => updateHeadline(idx, 'line2Highlight', e.target.value)} placeholder="Line 2 green" className="rounded-lg border border-[#A6101E]/40 bg-white px-2.5 py-1.5 text-xs text-[#A6101E]" />
+              <input type="text" value={pair.line2Highlight} onChange={(e) => updateHeadline(idx, 'line2Highlight', e.target.value)} placeholder="Line 2 green" className="rounded-lg border border-[#1E354D]/40 bg-white px-2.5 py-1.5 text-xs text-[#1E354D]" />
             </div>
           ))}
         </div>
@@ -313,13 +349,13 @@ export function BannersView() {
           <h2 className="font-serif text-lg font-bold text-[#151515]">Top Hiring Companies</h2>
           <button
             type="button"
-            onClick={() =>
-              setForm((prev) => ({
-                ...prev,
-                topCompanies: [...(prev.topCompanies || []), { name: '', logo: '' }],
-              }))
-            }
-            className="inline-flex items-center gap-1 rounded-xl bg-[#FBECEE] px-3 py-1.5 text-xs font-semibold text-[#7A0C16] hover:bg-[#d1eedf]"
+            onClick={() => {
+              setNewCompanyName('');
+              setNewCompanyLogo('');
+              setLogoUploadError('');
+              setShowAddCompanyModal(true);
+            }}
+            className="inline-flex items-center gap-1 rounded-xl bg-[#FFF4DC] px-3 py-1.5 text-xs font-semibold text-[#152638] hover:bg-[#d1eedf]"
           >
             <Plus className="h-3.5 w-3.5" /> Add Company
           </button>
@@ -334,14 +370,14 @@ export function BannersView() {
             <input type="text" value={form.topCompaniesTitle} onChange={(e) => updateField('topCompaniesTitle', e.target.value)} className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-1.5 text-sm" />
           </div>
         </div>
-        <div className="space-y-2 border-t border-[#E2E6E3] pt-3">
+        <div className="grid gap-3 border-t border-[#E2E6E3] pt-3 sm:grid-cols-2">
           {form.topCompanies.map((company, idx) => (
-            <div key={idx} className="flex flex-wrap items-center gap-2.5 rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-2.5">
+            <div key={idx} className="flex items-center gap-2.5 rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-2.5">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#E2E6E3] bg-white">
                 {company.logo ? (
                   <img src={company.logo} alt={company.name} className="h-6 w-6 object-contain" />
                 ) : (
-                  <span className="text-xs font-bold text-[#A6101E]">{(company.name || 'C').charAt(0).toUpperCase()}</span>
+                  <span className="text-xs font-bold text-[#1E354D]">{(company.name || 'C').charAt(0).toUpperCase()}</span>
                 )}
               </div>
               <input
@@ -354,19 +390,7 @@ export function BannersView() {
                   }))
                 }
                 placeholder="Company Name (e.g. TCS)"
-                className="min-w-[150px] flex-1 rounded-lg border border-[#E2E6E3] bg-white px-3 py-1.5 text-xs"
-              />
-              <input
-                type="url"
-                value={company.logo}
-                onChange={(e) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    topCompanies: prev.topCompanies.map((c, i) => (i === idx ? { ...c, logo: e.target.value } : c)),
-                  }))
-                }
-                placeholder="Logo URL (https://...)"
-                className="min-w-[200px] flex-[2] rounded-lg border border-[#E2E6E3] bg-white px-3 py-1.5 text-xs"
+                className="min-w-0 flex-1 rounded-lg border border-[#E2E6E3] bg-white px-3 py-1.5 text-xs"
               />
               <button
                 type="button"
@@ -385,10 +409,165 @@ export function BannersView() {
         </div>
       </div>
 
-      {/* 3. Featured & Hot Jobs + Browse Job Categories */}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-3">
-          <h3 className="font-serif text-base font-bold text-[#151515]">Featured &amp; Hot Jobs</h3>
+      {showAddCompanyModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+          onClick={() => setShowAddCompanyModal(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-[#E2E6E3] bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#E2E6E3] pb-3">
+              <h3 className="font-serif text-lg font-bold text-[#151515]">Add Company</h3>
+              <button
+                type="button"
+                onClick={() => setShowAddCompanyModal(false)}
+                className="rounded-lg p-1 text-[#5C6460] hover:bg-[#F7F8F6]"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-[#F7F8F6]">
+                  {newCompanyLogo.trim() ? (
+                    <img
+                      src={newCompanyLogo.trim()}
+                      alt={newCompanyName || 'Company logo'}
+                      className="h-8 w-8 object-contain"
+                    />
+                  ) : (
+                    <span className="text-sm font-bold text-[#1E354D]">
+                      {(newCompanyName.trim() || 'C').charAt(0).toUpperCase()}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-[#5C6460]">
+                  Enter the company name and upload a logo image (PNG, JPG, WebP, or SVG, max 2 MB).
+                </p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#151515]">
+                  Company Name <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  value={newCompanyName}
+                  onChange={(e) => setNewCompanyName(e.target.value)}
+                  placeholder="e.g. TCS"
+                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm focus:border-[#1E354D] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#151515]">Company Logo</label>
+                <div className="mt-1 flex items-center gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F7F8F6] px-4 py-2 text-xs font-semibold text-[#1E354D] transition hover:border-[#1E354D] hover:bg-[#EAEFF5]">
+                    <Upload className="h-3.5 w-3.5" />
+                    {newCompanyLogo ? 'Change Logo' : 'Upload Logo'}
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        if (!file.type.startsWith('image/')) {
+                          setLogoUploadError('Please select a valid image file.');
+                          return;
+                        }
+                        if (file.size > 2 * 1024 * 1024) {
+                          setLogoUploadError('Logo image must be 2 MB or smaller.');
+                          return;
+                        }
+                        setLogoUploadError('');
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === 'string') {
+                            setNewCompanyLogo(reader.result);
+                          }
+                        };
+                        reader.onerror = () => setLogoUploadError('Failed to read image file.');
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
+                  {newCompanyLogo && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewCompanyLogo('');
+                        setLogoUploadError('');
+                      }}
+                      className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+                {logoUploadError && (
+                  <p className="mt-1 text-[11px] text-red-600">{logoUploadError}</p>
+                )}
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddCompanyModal(false)}
+                  className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-xs font-semibold text-[#5C6460] hover:bg-[#F7F8F6]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const trimmedName = newCompanyName.trim();
+                    if (!trimmedName) return;
+                    setForm((prev) => ({
+                      ...prev,
+                      topCompanies: [
+                        ...(prev.topCompanies || []),
+                        { name: trimmedName, logo: newCompanyLogo.trim() },
+                      ],
+                    }));
+                    setNewCompanyName('');
+                    setNewCompanyLogo('');
+                    setLogoUploadError('');
+                    setShowAddCompanyModal(false);
+                  }}
+                  disabled={!newCompanyName.trim()}
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#1E354D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#152638] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add Company
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 3. Featured & Hot Jobs */}
+      <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-serif text-lg font-bold text-[#151515]">Featured &amp; Hot Jobs</h2>
+          <button
+            type="button"
+            onClick={() => {
+              setNewJobTitle('');
+              setNewJobCompany('');
+              setNewJobLocation('');
+              setNewJobBadge('Hot Job');
+              setShowAddJobModal(true);
+            }}
+            className="inline-flex items-center gap-1 rounded-xl bg-[#FFF4DC] px-3 py-1.5 text-xs font-semibold text-[#152638] hover:bg-[#d1eedf]"
+          >
+            <Plus className="h-3.5 w-3.5" /> Add Job
+          </button>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="block text-[11px] font-semibold text-[#5C6460]">Badge</label>
             <input type="text" value={form.featuredJobsBadge} onChange={(e) => updateField('featuredJobsBadge', e.target.value)} className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-1.5 text-sm" />
@@ -398,8 +577,56 @@ export function BannersView() {
             <input type="text" value={form.featuredJobsTitle} onChange={(e) => updateField('featuredJobsTitle', e.target.value)} className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-1.5 text-sm" />
           </div>
         </div>
-        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-3">
-          <h3 className="font-serif text-base font-bold text-[#151515]">Browse Job Categories</h3>
+        {form.featuredJobsItems.length > 0 && (
+          <div className="grid gap-3 border-t border-[#E2E6E3] pt-3 sm:grid-cols-2">
+            {form.featuredJobsItems.map((job, idx) => (
+              <div key={idx} className="flex items-center justify-between gap-2.5 rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-3">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-semibold text-[#151515]">{job.title}</p>
+                  <p className="truncate text-[11px] text-[#5C6460]">
+                    {[job.company, job.location].filter(Boolean).join(' • ') || '—'}
+                  </p>
+                </div>
+                {job.badge && (
+                  <span className="shrink-0 rounded-full bg-[#FFF4DC] px-2 py-0.5 text-[10px] font-semibold text-[#152638]">
+                    {job.badge}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm((prev) => ({
+                      ...prev,
+                      featuredJobsItems: prev.featuredJobsItems.filter((_, i) => i !== idx),
+                    }))
+                  }
+                  className="rounded-lg p-1.5 text-red-600 hover:bg-red-50"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 3b. Browse Job Categories */}
+      <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-serif text-lg font-bold text-[#151515]">Browse Job Categories</h2>
+          <button
+            type="button"
+            onClick={() => {
+              setNewCategoryName('');
+              setNewCategoryCount('');
+              setShowAddCategoryModal(true);
+            }}
+            className="inline-flex items-center gap-1 rounded-xl bg-[#FFF4DC] px-3 py-1.5 text-xs font-semibold text-[#152638] hover:bg-[#d1eedf]"
+          >
+            <Plus className="h-3.5 w-3.5" /> Add Category
+          </button>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="block text-[11px] font-semibold text-[#5C6460]">Badge</label>
             <input type="text" value={form.categoriesBadge} onChange={(e) => updateField('categoriesBadge', e.target.value)} className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-1.5 text-sm" />
@@ -409,7 +636,215 @@ export function BannersView() {
             <input type="text" value={form.categoriesTitle} onChange={(e) => updateField('categoriesTitle', e.target.value)} className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-1.5 text-sm" />
           </div>
         </div>
+        {form.categoriesItems.length > 0 && (
+          <div className="grid gap-3 border-t border-[#E2E6E3] pt-3 sm:grid-cols-2">
+            {form.categoriesItems.map((cat, idx) => (
+              <div key={idx} className="flex items-center justify-between gap-2.5 rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-3">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-semibold text-[#151515]">{cat.name}</p>
+                  {cat.count && <p className="text-[11px] text-[#5C6460]">{cat.count}</p>}
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm((prev) => ({
+                      ...prev,
+                      categoriesItems: prev.categoriesItems.filter((_, i) => i !== idx),
+                    }))
+                  }
+                  className="rounded-lg p-1.5 text-red-600 hover:bg-red-50"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
+
+      {showAddJobModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+          onClick={() => setShowAddJobModal(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-[#E2E6E3] bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#E2E6E3] pb-3">
+              <h3 className="font-serif text-lg font-bold text-[#151515]">Add Featured Job</h3>
+              <button
+                type="button"
+                onClick={() => setShowAddJobModal(false)}
+                className="rounded-lg p-1 text-[#5C6460] hover:bg-[#F7F8F6]"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#151515]">
+                  Job Title <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  autoFocus
+                  value={newJobTitle}
+                  onChange={(e) => setNewJobTitle(e.target.value)}
+                  placeholder="e.g. Senior React Developer"
+                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm focus:border-[#1E354D] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#151515]">Company</label>
+                <input
+                  type="text"
+                  value={newJobCompany}
+                  onChange={(e) => setNewJobCompany(e.target.value)}
+                  placeholder="e.g. TCS"
+                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm focus:border-[#1E354D] focus:outline-none"
+                />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-[#151515]">Location</label>
+                  <input
+                    type="text"
+                    value={newJobLocation}
+                    onChange={(e) => setNewJobLocation(e.target.value)}
+                    placeholder="e.g. Bengaluru"
+                    className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm focus:border-[#1E354D] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#151515]">Badge</label>
+                  <input
+                    type="text"
+                    value={newJobBadge}
+                    onChange={(e) => setNewJobBadge(e.target.value)}
+                    placeholder="e.g. Hot Job"
+                    className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm focus:border-[#1E354D] focus:outline-none"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddJobModal(false)}
+                  className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-xs font-semibold text-[#5C6460] hover:bg-[#F7F8F6]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={!newJobTitle.trim()}
+                  onClick={() => {
+                    const trimmed = newJobTitle.trim();
+                    if (!trimmed) return;
+                    setForm((prev) => ({
+                      ...prev,
+                      featuredJobsItems: [
+                        ...(prev.featuredJobsItems || []),
+                        {
+                          title: trimmed,
+                          company: newJobCompany.trim(),
+                          location: newJobLocation.trim(),
+                          badge: newJobBadge.trim() || undefined,
+                        },
+                      ],
+                    }));
+                    setShowAddJobModal(false);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#1E354D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#152638] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add Job
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showAddCategoryModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+          onClick={() => setShowAddCategoryModal(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-[#E2E6E3] bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#E2E6E3] pb-3">
+              <h3 className="font-serif text-lg font-bold text-[#151515]">Add Job Category</h3>
+              <button
+                type="button"
+                onClick={() => setShowAddCategoryModal(false)}
+                className="rounded-lg p-1 text-[#5C6460] hover:bg-[#F7F8F6]"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#151515]">
+                  Category Name <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  autoFocus
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  placeholder="e.g. IT & Software"
+                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm focus:border-[#1E354D] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#151515]">Openings Label (optional)</label>
+                <input
+                  type="text"
+                  value={newCategoryCount}
+                  onChange={(e) => setNewCategoryCount(e.target.value)}
+                  placeholder="e.g. 120+ Jobs"
+                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm focus:border-[#1E354D] focus:outline-none"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddCategoryModal(false)}
+                  className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-xs font-semibold text-[#5C6460] hover:bg-[#F7F8F6]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={!newCategoryName.trim()}
+                  onClick={() => {
+                    const trimmed = newCategoryName.trim();
+                    if (!trimmed) return;
+                    setForm((prev) => ({
+                      ...prev,
+                      categoriesItems: [
+                        ...(prev.categoriesItems || []),
+                        {
+                          name: trimmed,
+                          count: newCategoryCount.trim() || undefined,
+                        },
+                      ],
+                    }));
+                    setShowAddCategoryModal(false);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#1E354D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#152638] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add Category
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 4. Premium Plans & Offers (Badge + Title + Offer Cards directly inside) */}
       <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-4">
@@ -426,7 +861,7 @@ export function BannersView() {
                 ],
               }))
             }
-            className="inline-flex items-center gap-1 rounded-xl bg-[#FBECEE] px-3 py-1.5 text-xs font-semibold text-[#7A0C16] hover:bg-[#d1eedf]"
+            className="inline-flex items-center gap-1 rounded-xl bg-[#FFF4DC] px-3 py-1.5 text-xs font-semibold text-[#152638] hover:bg-[#d1eedf]"
           >
             <Plus className="h-3.5 w-3.5" /> Add Offer Card
           </button>
@@ -500,7 +935,7 @@ export function BannersView() {
                 ],
               }))
             }
-            className="inline-flex items-center gap-1 rounded-xl bg-[#FBECEE] px-3 py-1.5 text-xs font-semibold text-[#7A0C16] hover:bg-[#d1eedf]"
+            className="inline-flex items-center gap-1 rounded-xl bg-[#FFF4DC] px-3 py-1.5 text-xs font-semibold text-[#152638] hover:bg-[#d1eedf]"
           >
             <Plus className="h-3.5 w-3.5" /> Add Step
           </button>
@@ -519,7 +954,7 @@ export function BannersView() {
           {form.howItWorksSteps.map((step, idx) => (
             <div key={idx} className="space-y-2 rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-3">
               <div className="flex items-center justify-between">
-                <input type="text" value={step.number} onChange={(e) => setForm((prev) => ({ ...prev, howItWorksSteps: prev.howItWorksSteps.map((s, i) => (i === idx ? { ...s, number: e.target.value } : s)) }))} className="w-16 rounded-lg border border-[#E2E6E3] bg-white px-2.5 py-1 text-xs font-bold text-[#A6101E]" />
+                <input type="text" value={step.number} onChange={(e) => setForm((prev) => ({ ...prev, howItWorksSteps: prev.howItWorksSteps.map((s, i) => (i === idx ? { ...s, number: e.target.value } : s)) }))} className="w-16 rounded-lg border border-[#E2E6E3] bg-white px-2.5 py-1 text-xs font-bold text-[#1E354D]" />
                 <button
                   type="button"
                   onClick={() =>
@@ -553,7 +988,7 @@ export function BannersView() {
                 whyChooseItems: [...(prev.whyChooseItems || []), { title: '', description: '' }],
               }))
             }
-            className="inline-flex items-center gap-1 rounded-xl bg-[#FBECEE] px-3 py-1.5 text-xs font-semibold text-[#7A0C16] hover:bg-[#d1eedf]"
+            className="inline-flex items-center gap-1 rounded-xl bg-[#FFF4DC] px-3 py-1.5 text-xs font-semibold text-[#152638] hover:bg-[#d1eedf]"
           >
             <Plus className="h-3.5 w-3.5" /> Add Benefit
           </button>

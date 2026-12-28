@@ -732,6 +732,43 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
     }
   };
 
+  const [editingHrUser, setEditingHrUser] = useState<any>(null);
+  const [editHrForm, setEditHrForm] = useState({ fullName: '', role: 'employer_hr', branchId: '' });
+
+  const openEditHr = (u: any) => {
+    const currentBranchId =
+      u.assignedBranchIds?.[0]?._id ||
+      u.assignedBranchIds?.[0] ||
+      u.branchId?._id ||
+      u.branchId ||
+      '';
+    setEditHrForm({
+      fullName: u.fullName || '',
+      role: u.role === 'recruitment_manager' ? 'recruitment_manager' : 'employer_hr',
+      branchId: typeof currentBranchId === 'string' ? currentBranchId : '',
+    });
+    setEditingHrUser(u);
+  };
+
+  const handleUpdateHr = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingHrUser) return;
+    setError('');
+    setFeedback('');
+    try {
+      await employerApi.patch(`/companies/hr-accounts/${editingHrUser._id}`, {
+        fullName: editHrForm.fullName.trim(),
+        role: editHrForm.role,
+        branchId: editHrForm.branchId || null,
+      });
+      setFeedback(`Updated ${editHrForm.fullName.trim() || editingHrUser.email}.`);
+      setEditingHrUser(null);
+      load();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to update HR user.');
+    }
+  };
+
   const toggleStatus = async (u: any) => {
     try {
       await employerApi.patch(`/companies/hr-accounts/${u._id}/status`, { isActive: !u.isActive });
@@ -1068,15 +1105,98 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
                 </td>
                 <td className="px-3 py-2 text-xs">{u.isActive ? 'Active' : 'Inactive'}</td>
                 <td className="px-3 py-2 text-xs">
-                  <button onClick={() => toggleStatus(u)} className="rounded-lg border border-[#E2E6E3] px-3 py-1">
-                    {u.isActive ? 'Deactivate' : 'Activate'}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openEditHr(u)}
+                      className="rounded-lg border border-[#E2E6E3] px-3 py-1 hover:bg-[#F7F8F6]"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleStatus(u)}
+                      className="rounded-lg border border-[#E2E6E3] px-3 py-1 hover:bg-[#F7F8F6]"
+                    >
+                      {u.isActive ? 'Deactivate' : 'Activate'}
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      {editingHrUser && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+          onClick={() => setEditingHrUser(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-[#E2E6E3] bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="font-serif text-lg font-bold text-[#151515]">Edit HR User</h3>
+            <p className="mt-0.5 text-xs text-[#5C6460]">{editingHrUser.email}</p>
+            <form onSubmit={handleUpdateHr} className="mt-4 space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#151515]">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={editHrForm.fullName}
+                  onChange={(e) => setEditHrForm({ ...editHrForm, fullName: e.target.value })}
+                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm"
+                />
+              </div>
+              {isCompanyOwner && (
+                <div>
+                  <label className="block text-xs font-semibold text-[#151515]">Role</label>
+                  <select
+                    value={editHrForm.role}
+                    onChange={(e) => setEditHrForm({ ...editHrForm, role: e.target.value })}
+                    className="mt-1 w-full rounded-xl border border-[#E2E6E3] bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="employer_hr">HR Employee</option>
+                    <option value="recruitment_manager">Branch HR Manager</option>
+                  </select>
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-semibold text-[#151515]">Assigned Branch</label>
+                <select
+                  value={editHrForm.branchId}
+                  onChange={(e) => setEditHrForm({ ...editHrForm, branchId: e.target.value })}
+                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] bg-white px-3 py-2 text-sm"
+                >
+                  <option value="">Unassigned</option>
+                  {branches.map((b) => (
+                    <option key={b._id} value={b._id}>
+                      {b.name} ({b.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingHrUser(null)}
+                  className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-xs font-semibold text-[#5C6460]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-[#2C4364] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1F3048]"
+                >
+                  Save Changes
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

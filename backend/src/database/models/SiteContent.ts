@@ -15,6 +15,7 @@ export interface ISiteContent extends Document {
   topCompanies?: Array<{ name: string; logo: string }>;
   featuredJobsTitle?: string;
   featuredJobsBadge?: string;
+  featuredJobsItems?: Array<{ title: string; company: string; location: string; badge?: string }>;
   nextOpportunityTitle?: string;
   nextOpportunitySubtitle?: string;
   plansTitle?: string;
@@ -31,6 +32,7 @@ export interface ISiteContent extends Document {
   howItWorksSteps?: Array<{ number: string; title: string; description: string }>;
   categoriesTitle?: string;
   categoriesBadge?: string;
+  categoriesItems?: Array<{ name: string; count?: string }>;
   whyChooseTitle?: string;
   whyChooseBadge?: string;
   whyChooseItems?: Array<{ title: string; description: string }>;
@@ -61,6 +63,14 @@ const SiteContentSchema = new Schema<ISiteContent>(
     topCompanies: [{ name: { type: String }, logo: { type: String } }],
     featuredJobsTitle: { type: String },
     featuredJobsBadge: { type: String },
+    featuredJobsItems: [
+      {
+        title: { type: String },
+        company: { type: String },
+        location: { type: String },
+        badge: { type: String },
+      },
+    ],
     nextOpportunityTitle: { type: String },
     nextOpportunitySubtitle: { type: String },
     plansTitle: { type: String },
@@ -85,6 +95,12 @@ const SiteContentSchema = new Schema<ISiteContent>(
     ],
     categoriesTitle: { type: String },
     categoriesBadge: { type: String },
+    categoriesItems: [
+      {
+        name: { type: String },
+        count: { type: String },
+      },
+    ],
     whyChooseTitle: { type: String },
     whyChooseBadge: { type: String },
     whyChooseItems: [

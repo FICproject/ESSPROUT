@@ -28,6 +28,8 @@ import {
   Layers,
   Eye,
   EyeOff,
+  Menu,
+  X,
 } from 'lucide-react';
 import {
   API_URL,
@@ -668,6 +670,7 @@ function DashboardLayout({
   children: React.ReactNode;
 }) {
   const location = useLocation();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navItems = getNavItems(user);
   const isEmployer = isEmployerRole(user.role);
 
@@ -727,18 +730,102 @@ function DashboardLayout({
         </div>
       </aside>
 
-      <div className="flex flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-[#E2E6E3] bg-white px-6 py-4">
-          <div>
-            <span className="rounded-full bg-[#EAEFF5] px-2.5 py-1 text-[11px] font-semibold text-[#2C4364]">
-              {formatRoleLabel(user.role)}
-            </span>
-            <span className="ml-3 text-xs text-[#5C6460]">{user.email}</span>
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 flex md:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" />
+          <aside
+            className="relative z-10 flex h-full w-64 flex-col justify-between overflow-y-auto bg-[#2C4364] p-5 text-white shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <div className="flex items-center justify-between px-2">
+                <div className="flex items-center gap-2.5">
+                  <img
+                    src="/essprout-logo.jpg"
+                    alt="Essprout Logo"
+                    className="h-9 w-9 shrink-0 rounded-lg bg-white object-contain p-0.5"
+                  />
+                  <span className="font-serif text-lg font-bold text-[#CBB89D]">Essprout</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-lg p-1 text-white/80 hover:bg-white/10"
+                  aria-label="Close menu"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <nav className="mt-6 space-y-1">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const active = location.pathname === item.href;
+                  return (
+                    <Link
+                      key={item.name}
+                      to={item.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${active
+                        ? 'bg-[#CBB89D] text-[#2C4364]'
+                        : 'text-white/80 hover:bg-[#CBB89D]/15 hover:text-[#CBB89D]'
+                        }`}
+                    >
+                      <Icon className="h-4 w-4" />
+                      {item.name}
+                    </Link>
+                  );
+                })}
+              </nav>
+            </div>
+            <div className="mt-6 border-t border-[#CBB89D]/25 pt-4">
+              <div className="flex items-center gap-2.5 px-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#CBB89D]/25 text-xs font-bold text-[#CBB89D]">
+                  {user.role === 'company_owner' ? 'CO' : isEmployer ? 'HR' : 'ES'}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-semibold text-white">
+                    {formatRoleLabel(user.role)}
+                  </p>
+                  <p className="truncate text-[11px] text-white/60">{user.email}</p>
+                </div>
+              </div>
+              <button
+                onClick={onLogout}
+                className="mt-3 flex w-full items-center gap-2.5 rounded-lg border border-[#CBB89D]/30 px-3 py-2 text-xs font-medium text-white/85 hover:bg-[#CBB89D]/15 hover:text-[#CBB89D]"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Logout
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center justify-between gap-2 border-b border-[#E2E6E3] bg-white px-4 py-3 sm:px-6 sm:py-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E2E6E3] text-[#151515] md:hidden"
+              aria-label="Open menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="rounded-full bg-[#EAEFF5] px-2.5 py-1 text-[11px] font-semibold text-[#2C4364]">
+                {formatRoleLabel(user.role)}
+              </span>
+              <span className="hidden truncate text-xs text-[#5C6460] sm:inline">{user.email}</span>
+            </div>
           </div>
           <div className="flex items-center gap-3">
             <button
               onClick={onLogout}
-              className="rounded-lg border border-[#E2E6E3] px-3 py-2 text-xs font-medium text-[#151515] md:hidden"
+              className="rounded-lg border border-[#E2E6E3] px-3 py-1.5 text-xs font-medium text-[#151515] md:hidden"
             >
               Logout
             </button>
@@ -1123,6 +1210,7 @@ function App() {
               >
                 <JobPostingsView
                   canApprove={user.role === 'recruitment_manager'}
+                  isCompanyOwner={user.role === 'company_owner'}
                 />
               </RoleGuard>
             }
@@ -1137,7 +1225,11 @@ function App() {
                 }
                 fallback={defaultRoute}
               >
-                <JobPostingsView canApprove approvalsOnly />
+                <JobPostingsView
+                  canApprove
+                  approvalsOnly
+                  isCompanyOwner={user.role === 'company_owner'}
+                />
               </RoleGuard>
             }
           />

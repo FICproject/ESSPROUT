@@ -103,6 +103,17 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
     }
   };
 
+  const handleDeletePackage = async (pkg: any) => {
+    if (!window.confirm(`Delete "${pkg.name}" package? This action cannot be undone.`)) return;
+    try {
+      await adminApi.delete(`/admin/hot-packages/${pkg._id}`);
+      setFeedback(`Deleted ${pkg.name}.`);
+      loadPackages();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to delete package.');
+    }
+  };
+
   const loadJobs = () => {
     setLoading(true);
     setError('');
@@ -167,7 +178,7 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
           <button
             type="button"
             onClick={() => setSelectedDetail(null)}
-            className="rounded-xl border border-[#E2E6E3] bg-white px-4 py-2 text-xs font-semibold text-[#A6101E] hover:border-[#A6101E]"
+            className="rounded-xl border border-[#E2E6E3] bg-white px-4 py-2 text-xs font-semibold text-[#1E354D] hover:border-[#1E354D]"
           >
             ← Back to Jobs
           </button>
@@ -185,7 +196,7 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
               <button
                 type="button"
                 onClick={() => handleDecision(job._id, 'approve')}
-                className="rounded-xl bg-[#A6101E] px-3 py-1.5 text-xs font-semibold text-white"
+                className="rounded-xl bg-[#1E354D] px-3 py-1.5 text-xs font-semibold text-white"
               >
                 Resume Job
               </button>
@@ -205,7 +216,7 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="rounded-2xl border border-[#E2E6E3] bg-white p-6">
             <div className="flex items-start gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] text-base font-bold text-[#A6101E]">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] text-base font-bold text-[#1E354D]">
                 {company.logoUrl ? (
                   <img src={company.logoUrl} alt={company.name} className="h-full w-full object-contain p-1" />
                 ) : (
@@ -255,7 +266,7 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
           </div>
           <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
             <p className="text-xs text-[#5C6460]">Shortlisted Candidates</p>
-            <p className="mt-1 font-sans text-2xl font-bold lining-nums tabular-nums text-[#A6101E]">{stats.shortlisted}</p>
+            <p className="mt-1 font-sans text-2xl font-bold lining-nums tabular-nums text-[#1E354D]">{stats.shortlisted}</p>
           </div>
           <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
             <p className="text-xs text-[#5C6460]">Selected Candidates</p>
@@ -276,7 +287,7 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
               <select
                 value={appFilter}
                 onChange={(e) => setAppFilter(e.target.value)}
-                className="rounded-xl border border-[#E2E6E3] px-3 py-1.5 text-xs focus:border-[#A6101E] focus:outline-none"
+                className="rounded-xl border border-[#E2E6E3] px-3 py-1.5 text-xs focus:border-[#1E354D] focus:outline-none"
               >
                 <option value="all">All Candidates</option>
                 <option value="applied">Applied</option>
@@ -310,7 +321,7 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
                   link.click();
                   URL.revokeObjectURL(url);
                 }}
-                className="rounded-xl bg-[#A6101E] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#7A0C16]"
+                className="rounded-xl bg-[#1E354D] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#152638]"
               >
                 Export CSV
               </button>
@@ -370,7 +381,7 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
         </div>
       )}
       {feedback && (
-        <div className="rounded-xl border border-[#A6101E]/30 bg-[#FBECEE] px-4 py-3 text-xs text-[#7A0C16]">
+        <div className="rounded-xl border border-[#1E354D]/30 bg-[#FFF4DC] px-4 py-3 text-xs text-[#152638]">
           {feedback}
         </div>
       )}
@@ -382,7 +393,7 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
             <input required placeholder="Package Name (e.g. 7-Day Boost)" value={pkgForm.name} onChange={(e) => setPkgForm({ ...pkgForm, name: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
             <input required type="number" min={1} placeholder="Duration (Days)" value={pkgForm.durationDays} onChange={(e) => setPkgForm({ ...pkgForm, durationDays: Number(e.target.value) })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
             <input required type="number" min={1} placeholder="Price (INR)" value={pkgForm.priceINR} onChange={(e) => setPkgForm({ ...pkgForm, priceINR: Number(e.target.value) })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-            <button type="submit" className="rounded-xl bg-[#A6101E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#7A0C16]">+ Add Package</button>
+            <button type="submit" className="rounded-xl bg-[#1E354D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#152638]">+ Add Package</button>
           </form>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -406,6 +417,9 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
                       <button type="button" onClick={() => handleEditPackage(p)} className="rounded-lg border border-[#E2E6E3] px-2.5 py-1">Edit</button>
                       <button type="button" onClick={() => handleTogglePackage(p)} className="rounded-lg border border-[#E2E6E3] px-2.5 py-1">
                         {p.isActive ? 'Deactivate' : 'Activate'}
+                      </button>
+                      <button type="button" onClick={() => handleDeletePackage(p)} className="rounded-lg border border-red-200 px-2.5 py-1 text-red-600 hover:bg-red-50">
+                        Delete
                       </button>
                     </td>
                   </tr>
@@ -439,7 +453,7 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
           </select>
           <button
             onClick={loadJobs}
-            className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-sm font-medium hover:border-[#A6101E]"
+            className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-sm font-medium hover:border-[#1E354D]"
           >
             Search
           </button>
@@ -493,7 +507,7 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
                       {j.classification !== 'hot' && (
                         <button
                           onClick={() => handleDecision(j._id, 'approve')}
-                          className="rounded-lg border border-[#A6101E] px-2.5 py-1 text-[#A6101E]"
+                          className="rounded-lg border border-[#1E354D] px-2.5 py-1 text-[#1E354D]"
                         >
                           Approve/Publish
                         </button>

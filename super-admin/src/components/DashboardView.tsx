@@ -167,7 +167,7 @@ export function DashboardView() {
               <div className="mt-4 space-y-2.5 text-xs">
                 <div className="flex justify-between border-b border-[#E2E6E3] pb-1.5">
                   <span className="text-[#5C6460]">Monthly Revenue</span>
-                  <span className="font-semibold text-[#7A0C16]">
+                  <span className="font-semibold text-[#152638]">
                     {formatINR(stats?.monthlyRevenueINR ?? 0)}
                   </span>
                 </div>

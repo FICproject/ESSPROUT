@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Link, useLocation, Navigate } from 'react-router-dom';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Menu, X } from 'lucide-react';
 import { PERMISSIONS, isAdminRole, type Permission } from '@essprout/permissions';
 import type { AuthUser } from '@essprout/types';
 import {
@@ -119,11 +119,11 @@ function AdminLogin({ onLogin }: { onLogin: (user: AuthUser) => void }) {
         className="w-full max-w-md rounded-3xl border border-[#E2E6E3] bg-white p-8 shadow-sm"
       >
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#A6101E] text-sm font-bold text-white">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1E354D] text-sm font-bold text-white">
             E
           </span>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#A6101E]">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#1E354D]">
               ESSPROUT Super Admin
             </p>
             <h1 className="font-serif text-xl font-bold">
@@ -141,7 +141,7 @@ function AdminLogin({ onLogin }: { onLogin: (user: AuthUser) => void }) {
           </div>
         )}
         {info && (
-          <div className="mt-4 rounded-xl border border-[#A6101E]/30 bg-[#FBECEE] px-3.5 py-2.5 text-xs text-[#7A0C16]">
+          <div className="mt-4 rounded-xl border border-[#1E354D]/30 bg-[#FFF4DC] px-3.5 py-2.5 text-xs text-[#152638]">
             {info}
           </div>
         )}
@@ -153,7 +153,7 @@ function AdminLogin({ onLogin }: { onLogin: (user: AuthUser) => void }) {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm focus:border-[#A6101E] focus:outline-none"
+              className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm focus:border-[#1E354D] focus:outline-none"
             />
           </div>
           {mode === 'login' && (
@@ -166,7 +166,7 @@ function AdminLogin({ onLogin }: { onLogin: (user: AuthUser) => void }) {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 pr-10 text-sm focus:border-[#A6101E] focus:outline-none"
+                  className="w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 pr-10 text-sm focus:border-[#1E354D] focus:outline-none"
                 />
                 <button
                   type="button"
@@ -189,7 +189,7 @@ function AdminLogin({ onLogin }: { onLogin: (user: AuthUser) => void }) {
                   maxLength={6}
                   value={otp}
                   onChange={(e) => setOtp(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm focus:border-[#A6101E] focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 text-sm focus:border-[#1E354D] focus:outline-none"
                 />
               </div>
               <div>
@@ -201,7 +201,7 @@ function AdminLogin({ onLogin }: { onLogin: (user: AuthUser) => void }) {
                     minLength={8}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 pr-10 text-sm focus:border-[#A6101E] focus:outline-none"
+                    className="w-full rounded-xl border border-[#E2E6E3] px-3.5 py-2.5 pr-10 text-sm focus:border-[#1E354D] focus:outline-none"
                   />
                   <button
                     type="button"
@@ -218,7 +218,7 @@ function AdminLogin({ onLogin }: { onLogin: (user: AuthUser) => void }) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-xl bg-[#A6101E] px-4 py-3 text-sm font-semibold text-white hover:bg-[#7A0C16] disabled:opacity-50"
+            className="w-full rounded-xl bg-[#1E354D] px-4 py-3 text-sm font-semibold text-white hover:bg-[#152638] disabled:opacity-50"
           >
             {loading
               ? 'Please wait...'
@@ -235,7 +235,7 @@ function AdminLogin({ onLogin }: { onLogin: (user: AuthUser) => void }) {
                 setMode(mode === 'login' ? 'forgot' : 'login');
                 setError('');
               }}
-              className="text-xs font-semibold text-[#A6101E] hover:underline"
+              className="text-xs font-semibold text-[#1E354D] hover:underline"
             >
               {mode === 'login' ? 'Forgot password?' : 'Back to Admin Sign In'}
             </button>
@@ -256,11 +256,12 @@ function AdminLayout({
   children: React.ReactNode;
 }) {
   const location = useLocation();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const visibleItems = SIDEBAR_MODULES.filter((item) => hasPerm(user, item.permission));
 
   return (
     <div className="flex min-h-screen bg-[#F7F8F6] text-[#151515]">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col justify-between overflow-y-auto bg-[#A6101E] p-5 text-[#F6E8DA] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col justify-between overflow-y-auto bg-[#1E354D] p-5 text-[#F6E8DA] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex">
         <div>
           <Link to="/" className="flex items-center gap-2.5 px-2 text-lg font-bold text-[#F6E8DA]">
             <img
@@ -279,7 +280,7 @@ function AdminLayout({
                   to={item.path}
                   className={`block rounded-lg px-3 py-2 text-sm font-medium transition ${
                     active
-                      ? 'bg-[#EED8C3] text-[#7A0C16]'
+                      ? 'bg-[#EED8C3] text-[#152638]'
                       : 'text-[#F6E8DA]/90 hover:bg-[#EED8C3]/15 hover:text-[#F6E8DA]'
                   }`}
                 >
@@ -309,7 +310,102 @@ function AdminLayout({
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1 p-6 md:p-8">{children}</main>
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 flex md:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" />
+          <aside
+            className="relative z-10 flex h-full w-64 flex-col justify-between overflow-y-auto bg-[#1E354D] p-5 text-[#F6E8DA] shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <div className="flex items-center justify-between px-2">
+                <Link
+                  to="/"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2 text-base font-bold text-[#F6E8DA]"
+                >
+                  <img
+                    src="/essprout-logo.jpg"
+                    alt="Essprout Admin Logo"
+                    className="h-8 w-8 shrink-0 rounded-lg bg-white object-contain p-0.5"
+                  />
+                  Essprout Admin
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-lg p-1 text-[#F6E8DA]/80 hover:bg-white/10"
+                  aria-label="Close menu"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <nav className="mt-6 space-y-1">
+                {visibleItems.map((item) => {
+                  const active = location.pathname === item.path;
+                  return (
+                    <Link
+                      key={item.id}
+                      to={item.path}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={`block rounded-lg px-3 py-2 text-sm font-medium transition ${
+                        active
+                          ? 'bg-[#EED8C3] text-[#152638]'
+                          : 'text-[#F6E8DA]/90 hover:bg-[#EED8C3]/15 hover:text-[#F6E8DA]'
+                      }`}
+                    >
+                      {item.name}
+                    </Link>
+                  );
+                })}
+              </nav>
+            </div>
+            <div className="mt-6 border-t border-[#EED8C3]/25 pt-4">
+              <div className="flex items-center gap-2.5 px-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#EED8C3]/25 text-xs font-bold text-[#F6E8DA]">
+                  {user.role === 'super_admin' ? 'SA' : 'AD'}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-semibold text-[#F6E8DA]">{user.fullName}</p>
+                  <p className="truncate text-[11px] text-[#F6E8DA]/70">{user.email}</p>
+                </div>
+              </div>
+              <button
+                onClick={onLogout}
+                className="mt-3 w-full rounded-lg border border-[#EED8C3]/30 px-3 py-2 text-left text-xs font-medium text-[#F6E8DA]/90 hover:bg-[#EED8C3]/15 hover:text-[#F6E8DA]"
+              >
+                Logout
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-40 flex items-center justify-between border-b border-[#E2E6E3] bg-white px-4 py-3 md:hidden">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2E6E3] text-[#151515]"
+              aria-label="Open menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <span className="text-sm font-bold text-[#151515]">Essprout Admin</span>
+          </div>
+          <button
+            onClick={onLogout}
+            className="rounded-lg border border-[#E2E6E3] px-3 py-1.5 text-xs font-medium text-[#151515]"
+          >
+            Logout
+          </button>
+        </header>
+        <main className="min-w-0 flex-1 p-4 sm:p-6 md:p-8">{children}</main>
+      </div>
     </div>
   );
 }
