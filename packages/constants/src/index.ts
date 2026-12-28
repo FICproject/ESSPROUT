@@ -37,7 +37,30 @@ export const WORK_MODES = ['On-site', 'Remote', 'Hybrid'] as const;
 export const CANDIDATE_FREE_TRIAL_MONTHS = 3;
 
 export const INDIAN_PHONE_REGEX = /^(\+91|91|0)?[6-9]\d{9}$/;
+export const MOBILE_10_REGEX = /^[6-9]\d{9}$/;
 export const PINCODE_REGEX = /^[1-9][0-9]{5}$/;
+export const FULL_NAME_REGEX = /^[A-Za-z][A-Za-z\s.'-]{1,79}$/;
+export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+export const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).{8,64}$/;
+export const AADHAAR_REGEX = /^\d{12}$/;
+export const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+export const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+export const CIN_REGEX = /^[LU][0-9]{5}[A-Z]{2}[0-9]{4}[A-Z]{3}[0-9]{6}$/;
+export const URL_REGEX = /^https?:\/\/[^\s/$.?#].[^\s]*$/i;
+
+export const VALIDATION_MESSAGES = {
+  fullName: 'Full name must contain only alphabets and permitted spaces (2–80 characters).',
+  mobile: 'Mobile number must contain exactly 10 digits starting with 6, 7, 8, or 9.',
+  email: 'Please enter a valid email address.',
+  password:
+    'Password must be 8–64 characters and include uppercase, lowercase, a number, and a special character.',
+  aadhaar: 'Aadhaar number must contain exactly 12 numeric digits.',
+  pan: 'PAN number format is invalid (e.g. ABCDE1234F).',
+  gstin: 'GST number must follow the standard 15-character format.',
+  cin: 'CIN must contain exactly 21 characters in the standard format.',
+  pincode: 'Please enter a valid 6-digit PIN code.',
+  website: 'Please enter a valid URL starting with http:// or https://.',
+} as const;
 
 export const JOB_TRANSITIONS: Record<JobStatus, JobStatus[]> = {
   draft: ['pending_approval', 'approved', 'published', 'closed'],
