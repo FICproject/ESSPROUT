@@ -688,7 +688,7 @@ export default function LandingPage() {
               Browse Job Categories
             </h2>
           </div>
-          <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+          <div className="mt-10 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-5">
             {JOB_CATEGORIES.map((category) => {
               const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
                 'IT & Software': Code2,

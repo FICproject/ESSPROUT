@@ -1044,6 +1044,105 @@ const hotPackageSchema = z.object({
   isActive: z.boolean().default(true),
 });
 
+adminRouter.get('/branches', async (req, res, next) => {
+  try {
+    const filter: Record<string, unknown> = {};
+    if (req.query.status) {
+      filter.approvalStatus = String(req.query.status);
+    }
+    const branches = await CompanyBranchModel.find(filter)
+      .populate('companyId', 'name email industry location verificationStatus')
+      .populate('reviewedBy', 'fullName email')
+      .populate('hrManagerId', 'fullName email')
+      .sort({ createdAt: -1 })
+      .lean();
+    res.json({ success: true, message: 'Branch verification list fetched', data: branches });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/branches/:branchId/decision', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const parsed = z
+      .object({
+        action: z.enum(['approve', 'reject', 'request_resubmission']),
+        reason: z.string().optional(),
+      })
+      .parse(req.body);
+
+    if (
+      (parsed.action === 'reject' || parsed.action === 'request_resubmission') &&
+      !parsed.reason?.trim()
+    ) {
+      res.status(400).json({
+        success: false,
+        message: 'A reason/remarks message is required for rejection or resubmission request',
+      });
+      return;
+    }
+
+    const branch = await CompanyBranchModel.findById(req.params.branchId);
+    if (!branch) {
+      res.status(404).json({ success: false, message: 'Branch not found' });
+      return;
+    }
+
+    const now = new Date();
+    const statusMap = {
+      approve: 'approved',
+      reject: 'rejected',
+      request_resubmission: 'resubmission_required',
+    } as const;
+    const nextStatus = statusMap[parsed.action];
+
+    branch.approvalStatus = nextStatus;
+    branch.reviewedAt = now;
+    branch.reviewedBy = req.user!.id as unknown as typeof branch.reviewedBy;
+    if (parsed.action === 'approve') {
+      branch.approvedAt = now;
+      branch.rejectionReason = undefined;
+      branch.resubmissionNotes = undefined;
+    } else if (parsed.action === 'reject') {
+      branch.rejectedAt = now;
+      branch.rejectionReason = parsed.reason!.trim();
+    } else {
+      branch.resubmissionNotes = parsed.reason!.trim();
+    }
+
+    branch.verificationHistory.push({
+      status: nextStatus,
+      action: parsed.action.toUpperCase(),
+      actorId: req.user!.id as unknown as typeof branch.reviewedBy,
+      actorName: (req.user as { fullName?: string; email?: string })?.fullName || (req.user as { email?: string })?.email || 'Admin',
+      remarks: parsed.reason?.trim() || `Branch ${nextStatus}`,
+      timestamp: now,
+    });
+    await branch.save();
+
+    await recordAuditLog({
+      actorId: req.user!.id,
+      action: `BRANCH_${parsed.action.toUpperCase()}`,
+      targetType: 'CompanyBranch',
+      targetId: branch.id,
+      metadata: { companyId: branch.companyId.toString(), reason: parsed.reason?.trim() },
+    });
+
+    res.json({
+      success: true,
+      message:
+        parsed.action === 'approve'
+          ? 'Branch approved successfully'
+          : parsed.action === 'reject'
+            ? 'Branch rejected'
+            : 'Resubmission requested from employer',
+      data: branch,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 adminRouter.get('/hot-packages', async (_req, res, next) => {
   try {
     const packages = await HotJobPackageModel.find().sort({ priceINR: 1 }).lean();

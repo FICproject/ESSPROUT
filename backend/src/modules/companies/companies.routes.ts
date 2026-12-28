@@ -349,7 +349,17 @@ companiesRouter.get(
             JobModel.countDocuments({ branchId: b._id, status: 'published', isDeleted: false }),
             ApplicationModel.countDocuments({ branchId: b._id }),
           ]);
-          return { ...b, vacanciesCount, publishedCount, applicationsCount };
+          const maskedAadhaar = b.aadhaarNumber
+            ? `XXXX-XXXX-${String(b.aadhaarNumber).replace(/\D/g, '').slice(-4)}`
+            : undefined;
+          return {
+            ...b,
+            aadhaarNumberMasked: maskedAadhaar,
+            approvalStatus: b.approvalStatus || 'pending_approval',
+            vacanciesCount,
+            publishedCount,
+            applicationsCount,
+          };
         })
       );
 
@@ -370,29 +380,88 @@ companiesRouter.post(
         res.status(400).json({ success: false, message: 'Register your company before adding branches' });
         return;
       }
-      const parsed = companyBranchCreateSchema.parse(req.body);
+      const branchInputSchema = z.object({
+        name: z.string().min(1),
+        code: z.string().min(1),
+        location: z.string().min(1),
+        address: z.string().optional(),
+        contactNumber: z.string().optional(),
+        email: z.string().optional(),
+        state: z.string().optional(),
+        city: z.string().optional(),
+        pinCode: z.string().optional(),
+        aadhaarNumber: z.string().optional(),
+        aadhaarDocUrl: z.string().optional(),
+        panNumber: z.string().optional(),
+        panDocUrl: z.string().optional(),
+        incorporationDocUrl: z.string().optional(),
+        gstNumber: z.string().optional(),
+        cinNumber: z.string().optional(),
+        approvalStatus: z.enum(['draft', 'pending_approval']).optional(),
+      });
+      const parsed = branchInputSchema.parse(req.body);
+      const targetStatus = parsed.approvalStatus === 'draft' ? 'draft' : 'pending_approval';
+
+      if (targetStatus === 'pending_approval') {
+        const missing: string[] = [];
+        if (!parsed.aadhaarNumber?.trim()) missing.push("Owner's Aadhaar Number");
+        if (!parsed.aadhaarDocUrl?.trim()) missing.push("Owner's Aadhaar Document");
+        if (!parsed.panNumber?.trim()) missing.push('Company PAN Number');
+        if (!parsed.panDocUrl?.trim()) missing.push('Company PAN Document');
+        if (!parsed.incorporationDocUrl?.trim()) missing.push('Certificate of Incorporation');
+        if (!parsed.gstNumber?.trim()) missing.push('GST Number');
+        if (!parsed.cinNumber?.trim()) missing.push('CIN Number');
+        if (!parsed.address?.trim()) missing.push('Complete Branch Address');
+        if (missing.length > 0) {
+          res.status(400).json({
+            success: false,
+            message: `Missing required branch verification fields: ${missing.join(', ')}`,
+          });
+          return;
+        }
+      }
+
+      const now = new Date();
       const branch = await CompanyBranchModel.create({
         ...parsed,
         code: parsed.code.toUpperCase(),
+        panNumber: parsed.panNumber?.toUpperCase(),
+        gstNumber: parsed.gstNumber?.toUpperCase(),
+        cinNumber: parsed.cinNumber?.toUpperCase(),
         companyId: req.user.companyId,
+        approvalStatus: targetStatus,
+        submittedAt: targetStatus === 'pending_approval' ? now : undefined,
+        verificationHistory: [
+          {
+            status: targetStatus,
+            action: targetStatus === 'draft' ? 'SAVED_DRAFT' : 'SUBMITTED',
+            actorId: req.user.id,
+            remarks:
+              targetStatus === 'draft'
+                ? 'Branch registration saved as draft'
+                : 'Branch registration submitted for Admin verification',
+            timestamp: now,
+          },
+        ],
       });
-
-      if (parsed.hrManagerId) {
-        await UserModel.findByIdAndUpdate(parsed.hrManagerId, {
-          companyId: req.user.companyId,
-          $addToSet: { assignedBranchIds: branch._id },
-        });
-      }
 
       await recordAuditLog({
         actorId: req.user.id,
-        action: 'COMPANY_BRANCH_CREATED',
+        action:
+          targetStatus === 'draft' ? 'COMPANY_BRANCH_DRAFT_SAVED' : 'COMPANY_BRANCH_SUBMITTED',
         targetType: 'CompanyBranch',
         targetId: branch.id,
-        metadata: { companyId: req.user.companyId, code: branch.code },
+        metadata: { companyId: req.user.companyId, code: branch.code, status: targetStatus },
       });
 
-      res.status(201).json({ success: true, message: 'Branch created', data: branch });
+      res.status(201).json({
+        success: true,
+        message:
+          targetStatus === 'draft'
+            ? 'Branch saved as draft'
+            : 'Branch submitted for Admin verification',
+        data: branch,
+      });
     } catch (err) {
       next(err);
     }
@@ -410,6 +479,15 @@ companiesRouter.patch(
           name: z.string().min(1).optional(),
           code: z.string().min(1).optional(),
           location: z.string().min(1).optional(),
+          address: z.string().optional(),
+          aadhaarNumber: z.string().optional(),
+          aadhaarDocUrl: z.string().optional(),
+          panNumber: z.string().optional(),
+          panDocUrl: z.string().optional(),
+          incorporationDocUrl: z.string().optional(),
+          gstNumber: z.string().optional(),
+          cinNumber: z.string().optional(),
+          resubmit: z.boolean().optional(),
           isActive: z.boolean().optional(),
         })
         .parse(req.body);
@@ -424,9 +502,31 @@ companiesRouter.patch(
       }
 
       if (payload.name !== undefined) branch.name = payload.name.trim();
-      if (payload.code !== undefined) branch.code = payload.code.trim();
+      if (payload.code !== undefined) branch.code = payload.code.trim().toUpperCase();
       if (payload.location !== undefined) branch.location = payload.location.trim();
+      if (payload.address !== undefined) branch.address = payload.address.trim();
+      if (payload.aadhaarNumber !== undefined) branch.aadhaarNumber = payload.aadhaarNumber.trim();
+      if (payload.aadhaarDocUrl !== undefined) branch.aadhaarDocUrl = payload.aadhaarDocUrl;
+      if (payload.panNumber !== undefined) branch.panNumber = payload.panNumber.trim().toUpperCase();
+      if (payload.panDocUrl !== undefined) branch.panDocUrl = payload.panDocUrl;
+      if (payload.incorporationDocUrl !== undefined)
+        branch.incorporationDocUrl = payload.incorporationDocUrl;
+      if (payload.gstNumber !== undefined) branch.gstNumber = payload.gstNumber.trim().toUpperCase();
+      if (payload.cinNumber !== undefined) branch.cinNumber = payload.cinNumber.trim().toUpperCase();
       if (payload.isActive !== undefined) branch.isActive = payload.isActive;
+
+      if (payload.resubmit) {
+        branch.approvalStatus = 'pending_approval';
+        branch.submittedAt = new Date();
+        branch.rejectionReason = undefined;
+        branch.verificationHistory.push({
+          status: 'pending_approval',
+          action: 'RESUBMITTED',
+          actorId: req.user!.id as unknown as typeof branch.companyId,
+          remarks: 'Branch registration resubmitted for Admin verification',
+          timestamp: new Date(),
+        });
+      }
       await branch.save();
 
       res.json({ success: true, message: 'Branch updated', data: branch });
@@ -470,6 +570,14 @@ companiesRouter.patch(
       });
       if (!branch) {
         res.status(404).json({ success: false, message: 'Branch not found' });
+        return;
+      }
+
+      if (branch.approvalStatus && branch.approvalStatus !== 'approved') {
+        res.status(403).json({
+          success: false,
+          message: 'HR Manager assignment is available only after Admin approval of this branch.',
+        });
         return;
       }
 

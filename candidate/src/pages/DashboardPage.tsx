@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Menu, X } from 'lucide-react';
 import { formatDate, formatDateTimeIST, formatINR } from '@essprout/utils';
 import { candidateApi, clearSession, getStoredUser } from '../lib/api';
 import { openRazorpayCheckout } from '../lib/razorpay';
@@ -45,6 +46,7 @@ export default function DashboardPage() {
 
   const initialTab = searchParams.get('tab');
   const validTabs = ['profile', 'recommended', 'applications', 'saved', 'interviews', 'offers', 'plans', 'notifications', 'support', 'privacy'];
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [tab, setTab] = useState<'profile' | 'recommended' | 'applications' | 'saved' | 'interviews' | 'offers' | 'plans' | 'notifications' | 'support' | 'privacy'>(
     (initialTab && validTabs.includes(initialTab) ? initialTab : 'profile') as 'profile'
   );
@@ -414,7 +416,7 @@ export default function DashboardPage() {
               Welcome, {user?.fullName}. Job applications on Essprout are always 100% free.
             </p>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="ml-auto flex shrink-0 items-center gap-4">
             <div className="hidden min-w-[160px] sm:block">
               <div className="flex items-center justify-between text-xs font-medium">
                 <span className="text-[#5C6460]">Profile strength</span>
@@ -429,7 +431,7 @@ export default function DashboardPage() {
             </div>
             <Link
               to="/jobs"
-              className="rounded-lg bg-[#056B3C] px-4 py-2 text-sm font-semibold text-white hover:bg-[#079B55]"
+              className="whitespace-nowrap rounded-lg bg-[#056B3C] px-4 py-2 text-sm font-semibold text-white hover:bg-[#079B55]"
             >
               Browse Jobs
             </Link>
@@ -438,19 +440,36 @@ export default function DashboardPage() {
 
         <div className="p-6 md:p-8">
 
-        <div className="mt-4 flex flex-wrap gap-2 md:hidden">
-          {tabs.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setTab(t.key)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                tab === t.key ? 'bg-[#056B3C] text-white' : 'border border-[#E2E6E3] bg-white'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+        <div className="relative mb-4 md:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            className="flex w-full items-center justify-between rounded-xl border border-[#E2E6E3] bg-white px-4 py-2.5 text-sm font-semibold text-[#151515]"
+          >
+            <span>{tabs.find((t) => t.key === tab)?.label || 'Menu'}</span>
+            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+          {mobileMenuOpen && (
+            <div className="absolute left-0 right-0 z-30 mt-2 rounded-xl border border-[#E2E6E3] bg-white p-2 shadow-lg">
+              {tabs.map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => {
+                    setTab(t.key);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`block w-full rounded-lg px-3 py-2 text-left text-xs font-semibold transition ${
+                    tab === t.key
+                      ? 'bg-[#056B3C] text-white'
+                      : 'text-[#151515] hover:bg-[#F7F8F6]'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {saveMsg && (
@@ -470,14 +489,14 @@ export default function DashboardPage() {
             {tab === 'profile' && (
               <div className="space-y-6">
                 <div className="rounded-2xl border border-[#E2E6E3] bg-white p-6">
-                  <div className="flex items-center justify-between">
-                    <div>
+                  <div className="flex flex-wrap items-start justify-between gap-2 sm:items-center">
+                    <div className="min-w-0 flex-1">
                       <h2 className="font-serif text-lg font-bold">Quick Start with Your Resume</h2>
                       <p className="mt-0.5 text-xs text-[#5C6460]">
                         Upload a PDF or DOCX to auto-fill your headline, skills, and experience.
                       </p>
                     </div>
-                    <span className="rounded-full bg-[#E6F5ED] px-3 py-1 text-xs font-semibold text-[#056B3C]">
+                    <span className="shrink-0 whitespace-nowrap rounded-full bg-[#E6F5ED] px-3 py-1 text-xs font-semibold text-[#056B3C]">
                       {completionPct}% Complete
                     </span>
                   </div>
@@ -501,7 +520,7 @@ export default function DashboardPage() {
                       {profile?.resumes?.slice(-1).map((r) => (
                         <div
                           key={r.version}
-                          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-4 text-xs"
+                          className="flex flex-col gap-3 rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-4 text-xs sm:flex-row sm:items-center sm:justify-between"
                         >
                           <div className="min-w-0 flex-1">
                             <p className="truncate font-semibold text-[#151515]">{r.fileName}</p>
@@ -509,7 +528,7 @@ export default function DashboardPage() {
                               {formatDateTimeIST(r.uploadedAt)}
                             </p>
                           </div>
-                          <div className="flex flex-wrap gap-2">
+                          <div className="flex shrink-0 flex-wrap gap-2">
                             <button
                               type="button"
                               onClick={() => handleDownloadResume(r.version)}

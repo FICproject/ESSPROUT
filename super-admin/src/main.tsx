@@ -14,6 +14,7 @@ import {
 import { DashboardView } from './components/DashboardView';
 import { UsersView } from './components/UsersView';
 import { EmployersView } from './components/EmployersView';
+import { BranchVerificationView } from './components/BranchVerificationView';
 import { JobsView } from './components/JobsView';
 import { CandidateLeadsView } from './components/CandidateLeadsView';
 import { CandidatesManagementView } from './components/CandidatesManagementView';
@@ -40,6 +41,7 @@ interface SidebarItem {
 const SIDEBAR_MODULES: SidebarItem[] = [
   { id: 'dashboard', name: 'Dashboard', path: '/', permission: PERMISSIONS.MANAGE_PLATFORM },
   { id: 'companies', name: 'Employer Management', path: '/company-onboarding', permission: PERMISSIONS.APPROVE_COMPANIES },
+  { id: 'branch-verification', name: 'Branch Verification', path: '/branch-verification', permission: PERMISSIONS.APPROVE_COMPANIES },
   { id: 'jobs', name: 'Job Management', path: '/job-management', permission: PERMISSIONS.APPROVE_JOBS },
   { id: 'hot-jobs', name: 'Hot Jobs', path: '/hot-jobs', permission: PERMISSIONS.APPROVE_JOBS },
   { id: 'leads', name: 'Candidate Leads', path: '/leads', permission: PERMISSIONS.MANAGE_PLATFORM },
@@ -477,6 +479,14 @@ function SuperAdminApp() {
             element={
               <PermissionGuard user={user} permission={PERMISSIONS.MANAGE_PLATFORM}>
                 <UsersView />
+              </PermissionGuard>
+            }
+          />
+          <Route
+            path="/branch-verification"
+            element={
+              <PermissionGuard user={user} permission={PERMISSIONS.APPROVE_COMPANIES}>
+                <BranchVerificationView />
               </PermissionGuard>
             }
           />
