@@ -301,38 +301,7 @@ export function FinanceView() {
         </div>
       </form>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
-          <h2 className="font-serif text-lg font-bold">Employer Invoices ({invoices.length})</h2>
-          <div className="mt-3 space-y-2 text-xs">
-            {invoices.slice(0, 8).map((inv) => (
-              <div key={inv._id} className="flex items-center justify-between border-b border-[#E2E6E3] pb-1.5">
-                <span>{inv.invoiceNumber} • {formatINR(inv.totalINR)} ({inv.status})</span>
-                {inv.reconciliationStatus !== 'reconciled' && (
-                  <button onClick={() => reconcileInvoice(inv)} className="rounded border border-[#1E354D] px-2 py-0.5 text-[#1E354D]">
-                    Mark Paid &amp; Reconcile
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
-          <h2 className="font-serif text-lg font-bold">Refund Requests ({refunds.length})</h2>
-          <div className="mt-3 space-y-2 text-xs">
-            {refunds.slice(0, 8).map((r) => (
-              <div key={r._id} className="flex items-center justify-between border-b border-[#E2E6E3] pb-1.5">
-                <span>{formatINR(r.amountINR)} — {r.reason} ({r.status})</span>
-                {r.status === 'requested' && (
-                  <div className="space-x-1">
-                    <button onClick={() => decideRefund(r._id, 'approved')} className="rounded border border-[#1E354D] px-2 py-0.5 text-[#1E354D]">Approve</button>
-                    <button onClick={() => decideRefund(r._id, 'rejected')} className="rounded border border-red-300 px-2 py-0.5 text-red-700">Reject</button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
+      <div className="grid gap-6">
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
           <h2 className="font-serif text-lg font-bold">Career Services ({services.length}) &amp; Orders ({orders.length})</h2>
           <div className="mt-3 space-y-2 text-xs">
@@ -344,100 +313,6 @@ export function FinanceView() {
                     {s.isActive ? 'Deactivate' : 'Activate'}
                   </button>
                 )}
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 lg:col-span-2">
-          <h2 className="font-serif text-lg font-bold">Subscription Plans ({plans.length}) &amp; Payments ({payments.length})</h2>
-          <p className="mt-1 text-xs text-[#5C6460]">
-            Set plan pricing and features here. Active plans sync live to the public Plan Selection page.
-          </p>
-
-          <form onSubmit={savePlan} className="mt-4 grid gap-3 rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-4 sm:grid-cols-2 lg:grid-cols-5">
-            <input
-              required
-              placeholder="Code (e.g. employer_job_posting)"
-              value={planForm.code}
-              onChange={(e) => setPlanForm({ ...planForm, code: e.target.value })}
-              className="rounded-xl border border-[#E2E6E3] bg-white px-3 py-2 text-xs"
-            />
-            <input
-              required
-              placeholder="Plan Name"
-              value={planForm.name}
-              onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })}
-              className="rounded-xl border border-[#E2E6E3] bg-white px-3 py-2 text-xs"
-            />
-            <select
-              value={planForm.audience}
-              onChange={(e) => setPlanForm({ ...planForm, audience: e.target.value as 'employer' | 'candidate' })}
-              className="rounded-xl border border-[#E2E6E3] bg-white px-3 py-2 text-xs"
-            >
-              <option value="employer">Employer</option>
-              <option value="candidate">Candidate</option>
-            </select>
-            <input
-              required
-              type="number"
-              min={0}
-              placeholder="Monthly ₹"
-              value={planForm.priceMonthlyINR}
-              onChange={(e) => setPlanForm({ ...planForm, priceMonthlyINR: Number(e.target.value) })}
-              className="rounded-xl border border-[#E2E6E3] bg-white px-3 py-2 text-xs"
-            />
-            <input
-              required
-              type="number"
-              min={0}
-              placeholder="Yearly ₹"
-              value={planForm.priceYearlyINR}
-              onChange={(e) => setPlanForm({ ...planForm, priceYearlyINR: Number(e.target.value) })}
-              className="rounded-xl border border-[#E2E6E3] bg-white px-3 py-2 text-xs"
-            />
-            <textarea
-              rows={3}
-              placeholder="Plan features (one per line)"
-              value={planForm.featuresText}
-              onChange={(e) => setPlanForm({ ...planForm, featuresText: e.target.value })}
-              className="rounded-xl border border-[#E2E6E3] bg-white px-3 py-2 text-xs sm:col-span-2 lg:col-span-4"
-            />
-            <div className="flex flex-col justify-end gap-2">
-              <button type="submit" className="rounded-xl bg-[#1E354D] px-3 py-2 text-xs font-semibold text-white">
-                {editingPlanId ? 'Update Plan' : '+ Add Plan'}
-              </button>
-              {editingPlanId && (
-                <button type="button" onClick={resetPlanForm} className="rounded-xl border border-[#E2E6E3] bg-white px-3 py-1.5 text-xs">
-                  Cancel
-                </button>
-              )}
-            </div>
-          </form>
-
-          <div className="mt-4 space-y-2 text-xs">
-            {plans.map((p) => (
-              <div key={p._id} className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E6E3] pb-2">
-                <div>
-                  <span className="font-semibold text-[#151515]">{p.name}</span>{' '}
-                  <span className="text-[#5C6460]">({p.code} • {p.audience}) — {formatINR(p.priceMonthlyINR)}/mo • {formatINR(p.priceYearlyINR)}/yr</span>
-                  {Array.isArray(p.features) && p.features.length > 0 && (
-                    <p className="mt-0.5 text-[11px] text-[#5C6460]">{p.features.length} feature(s)</p>
-                  )}
-                </div>
-                <div className="flex gap-1.5">
-                  <button onClick={() => startEditPlan(p)} className="rounded border border-[#1E354D] px-2 py-0.5 text-[#1E354D]">
-                    Edit
-                  </button>
-                  <button onClick={() => togglePlan(p)} className="rounded border border-[#E2E6E3] px-2 py-0.5">
-                    {p.isActive ? 'Deactivate' : 'Activate'}
-                  </button>
-                  <button
-                    onClick={() => deletePlan(p)}
-                    className="rounded border border-red-200 px-2 py-0.5 text-red-600 hover:bg-red-50"
-                  >
-                    Delete
-                  </button>
-                </div>
               </div>
             ))}
           </div>

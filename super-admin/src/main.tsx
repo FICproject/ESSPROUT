@@ -43,7 +43,6 @@ const SIDEBAR_MODULES: SidebarItem[] = [
   { id: 'companies', name: 'Employer Management', path: '/company-onboarding', permission: PERMISSIONS.APPROVE_COMPANIES },
   { id: 'branch-verification', name: 'Branch Verification', path: '/branch-verification', permission: PERMISSIONS.APPROVE_COMPANIES },
   { id: 'jobs', name: 'Job Management', path: '/job-management', permission: PERMISSIONS.APPROVE_JOBS },
-  { id: 'hot-jobs', name: 'Hot Jobs', path: '/hot-jobs', permission: PERMISSIONS.APPROVE_JOBS },
   { id: 'leads', name: 'Candidate Leads', path: '/leads', permission: PERMISSIONS.MANAGE_PLATFORM },
   { id: 'candidates', name: 'Candidates Management', path: '/candidates', permission: PERMISSIONS.MANAGE_PLATFORM },
   { id: 'banners', name: 'Banners', path: '/banners', permission: PERMISSIONS.MANAGE_PLATFORM },
@@ -503,14 +502,6 @@ function SuperAdminApp() {
             element={
               <PermissionGuard user={user} permission={PERMISSIONS.APPROVE_JOBS}>
                 <JobsView />
-              </PermissionGuard>
-            }
-          />
-          <Route
-            path="/hot-jobs"
-            element={
-              <PermissionGuard user={user} permission={PERMISSIONS.APPROVE_JOBS}>
-                <JobsView hotOnly />
               </PermissionGuard>
             }
           />

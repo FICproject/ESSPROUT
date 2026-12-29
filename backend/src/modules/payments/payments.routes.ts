@@ -27,6 +27,7 @@ import {
 import {
   createRazorpayOrder,
   isRazorpayConfigured,
+  verifyRazorpayWebhookSignature,
 } from '../../services/razorpay.service.js';
 import {
   authenticate,
@@ -1136,3 +1137,65 @@ paymentsRouter.get(
     }
   }
 );
+
+paymentsRouter.post('/razorpay/refund-webhook', async (req: RequestWithId, res, next) => {
+  try {
+    const signature = String(req.headers['x-razorpay-signature'] || '');
+    const rawBody = JSON.stringify(req.body || {});
+    if (
+      env.PAYMENT_WEBHOOK_SECRET &&
+      env.PAYMENT_WEBHOOK_SECRET !== 'dev-webhook-secret' &&
+      !verifyRazorpayWebhookSignature(rawBody, signature, env.PAYMENT_WEBHOOK_SECRET)
+    ) {
+      res.status(400).json({ success: false, message: 'Invalid Razorpay webhook signature' });
+      return;
+    }
+
+    const event = String(req.body?.event || '');
+    const refundEntity = req.body?.payload?.refund?.entity;
+    const paymentId = refundEntity?.payment_id ? String(refundEntity.payment_id) : undefined;
+    const refundId = refundEntity?.id ? String(refundEntity.id) : undefined;
+
+    if (!paymentId || !['refund.created', 'refund.processed', 'refund.failed'].includes(event)) {
+      res.json({ success: true, message: 'Event ignored' });
+      return;
+    }
+
+    const payment = await Payment.findOne({ razorpayPaymentId: paymentId });
+    if (!payment) {
+      res.status(404).json({ success: false, message: 'Payment record not found' });
+      return;
+    }
+
+    // Idempotent state transitions
+    const now = new Date();
+    if (refundId && !payment.refundId) payment.refundId = refundId;
+    if (event === 'refund.created' && payment.refundStatus !== 'refund_processed') {
+      payment.refundStatus = 'refund_pending';
+      payment.refundInitiatedAt = payment.refundInitiatedAt || now;
+    } else if (event === 'refund.processed') {
+      payment.refundStatus = 'refund_processed';
+      payment.status = 'refunded';
+      payment.refundProcessedAt = now;
+      payment.refundFailureReason = undefined;
+    } else if (event === 'refund.failed' && payment.refundStatus !== 'refund_processed') {
+      payment.refundStatus = 'refund_failed';
+      payment.refundFailedAt = now;
+      payment.refundFailureReason =
+        refundEntity?.error_description || refundEntity?.status || 'Razorpay refund failed';
+    }
+    await payment.save();
+
+    await recordAuditLog({
+      actorId: payment.userId.toString(),
+      action: `RAZORPAY_${event.replace('.', '_').toUpperCase()}`,
+      targetType: 'Payment',
+      targetId: payment.id,
+      metadata: { refundId, paymentId, refundStatus: payment.refundStatus },
+    });
+
+    res.json({ success: true, message: `Webhook ${event} processed`, data: { refundStatus: payment.refundStatus } });
+  } catch (err) {
+    next(err);
+  }
+});

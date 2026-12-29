@@ -116,7 +116,12 @@ export default function PlanSelectionPage() {
   const handleSelectPlan = (plan: ApiPlan) => {
     localStorage.setItem('essprout_selected_plan', plan.code);
     if (isEmployer) {
-      const employerUrl = import.meta.env.VITE_EMPLOYER_URL || 'http://localhost:3001';
+      const isLocal =
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1';
+      const employerUrl =
+        import.meta.env.VITE_EMPLOYER_URL ||
+        (isLocal ? 'http://localhost:3001' : 'https://essprout-employer.vercel.app');
       window.location.href = `${employerUrl}/employer/dashboard?plan=${encodeURIComponent(plan.code)}`;
     } else {
       navigate(`/register?plan=${encodeURIComponent(plan.code)}`);
@@ -168,9 +173,9 @@ export default function PlanSelectionPage() {
             <CategoryIcon icon={icon} />
           </div>
           <h3 className="mt-4 font-serif text-2xl font-bold lining-nums tabular-nums text-[#151515]">{plan.name}</h3>
-          <p className="mt-1.5 text-xs text-[#5C6460]">
-            {plan.shortDescription || 'Admin-configured plan synced live from ESSPROUT Super Admin.'}
-          </p>
+          {plan.shortDescription && (
+            <p className="mt-1.5 text-xs text-[#5C6460]">{plan.shortDescription}</p>
+          )}
 
           <div className="mt-5 border-y border-[#E2E6E3] py-4">
             <p className="font-sans text-3xl font-bold text-[#151515]">{formatINR(totalPrice)}</p>

@@ -21,6 +21,20 @@ export interface IPayment extends Document {
   status: PaymentStatus;
   invoiceNumber: string;
   paidAt?: Date;
+  refundStatus:
+    | 'not_applicable'
+    | 'refund_pending'
+    | 'refund_initiated'
+    | 'refund_processed'
+    | 'refund_failed';
+  refundId?: string;
+  refundReference?: string;
+  refundAmountINR?: number;
+  refundReason?: string;
+  refundFailureReason?: string;
+  refundInitiatedAt?: Date;
+  refundProcessedAt?: Date;
+  refundFailedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -64,6 +78,26 @@ const paymentSchema = new Schema<IPayment>(
     },
     invoiceNumber: { type: String, required: true, unique: true },
     paidAt: { type: Date },
+    refundStatus: {
+      type: String,
+      enum: [
+        'not_applicable',
+        'refund_pending',
+        'refund_initiated',
+        'refund_processed',
+        'refund_failed',
+      ],
+      default: 'not_applicable',
+      index: true,
+    },
+    refundId: { type: String, index: true },
+    refundReference: { type: String, unique: true, sparse: true },
+    refundAmountINR: { type: Number },
+    refundReason: { type: String },
+    refundFailureReason: { type: String },
+    refundInitiatedAt: { type: Date },
+    refundProcessedAt: { type: Date },
+    refundFailedAt: { type: Date },
   },
   { timestamps: true }
 );

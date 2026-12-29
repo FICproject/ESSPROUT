@@ -238,10 +238,15 @@ adminRouter.get('/users', async (req, res, next) => {
       .lean();
 
     const userIds = users.map((u) => u._id);
-    const roleAssignments = await UserRoleModel.find({
-      userId: { $in: userIds },
-      isActive: true,
-    }).lean();
+    const [roleAssignments, candidateProfiles] = await Promise.all([
+      UserRoleModel.find({
+        userId: { $in: userIds },
+        isActive: true,
+      }).lean(),
+      CandidateProfile.find({ userId: { $in: userIds } })
+        .select('userId isPremium')
+        .lean(),
+    ]);
 
     const roleMap = new Map<string, string[]>();
     for (const ra of roleAssignments) {
@@ -251,8 +256,14 @@ adminRouter.get('/users', async (req, res, next) => {
       roleMap.set(key, arr);
     }
 
+    const premiumMap = new Map<string, boolean>();
+    for (const cp of candidateProfiles) {
+      premiumMap.set(cp.userId.toString(), Boolean(cp.isPremium));
+    }
+
     const enriched = users.map((u) => ({
       ...u,
+      planType: premiumMap.get(u._id.toString()) ? 'Paid' : 'Free',
       assignedRoles: Array.from(new Set([u.role, ...(roleMap.get(u._id.toString()) ?? [])])),
     }));
 
@@ -950,6 +961,44 @@ adminRouter.patch(
   }
 );
 
+adminRouter.get('/candidates/:id/details', async (req, res, next) => {
+  try {
+    const user = await UserModel.findOne({ _id: req.params.id, isDeleted: false })
+      .select('-passwordHash -refreshTokenHash -otpCode')
+      .lean();
+    if (!user) {
+      res.status(404).json({ success: false, message: 'Candidate not found' });
+      return;
+    }
+
+    const [profile, subscription, applications] = await Promise.all([
+      CandidateProfile.findOne({ userId: user._id }).lean(),
+      Subscription.findOne({ userId: user._id }).sort({ createdAt: -1 }).lean(),
+      ApplicationModel.find({ candidateId: user._id })
+        .populate({
+          path: 'jobId',
+          populate: { path: 'companyId', select: 'name logoUrl location' },
+        })
+        .sort({ createdAt: -1 })
+        .lean(),
+    ]);
+
+    res.json({
+      success: true,
+      message: 'Candidate details fetched',
+      data: {
+        user,
+        profile,
+        subscription,
+        planType: profile?.isPremium ? 'Paid' : 'Free',
+        applications,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 adminRouter.get('/candidates/:id/audit', async (req, res, next) => {
   try {
     const logs = await AuditLog.find({
@@ -1426,6 +1475,22 @@ adminRouter.patch('/plans/:id', async (req: AuthenticatedRequest & RequestWithId
 
 adminRouter.delete('/plans/:id', async (req: AuthenticatedRequest & RequestWithId, res, next) => {
   try {
+    const existing = await SubscriptionPlan.findById(req.params.id).lean();
+    if (!existing) {
+      res.status(404).json({ success: false, message: 'Plan not found' });
+      return;
+    }
+    const activeSubCount = await Subscription.countDocuments({
+      $or: [{ planId: existing._id }, { planCode: existing.code }],
+      status: 'active',
+    });
+    if (activeSubCount > 0) {
+      res.status(409).json({
+        success: false,
+        message: `Cannot delete "${existing.name}" because it has ${activeSubCount} active subscription(s). Deactivate it instead to preserve existing customer records.`,
+      });
+      return;
+    }
     const plan = await SubscriptionPlan.findByIdAndDelete(req.params.id);
     if (!plan) {
       res.status(404).json({ success: false, message: 'Plan not found' });

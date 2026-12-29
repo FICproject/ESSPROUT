@@ -5,7 +5,12 @@ import { formatINR } from '@essprout/utils';
 import { candidateApi, setSession } from '../lib/api';
 import { openRazorpayCheckout } from '../lib/razorpay';
 
-const EMPLOYER_PORTAL_URL = import.meta.env.VITE_EMPLOYER_URL || 'http://localhost:3001';
+const isLocalHost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+const EMPLOYER_PORTAL_URL =
+  import.meta.env.VITE_EMPLOYER_URL ||
+  (isLocalHost ? 'http://localhost:3001' : 'https://essprout-employer.vercel.app');
 
 const COMPANY_TYPES = [
   'Private Limited',

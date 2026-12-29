@@ -385,16 +385,15 @@ export function CandidateLeadsView() {
                 <th className="px-3 py-2">Skills</th>
                 <th className="px-3 py-2">Location</th>
                 <th className="px-3 py-2">Source</th>
-                <th className="px-3 py-2">Approval</th>
                 <th className="px-3 py-2">Status</th>
                 <th className="px-3 py-2">Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={8} className="px-3 py-4 text-xs text-[#5C6460]">Loading leads...</td></tr>
+                <tr><td colSpan={7} className="px-3 py-4 text-xs text-[#5C6460]">Loading leads...</td></tr>
               ) : leads.length === 0 ? (
-                <tr><td colSpan={8} className="px-3 py-4 text-xs text-[#5C6460]">No candidate leads uploaded yet.</td></tr>
+                <tr><td colSpan={7} className="px-3 py-4 text-xs text-[#5C6460]">No candidate leads uploaded yet.</td></tr>
               ) : (
                 leads.map((l) => (
                   <tr key={l._id} className="border-b border-[#E2E6E3] last:border-0">
@@ -409,31 +408,8 @@ export function CandidateLeadsView() {
                       <span className="uppercase">{l.source}</span>
                       {l.resumeName && <p className="text-[11px] text-[#5C6460] truncate max-w-[140px]" title={l.resumeName}>{l.resumeName}</p>}
                     </td>
-                    <td className="px-3 py-2 text-xs capitalize">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                          l.approvalStatus === 'approved'
-                            ? 'bg-[#FFF4DC] text-[#152638]'
-                            : l.approvalStatus === 'rejected'
-                              ? 'bg-red-50 text-red-700'
-                              : 'bg-amber-50 text-amber-800'
-                        }`}
-                      >
-                        {l.approvalStatus || 'pending'}
-                      </span>
-                    </td>
                     <td className="px-3 py-2 text-xs">{l.isActive ? 'Active' : 'Inactive'}</td>
                     <td className="px-3 py-2 text-xs space-x-1.5 whitespace-nowrap">
-                      {l.approvalStatus !== 'approved' && (
-                        <button type="button" onClick={() => handleApproval(l, 'approved')} className="rounded-lg bg-[#1E354D] px-2.5 py-1 text-white">
-                          Approve
-                        </button>
-                      )}
-                      {l.approvalStatus !== 'rejected' && (
-                        <button type="button" onClick={() => handleApproval(l, 'rejected')} className="rounded-lg border border-red-300 px-2.5 py-1 text-red-700">
-                          Reject
-                        </button>
-                      )}
                       <button type="button" onClick={() => handleToggle(l)} className="rounded-lg border border-[#E2E6E3] px-2.5 py-1">
                         {l.isActive ? 'Deactivate' : 'Activate'}
                       </button>

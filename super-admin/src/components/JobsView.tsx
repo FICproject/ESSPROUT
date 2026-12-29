@@ -15,6 +15,9 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
   const [jobs, setJobs] = useState<JobRow[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [jobTypeFilter, setJobTypeFilter] = useState<'all' | 'normal' | 'hot'>(
+    hotOnly ? 'hot' : 'all'
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
@@ -122,8 +125,8 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
     if (statusFilter) params.status = statusFilter;
     if (hotOnly) {
       params.classification = 'hot';
-    } else {
-      params.classification = 'normal';
+    } else if (jobTypeFilter !== 'all') {
+      params.classification = jobTypeFilter;
     }
 
     adminApi
@@ -135,7 +138,7 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
 
   useEffect(() => {
     loadJobs();
-  }, [statusFilter, hotOnly]);
+  }, [statusFilter, jobTypeFilter, hotOnly]);
 
   const handleDecision = async (jobId: string, action: 'approve' | 'reject' | 'pause' | 'close') => {
     const reason =
@@ -386,8 +389,7 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
         </div>
       )}
 
-      {hotOnly && (
-        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-4">
+      <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-4">
           <h2 className="font-serif text-lg font-bold text-[#151515]">Hot Job Promotion Packages</h2>
           <form onSubmit={handleCreatePackage} className="grid gap-3 sm:grid-cols-4">
             <input required placeholder="Package Name (e.g. 7-Day Boost)" value={pkgForm.name} onChange={(e) => setPkgForm({ ...pkgForm, name: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
@@ -427,8 +429,7 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
               </tbody>
             </table>
           </div>
-        </div>
-      )}
+      </div>
 
       <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
         <div className="flex flex-wrap items-center gap-3">
@@ -439,6 +440,17 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
             placeholder="Search job title..."
             className="flex-1 rounded-xl border border-[#E2E6E3] px-3.5 py-2 text-sm"
           />
+          {!hotOnly && (
+            <select
+              value={jobTypeFilter}
+              onChange={(e) => setJobTypeFilter(e.target.value as 'all' | 'normal' | 'hot')}
+              className="rounded-xl border border-[#E2E6E3] bg-white px-3.5 py-2 text-sm"
+            >
+              <option value="all">All Jobs</option>
+              <option value="normal">Normal Jobs</option>
+              <option value="hot">Hot Jobs</option>
+            </select>
+          )}
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}

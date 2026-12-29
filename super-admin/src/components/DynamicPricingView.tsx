@@ -344,7 +344,9 @@ export function DynamicPricingView() {
                 <td className="py-2.5 pr-3 text-[#5C6460]">{CATEGORY_LABELS[p.category] || p.category}</td>
                 <td className="py-2.5 pr-3">{formatINR(p.basePriceINR ?? p.priceMonthlyINR ?? 0)}</td>
                 <td className="py-2.5 pr-3">
-                  {p.gstApplicable ? `${p.gstPercent}% (${formatINR(p.gstAmountINR ?? 0)})` : '—'}
+                  {p.gstApplicable
+                    ? `${p.gstPercent ?? 0}% (${formatINR(p.gstAmountINR ?? 0)})`
+                    : '—'}
                 </td>
                 <td className="py-2.5 pr-3 font-semibold text-[#152638]">
                   {formatINR(p.totalPriceINR ?? p.priceMonthlyINR ?? 0)}
@@ -375,6 +377,28 @@ export function DynamicPricingView() {
                     </button>
                     <button onClick={() => toggleStatus(p)} className="rounded border border-[#E2E6E3] px-2 py-0.5">
                       {p.status === 'published' ? 'Deactivate' : 'Publish'}
+                    </button>
+                    <button
+                      onClick={async () => {
+                        if (
+                          !window.confirm(
+                            `Delete plan "${p.name}"? This will remove it from Admin and prevent new purchases.`
+                          )
+                        ) {
+                          return;
+                        }
+                        try {
+                          await adminApi.delete(`/admin/plans/${p._id}`);
+                          loadAll();
+                        } catch (err: any) {
+                          window.alert(
+                            err?.response?.data?.message || 'Failed to delete plan.'
+                          );
+                        }
+                      }}
+                      className="rounded border border-red-200 px-2 py-0.5 text-red-600 hover:bg-red-50"
+                    >
+                      Delete
                     </button>
                   </div>
                 </td>
