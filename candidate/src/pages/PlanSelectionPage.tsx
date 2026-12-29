@@ -78,7 +78,36 @@ export default function PlanSelectionPage() {
     candidateApi
       .get(`/payments/plans?audience=${targetAudience}`)
       .then((res) => {
-        setPlans(Array.isArray(res.data?.data) ? res.data.data : []);
+        const fetched: ApiPlan[] = Array.isArray(res.data?.data) ? res.data.data : [];
+        if (!isEmployer) {
+          const hasFreePlan = fetched.some(
+            (p) => Number(p.totalPriceINR ?? p.basePriceINR ?? p.priceMonthlyINR ?? 0) === 0
+          );
+          if (!hasFreePlan) {
+            fetched.unshift({
+              code: 'candidate_free',
+              name: 'Free Plan',
+              audience: 'candidate',
+              category: 'candidate',
+              shortDescription: 'Everything you need to discover and apply for verified jobs.',
+              basePriceINR: 0,
+              gstApplicable: false,
+              gstPercent: 0,
+              gstAmountINR: 0,
+              totalPriceINR: 0,
+              priceMonthlyINR: 0,
+              validityDays: 0,
+              features: [
+                'Unlimited job search & browsing',
+                '100% free job applications',
+                'Candidate profile & resume upload',
+                'Real-time application status tracking',
+                'Basic job alerts & notifications',
+              ],
+            });
+          }
+        }
+        setPlans(fetched);
       })
       .catch(() => setPlans([]))
       .finally(() => setLoading(false));

@@ -51,7 +51,7 @@ export function HotJobsModal({
           to { opacity: 1; transform: translateY(0) scale(1); }
         }
       `}</style>
-      <div className="relative w-full max-w-3xl rounded-3xl border border-[#E2E6E3] bg-white p-6 shadow-[0_24px_70px_rgba(15,38,42,0.22)] sm:p-8 animate-[slideUp_0.3s_ease-out]">
+      <div className="relative max-h-[90svh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[#E2E6E3] bg-white p-4 shadow-[0_24px_70px_rgba(15,38,42,0.22)] sm:rounded-3xl sm:p-8 animate-[slideUp_0.3s_ease-out]">
         <button
           type="button"
           onClick={onCancel}
