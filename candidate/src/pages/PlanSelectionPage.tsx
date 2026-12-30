@@ -89,7 +89,6 @@ export default function PlanSelectionPage() {
               name: 'Free Plan',
               audience: 'candidate',
               category: 'candidate',
-              shortDescription: 'Everything you need to discover and apply for verified jobs.',
               basePriceINR: 0,
               gstApplicable: false,
               gstPercent: 0,
