@@ -548,7 +548,9 @@ export function EmployerFullRegistrationForm({
             <label className="text-[11px] font-semibold">GST Number</label>
             <input
               maxLength={15}
-              placeholder="15-character GSTIN"
+              placeholder="e.g. 29ABCDE1234F1Z5"
+              pattern="[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]"
+              title="Enter a valid 15-character GSTIN (e.g. 29ABCDE1234F1Z5)"
               value={gstNumber}
               onChange={(e) => setGstNumber(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 15))}
               className={inputCls}
@@ -559,6 +561,8 @@ export function EmployerFullRegistrationForm({
             <input
               maxLength={10}
               placeholder="10-character PAN"
+              pattern="[A-Z]{5}[0-9]{4}[A-Z]"
+              title="Enter a valid 10-character PAN (e.g. ABCDE1234F)"
               value={panNumber}
               onChange={(e) => setPanNumber(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 10))}
               className={inputCls}

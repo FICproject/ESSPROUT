@@ -46,6 +46,12 @@ export function BranchVerificationView() {
     load();
   }, [statusFilter]);
 
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = setTimeout(() => setFeedback(''), 4000);
+    return () => clearTimeout(timer);
+  }, [feedback]);
+
   const handleDecision = async (
     branchId: string,
     action: 'approve' | 'reject' | 'request_resubmission'
@@ -206,7 +212,11 @@ export function BranchVerificationView() {
             <div className="grid gap-3 text-xs sm:grid-cols-2">
               <div>
                 <p className="text-[#5C6460]">Owner Aadhaar</p>
-                <p className="font-mono font-semibold">{maskAadhaar(selected.aadhaarNumber)}</p>
+                <p className="font-mono font-semibold">
+                  {selected.aadhaarNumber
+                    ? selected.aadhaarNumber.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1-').slice(0, 14)
+                    : '—'}
+                </p>
               </div>
               <div>
                 <p className="text-[#5C6460]">Company PAN</p>

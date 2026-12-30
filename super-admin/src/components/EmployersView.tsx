@@ -242,7 +242,7 @@ export function EmployersView() {
 
       {detail?.company && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E2E6E3] bg-white p-6 shadow-xl space-y-4">
+          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[#E2E6E3] bg-white p-6 shadow-xl space-y-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] text-base font-bold text-[#1E354D]">
@@ -269,50 +269,62 @@ export function EmployersView() {
             {detail.company.location}
           </p>
 
-          <div className="grid gap-3 rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-4 text-xs sm:grid-cols-2">
-            <div>
-              <h3 className="mb-1.5 text-[11px] font-bold uppercase text-[#5C6460]">Basic Info</h3>
-              <p><span className="font-semibold">Legal Name:</span> {detail.company.legalName || '—'}</p>
-              <p><span className="font-semibold">Display Name:</span> {detail.company.displayName || detail.company.name || '—'}</p>
-              <p><span className="font-semibold">Industry:</span> {detail.company.industry || '—'}</p>
-              <p><span className="font-semibold">Website:</span> {detail.company.website || '—'}</p>
-              <p><span className="font-semibold">Profile Status:</span> <span className="capitalize font-semibold">{detail.company.profileStatus || 'incomplete'}</span> ({detail.company.profileCompletionPercent ?? 0}%)</p>
+          <div className="grid gap-4 rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-4 text-xs sm:grid-cols-2">
+            <div className="rounded-xl border border-[#E2E6E3] bg-white p-4">
+              <h3 className="mb-3 border-b border-[#E2E6E3] pb-2 text-[11px] font-bold uppercase tracking-wide text-[#5C6460]">Basic Info</h3>
+              <div className="space-y-2 leading-relaxed">
+                <p><span className="font-semibold text-[#151515]">Legal Name:</span> <span className="text-[#5C6460]">{detail.company.legalName || '—'}</span></p>
+                <p><span className="font-semibold text-[#151515]">Display Name:</span> <span className="text-[#5C6460]">{detail.company.displayName || detail.company.name || '—'}</span></p>
+                <p><span className="font-semibold text-[#151515]">Industry:</span> <span className="text-[#5C6460]">{detail.company.industry || '—'}</span></p>
+                <p className="break-words"><span className="font-semibold text-[#151515]">Website:</span> <span className="text-[#5C6460]">{detail.company.website || '—'}</span></p>
+                <p><span className="font-semibold text-[#151515]">Profile Status:</span> <span className="capitalize font-semibold text-[#151515]">{detail.company.profileStatus || 'incomplete'}</span> <span className="text-[#5C6460]">({detail.company.profileCompletionPercent ?? 0}%)</span></p>
+              </div>
             </div>
-            <div>
-              <h3 className="mb-1.5 text-[11px] font-bold uppercase text-[#5C6460]">Address</h3>
-              <p><span className="font-semibold">Country:</span> {detail.company.country || '—'}</p>
-              <p><span className="font-semibold">State / District:</span> {[detail.company.state, detail.company.district].filter(Boolean).join(', ') || '—'}</p>
-              <p><span className="font-semibold">City / Pincode:</span> {[detail.company.city, detail.company.pinCode].filter(Boolean).join(' - ') || '—'}</p>
-              <p><span className="font-semibold">Area / Address:</span> {[detail.company.areaStreet, detail.company.address].filter(Boolean).join(', ') || '—'}</p>
+            <div className="rounded-xl border border-[#E2E6E3] bg-white p-4">
+              <h3 className="mb-3 border-b border-[#E2E6E3] pb-2 text-[11px] font-bold uppercase tracking-wide text-[#5C6460]">Address</h3>
+              <div className="space-y-2 leading-relaxed">
+                <p><span className="font-semibold text-[#151515]">Country:</span> <span className="text-[#5C6460]">{detail.company.country || '—'}</span></p>
+                <p><span className="font-semibold text-[#151515]">State / District:</span> <span className="text-[#5C6460]">{[detail.company.state, detail.company.district].filter(Boolean).join(', ') || '—'}</span></p>
+                <p><span className="font-semibold text-[#151515]">City / Pincode:</span> <span className="text-[#5C6460]">{[detail.company.city, detail.company.pinCode].filter(Boolean).join(' - ') || '—'}</span></p>
+                <p className="break-words"><span className="font-semibold text-[#151515]">Area / Address:</span> <span className="text-[#5C6460]">{[detail.company.areaStreet, detail.company.address].filter(Boolean).join(', ') || '—'}</span></p>
+              </div>
             </div>
-            <div>
-              <h3 className="mb-1.5 text-[11px] font-bold uppercase text-[#5C6460]">Business Info</h3>
-              <p><span className="font-semibold">Company Type:</span> {detail.company.businessType || '—'}</p>
-              <p><span className="font-semibold">Established:</span> {detail.company.yearOfEstablishment || '—'}</p>
-              <p><span className="font-semibold">Company Size:</span> {detail.company.size || '—'}</p>
-              <p><span className="font-semibold">LinkedIn:</span> {detail.company.linkedinUrl || '—'}</p>
+            <div className="rounded-xl border border-[#E2E6E3] bg-white p-4">
+              <h3 className="mb-3 border-b border-[#E2E6E3] pb-2 text-[11px] font-bold uppercase tracking-wide text-[#5C6460]">Business Info</h3>
+              <div className="space-y-2 leading-relaxed">
+                <p><span className="font-semibold text-[#151515]">Company Type:</span> <span className="text-[#5C6460]">{detail.company.businessType || '—'}</span></p>
+                <p><span className="font-semibold text-[#151515]">Established:</span> <span className="text-[#5C6460]">{detail.company.yearOfEstablishment || '—'}</span></p>
+                <p><span className="font-semibold text-[#151515]">Company Size:</span> <span className="text-[#5C6460]">{detail.company.size || '—'}</span></p>
+                <p className="break-all"><span className="font-semibold text-[#151515]">LinkedIn:</span> <span className="text-[#5C6460]">{detail.company.linkedinUrl || '—'}</span></p>
+              </div>
             </div>
-            <div>
-              <h3 className="mb-1.5 text-[11px] font-bold uppercase text-[#5C6460]">Legal &amp; Registration</h3>
-              <p><span className="font-semibold">PAN:</span> {detail.company.pan || '—'}</p>
-              <p><span className="font-semibold">CIN / LLPIN:</span> {detail.company.cinOrLlpin || '—'}</p>
-              <p><span className="font-semibold">GSTIN:</span> {detail.company.gstin || '—'}</p>
-              <p><span className="font-semibold">TAN:</span> {detail.company.tan || '—'}</p>
+            <div className="rounded-xl border border-[#E2E6E3] bg-white p-4">
+              <h3 className="mb-3 border-b border-[#E2E6E3] pb-2 text-[11px] font-bold uppercase tracking-wide text-[#5C6460]">Legal &amp; Registration</h3>
+              <div className="space-y-2 leading-relaxed">
+                <p><span className="font-semibold text-[#151515]">PAN:</span> <span className="text-[#5C6460]">{detail.company.pan || '—'}</span></p>
+                <p><span className="font-semibold text-[#151515]">CIN / LLPIN:</span> <span className="text-[#5C6460]">{detail.company.cinOrLlpin || '—'}</span></p>
+                <p><span className="font-semibold text-[#151515]">GSTIN:</span> <span className="text-[#5C6460]">{detail.company.gstin || '—'}</span></p>
+                <p><span className="font-semibold text-[#151515]">TAN:</span> <span className="text-[#5C6460]">{detail.company.tan || '—'}</span></p>
+              </div>
             </div>
-            <div>
-              <h3 className="mb-1.5 text-[11px] font-bold uppercase text-[#5C6460]">Contact Person</h3>
-              <p><span className="font-semibold">Name:</span> {detail.company.contactPersonName || '—'}</p>
-              <p><span className="font-semibold">Designation:</span> {detail.company.contactPersonDesignation || '—'}</p>
-              <p><span className="font-semibold">Email:</span> {detail.company.contactPersonEmail || '—'}</p>
-              <p><span className="font-semibold">Phone:</span> {detail.company.contactPersonPhone || '—'}{detail.company.contactPersonAltPhone ? ` / ${detail.company.contactPersonAltPhone}` : ''}</p>
+            <div className="rounded-xl border border-[#E2E6E3] bg-white p-4 sm:col-span-2">
+              <h3 className="mb-3 border-b border-[#E2E6E3] pb-2 text-[11px] font-bold uppercase tracking-wide text-[#5C6460]">Contact Person</h3>
+              <div className="grid gap-x-6 gap-y-2 leading-relaxed sm:grid-cols-2">
+                <p><span className="font-semibold text-[#151515]">Name:</span> <span className="text-[#5C6460]">{detail.company.contactPersonName || '—'}</span></p>
+                <p><span className="font-semibold text-[#151515]">Designation:</span> <span className="text-[#5C6460]">{detail.company.contactPersonDesignation || '—'}</span></p>
+                <p className="break-words"><span className="font-semibold text-[#151515]">Email:</span> <span className="text-[#5C6460]">{detail.company.contactPersonEmail || '—'}</span></p>
+                <p><span className="font-semibold text-[#151515]">Phone:</span> <span className="text-[#5C6460]">{detail.company.contactPersonPhone || '—'}{detail.company.contactPersonAltPhone ? ` / ${detail.company.contactPersonAltPhone}` : ''}</span></p>
+              </div>
             </div>
-            <div>
-              <h3 className="mb-1.5 text-[11px] font-bold uppercase text-[#5C6460]">Branding</h3>
-              <p><span className="font-semibold">Workplace:</span> {detail.company.workplaceType || '—'}</p>
-              <p><span className="font-semibold">About:</span> {detail.company.aboutCompany || '—'}</p>
-              <p><span className="font-semibold">Mission:</span> {detail.company.mission || '—'}</p>
-              <p><span className="font-semibold">Vision:</span> {detail.company.vision || '—'}</p>
-              <p><span className="font-semibold">Benefits:</span> {detail.company.benefits || '—'}</p>
+            <div className="rounded-xl border border-[#E2E6E3] bg-white p-4 sm:col-span-2">
+              <h3 className="mb-3 border-b border-[#E2E6E3] pb-2 text-[11px] font-bold uppercase tracking-wide text-[#5C6460]">Branding</h3>
+              <div className="space-y-2.5 leading-relaxed">
+                <p><span className="font-semibold text-[#151515]">Workplace:</span> <span className="text-[#5C6460]">{detail.company.workplaceType || '—'}</span></p>
+                <p><span className="font-semibold text-[#151515]">About:</span> <span className="text-[#5C6460]">{detail.company.aboutCompany || '—'}</span></p>
+                <p><span className="font-semibold text-[#151515]">Mission:</span> <span className="text-[#5C6460]">{detail.company.mission || '—'}</span></p>
+                <p><span className="font-semibold text-[#151515]">Vision:</span> <span className="text-[#5C6460]">{detail.company.vision || '—'}</span></p>
+                <p><span className="font-semibold text-[#151515]">Benefits:</span> <span className="text-[#5C6460]">{detail.company.benefits || '—'}</span></p>
+              </div>
             </div>
           </div>
 

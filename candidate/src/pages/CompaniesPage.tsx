@@ -30,9 +30,20 @@ const COMPANY_TYPES = [
 export default function CompaniesPage() {
   const [companies, setCompanies] = useState<CompanyItem[]>([]);
   const [q, setQ] = useState('');
-  const [companyTypeFilter, setCompanyTypeFilter] = useState('');
+  const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
+  const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
+  const [selectedIndustries, setSelectedIndustries] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const user = getStoredUser();
+
+  const toggleFilter = (
+    setter: React.Dispatch<React.SetStateAction<string[]>>,
+    value: string
+  ) => {
+    setter((prev) =>
+      prev.includes(value) ? prev.filter((item) => item !== value) : [...prev, value]
+    );
+  };
 
   useEffect(() => {
     candidateApi
@@ -61,16 +72,47 @@ export default function CompaniesPage() {
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
     return companies.filter((c) => {
+      const nameLower = c.name.toLowerCase();
+      const locationLower = c.location.toLowerCase();
+      const typeLower = (c.companyType || '').toLowerCase();
+      const industryLower = (c.industry || '').toLowerCase();
+
       const matchesText =
         !term ||
-        c.name.toLowerCase().includes(term) ||
-        c.location.toLowerCase().includes(term);
+        nameLower.includes(term) ||
+        locationLower.includes(term) ||
+        industryLower.includes(term);
+
       const matchesType =
-        !companyTypeFilter ||
-        (c.companyType || '').toLowerCase() === companyTypeFilter.toLowerCase();
-      return matchesText && matchesType;
+        selectedTypes.length === 0 ||
+        selectedTypes.some((type) => typeLower === type.toLowerCase());
+
+      const matchesLocation =
+        selectedLocations.length === 0 ||
+        selectedLocations.some((loc) => {
+          const target = loc.toLowerCase();
+          if (target === 'delhi / ncr') {
+            return (
+              locationLower.includes('delhi') ||
+              locationLower.includes('ncr') ||
+              locationLower.includes('noida') ||
+              locationLower.includes('gurugram') ||
+              locationLower.includes('gurgaon')
+            );
+          }
+          if (target === 'bengaluru') {
+            return locationLower.includes('bengaluru') || locationLower.includes('bangalore');
+          }
+          return locationLower.includes(target);
+        });
+
+      const matchesIndustry =
+        selectedIndustries.length === 0 ||
+        selectedIndustries.some((ind) => industryLower.includes(ind.toLowerCase()));
+
+      return matchesText && matchesType && matchesLocation && matchesIndustry;
     });
-  }, [companies, q, companyTypeFilter]);
+  }, [companies, q, selectedTypes, selectedLocations, selectedIndustries]);
 
   return (
     <div className="min-h-screen bg-[#F7F8F6] text-[#151515]">
@@ -120,7 +162,9 @@ export default function CompaniesPage() {
                 type="button"
                 onClick={() => {
                   setQ('');
-                  setCompanyTypeFilter('');
+                  setSelectedTypes([]);
+                  setSelectedLocations([]);
+                  setSelectedIndustries([]);
                 }}
                 className="text-xs font-semibold text-[#079B55] hover:underline"
               >
@@ -150,8 +194,8 @@ export default function CompaniesPage() {
                     <label key={type} className="flex cursor-pointer items-center gap-2.5">
                       <input
                         type="checkbox"
-                        checked={companyTypeFilter === type}
-                        onChange={(e) => setCompanyTypeFilter(e.target.checked ? type : '')}
+                        checked={selectedTypes.includes(type)}
+                        onChange={() => toggleFilter(setSelectedTypes, type)}
                         className="h-4 w-4 rounded border-[#CBD5E1] accent-[#079B55]"
                       />
                       <span>{type}</span>
@@ -167,8 +211,8 @@ export default function CompaniesPage() {
                     <label key={loc} className="flex cursor-pointer items-center gap-2.5">
                       <input
                         type="checkbox"
-                        checked={q.toLowerCase() === loc.toLowerCase()}
-                        onChange={(e) => setQ(e.target.checked ? loc : '')}
+                        checked={selectedLocations.includes(loc)}
+                        onChange={() => toggleFilter(setSelectedLocations, loc)}
                         className="h-4 w-4 rounded border-[#CBD5E1] accent-[#079B55]"
                       />
                       <span>{loc}</span>
@@ -184,8 +228,8 @@ export default function CompaniesPage() {
                     <label key={ind} className="flex cursor-pointer items-center gap-2.5">
                       <input
                         type="checkbox"
-                        checked={q.toLowerCase() === ind.toLowerCase()}
-                        onChange={(e) => setQ(e.target.checked ? ind : '')}
+                        checked={selectedIndustries.includes(ind)}
+                        onChange={() => toggleFilter(setSelectedIndustries, ind)}
                         className="h-4 w-4 rounded border-[#CBD5E1] accent-[#079B55]"
                       />
                       <span>{ind}</span>

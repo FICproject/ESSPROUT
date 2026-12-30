@@ -1119,9 +1119,19 @@ const hotPackageSchema = z.object({
 
 adminRouter.get('/branches', async (req, res, next) => {
   try {
-    const filter: Record<string, unknown> = req.query.status
-      ? { approvalStatus: String(req.query.status) }
-      : { approvalStatus: { $ne: 'draft' } };
+    const requestedStatus = req.query.status ? String(req.query.status) : '';
+    const filter: Record<string, unknown> =
+      requestedStatus === 'pending_approval'
+        ? {
+            $or: [
+              { approvalStatus: 'pending_approval' },
+              { approvalStatus: { $exists: false } },
+              { approvalStatus: null },
+            ],
+          }
+        : requestedStatus
+          ? { approvalStatus: requestedStatus }
+          : { approvalStatus: { $ne: 'draft' } };
     const branches = await CompanyBranchModel.find(filter)
       .populate('companyId', 'name email industry location verificationStatus')
       .populate('reviewedBy', 'fullName email')

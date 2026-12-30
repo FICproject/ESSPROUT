@@ -408,7 +408,17 @@ export function CandidateLeadsView() {
                       <span className="uppercase">{l.source}</span>
                       {l.resumeName && <p className="text-[11px] text-[#5C6460] truncate max-w-[140px]" title={l.resumeName}>{l.resumeName}</p>}
                     </td>
-                    <td className="px-3 py-2 text-xs">{l.isActive ? 'Active' : 'Inactive'}</td>
+                    <td className="px-3 py-2 text-xs">
+                      <span
+                        className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                          l.isActive
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                            : 'border-gray-200 bg-gray-100 text-gray-600'
+                        }`}
+                      >
+                        {l.isActive ? 'Active' : 'Inactive'}
+                      </span>
+                    </td>
                     <td className="px-3 py-2 text-xs space-x-1.5 whitespace-nowrap">
                       <button type="button" onClick={() => handleToggle(l)} className="rounded-lg border border-[#E2E6E3] px-2.5 py-1">
                         {l.isActive ? 'Deactivate' : 'Activate'}

@@ -501,7 +501,7 @@ export function CompanyProfileView({
             <>
               <input disabled={!isOwner} placeholder="PAN Number *" value={form.pan} onChange={(e) => setForm({ ...form, pan: e.target.value.toUpperCase() })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
               <input disabled={!isOwner} placeholder="CIN Number (optional)" value={form.cinOrLlpin} onChange={(e) => setForm({ ...form, cinOrLlpin: e.target.value.toUpperCase() })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-              <input disabled={!isOwner} placeholder="GST Number (optional)" value={form.gstin} onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input disabled={!isOwner} maxLength={15} pattern="[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]" title="Enter a valid 15-character GSTIN (e.g. 29ABCDE1234F1Z5)" placeholder="GST Number (optional)" value={form.gstin} onChange={(e) => setForm({ ...form, gstin: e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 15) })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
               <input disabled={!isOwner} placeholder="TAN Number (optional)" value={form.tan} onChange={(e) => setForm({ ...form, tan: e.target.value.toUpperCase() })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
               <p className="text-xs text-[#5C6460] sm:col-span-2">
                 Upload Company Registration Certificate (*) and GST Certificate below in <strong>Verification Documents</strong>.
@@ -1101,11 +1101,11 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-[#151515]">Company PAN Number *</label>
-                <input required maxLength={10} placeholder="e.g. ABCDE1234F" value={branchForm.panNumber} onChange={(e) => setBranchForm({ ...branchForm, panNumber: e.target.value.toUpperCase().slice(0, 10) })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+                <input required maxLength={10} pattern="[A-Z]{5}[0-9]{4}[A-Z]" title="Enter a valid 10-character PAN (e.g. ABCDE1234F)" placeholder="e.g. ABCDE1234F" value={branchForm.panNumber} onChange={(e) => setBranchForm({ ...branchForm, panNumber: e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 10) })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-[#151515]">GST Number *</label>
-                <input required maxLength={15} placeholder="15-character GSTIN" value={branchForm.gstNumber} onChange={(e) => setBranchForm({ ...branchForm, gstNumber: e.target.value.toUpperCase().slice(0, 15) })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+                <input required maxLength={15} pattern="[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]" title="Enter a valid 15-character GSTIN (e.g. 29ABCDE1234F1Z5)" placeholder="e.g. 29ABCDE1234F1Z5" value={branchForm.gstNumber} onChange={(e) => setBranchForm({ ...branchForm, gstNumber: e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 15) })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
               </div>
               <div className="sm:col-span-2">
                 <label className="mb-1 block text-xs font-semibold text-[#151515]">Corporate Identification Number (CIN) *</label>

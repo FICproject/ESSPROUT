@@ -402,14 +402,34 @@ companiesRouter.post(
       const parsed = branchInputSchema.parse(req.body);
       const targetStatus = parsed.approvalStatus === 'draft' ? 'draft' : 'pending_approval';
 
+      const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+      const GST_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+      const normalizedPan = parsed.panNumber?.trim().toUpperCase();
+      const normalizedGst = parsed.gstNumber?.trim().toUpperCase();
+
+      if (normalizedPan && !PAN_REGEX.test(normalizedPan)) {
+        res.status(400).json({
+          success: false,
+          message: 'Invalid Company PAN format. Expected format: ABCDE1234F (5 letters, 4 digits, 1 letter).',
+        });
+        return;
+      }
+      if (normalizedGst && !GST_REGEX.test(normalizedGst)) {
+        res.status(400).json({
+          success: false,
+          message: 'Invalid GST Number format. Expected a valid 15-character GSTIN (e.g. 29ABCDE1234F1Z5).',
+        });
+        return;
+      }
+
       if (targetStatus === 'pending_approval') {
         const missing: string[] = [];
         if (!parsed.aadhaarNumber?.trim()) missing.push("Owner's Aadhaar Number");
         if (!parsed.aadhaarDocUrl?.trim()) missing.push("Owner's Aadhaar Document");
-        if (!parsed.panNumber?.trim()) missing.push('Company PAN Number');
+        if (!normalizedPan) missing.push('Company PAN Number');
         if (!parsed.panDocUrl?.trim()) missing.push('Company PAN Document');
         if (!parsed.incorporationDocUrl?.trim()) missing.push('Certificate of Incorporation');
-        if (!parsed.gstNumber?.trim()) missing.push('GST Number');
+        if (!normalizedGst) missing.push('GST Number');
         if (!parsed.cinNumber?.trim()) missing.push('CIN Number');
         if (!parsed.address?.trim()) missing.push('Complete Branch Address');
         if (missing.length > 0) {
@@ -425,8 +445,8 @@ companiesRouter.post(
       const branch = await CompanyBranchModel.create({
         ...parsed,
         code: parsed.code.toUpperCase(),
-        panNumber: parsed.panNumber?.toUpperCase(),
-        gstNumber: parsed.gstNumber?.toUpperCase(),
+        panNumber: normalizedPan,
+        gstNumber: normalizedGst,
         cinNumber: parsed.cinNumber?.toUpperCase(),
         companyId: req.user.companyId,
         approvalStatus: targetStatus,
@@ -507,11 +527,33 @@ companiesRouter.patch(
       if (payload.address !== undefined) branch.address = payload.address.trim();
       if (payload.aadhaarNumber !== undefined) branch.aadhaarNumber = payload.aadhaarNumber.trim();
       if (payload.aadhaarDocUrl !== undefined) branch.aadhaarDocUrl = payload.aadhaarDocUrl;
-      if (payload.panNumber !== undefined) branch.panNumber = payload.panNumber.trim().toUpperCase();
+      const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+      const GST_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+      if (payload.panNumber !== undefined) {
+        const normalizedPan = payload.panNumber.trim().toUpperCase();
+        if (normalizedPan && !PAN_REGEX.test(normalizedPan)) {
+          res.status(400).json({
+            success: false,
+            message: 'Invalid Company PAN format. Expected format: ABCDE1234F (5 letters, 4 digits, 1 letter).',
+          });
+          return;
+        }
+        branch.panNumber = normalizedPan;
+      }
       if (payload.panDocUrl !== undefined) branch.panDocUrl = payload.panDocUrl;
       if (payload.incorporationDocUrl !== undefined)
         branch.incorporationDocUrl = payload.incorporationDocUrl;
-      if (payload.gstNumber !== undefined) branch.gstNumber = payload.gstNumber.trim().toUpperCase();
+      if (payload.gstNumber !== undefined) {
+        const normalizedGst = payload.gstNumber.trim().toUpperCase();
+        if (normalizedGst && !GST_REGEX.test(normalizedGst)) {
+          res.status(400).json({
+            success: false,
+            message: 'Invalid GST Number format. Expected a valid 15-character GSTIN (e.g. 29ABCDE1234F1Z5).',
+          });
+          return;
+        }
+        branch.gstNumber = normalizedGst;
+      }
       if (payload.cinNumber !== undefined) branch.cinNumber = payload.cinNumber.trim().toUpperCase();
       if (payload.isActive !== undefined) branch.isActive = payload.isActive;
 

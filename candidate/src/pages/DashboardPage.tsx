@@ -162,6 +162,37 @@ export default function DashboardPage() {
   async function handleProfileSave(e: React.FormEvent) {
     e.preventDefault();
     setSaveMsg(null);
+
+    const nextEducation =
+      eduDegree.trim() && eduInst.trim()
+        ? [...education, { degree: eduDegree.trim(), institution: eduInst.trim() }]
+        : education;
+
+    const nextExperience =
+      expTitle.trim() && expCompany.trim()
+        ? [
+            ...experience,
+            {
+              title: expTitle.trim(),
+              company: expCompany.trim(),
+              startDate: new Date().toISOString(),
+              fileName: expFile || undefined,
+            },
+          ]
+        : experience;
+
+    const nextCertifications =
+      certName.trim() && certIssuer.trim()
+        ? [
+            ...certifications,
+            {
+              name: certName.trim(),
+              issuer: certIssuer.trim(),
+              fileName: certFile || undefined,
+            },
+          ]
+        : certifications;
+
     try {
       const { data } = await candidateApi.put('/candidates/me', {
         headline,
@@ -173,12 +204,23 @@ export default function DashboardPage() {
         expectedSalaryINR: expectedSalaryINR === '' ? undefined : Number(expectedSalaryINR),
         noticePeriodDays: Number(noticePeriodDays),
         languages: languagesText.split(',').map((s) => s.trim()).filter(Boolean),
-        certifications,
-        education,
-        experience,
+        certifications: nextCertifications,
+        education: nextEducation,
+        experience: nextExperience,
       });
       if (data.success) {
         setProfile(data.data);
+        setEducation(data.data?.education || nextEducation);
+        setExperience(data.data?.experience || nextExperience);
+        setCertifications(data.data?.certifications || nextCertifications);
+        setEduDegree('');
+        setEduInst('');
+        setExpTitle('');
+        setExpCompany('');
+        setExpFile('');
+        setCertName('');
+        setCertIssuer('');
+        setCertFile('');
         setSaveMsg('Profile updated successfully.');
         setIsEditingProfile(false);
       }
@@ -807,14 +849,34 @@ export default function DashboardPage() {
                   </div>
                   <div className="space-y-2 border-t border-[#E2E6E3] pt-3">
                     <p className="text-xs font-semibold">Education ({education.length})</p>
+                    {education.length > 0 && (
+                      <ul className="space-y-1">
+                        {education.map((ed, idx) => (
+                          <li key={`${ed.degree}-${idx}`} className="flex items-center justify-between rounded-lg bg-[#F7F8F6] px-2.5 py-1.5 text-xs">
+                            <span className="truncate"><span className="font-medium text-[#151515]">{ed.degree}</span> — <span className="text-[#5C6460]">{ed.institution}</span></span>
+                            <button type="button" onClick={() => setEducation(education.filter((_, i) => i !== idx))} className="ml-2 text-[11px] font-semibold text-red-600 hover:underline">Remove</button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     <div className="flex gap-2">
                       <input value={eduDegree} onChange={(e) => setEduDegree(e.target.value)} placeholder="Degree" className="flex-1 rounded-lg border border-[#E2E6E3] px-2.5 py-1.5 text-xs" />
                       <input value={eduInst} onChange={(e) => setEduInst(e.target.value)} placeholder="Institution" className="flex-1 rounded-lg border border-[#E2E6E3] px-2.5 py-1.5 text-xs" />
-                      <button type="button" onClick={() => { if (eduDegree && eduInst) { setEducation([...education, { degree: eduDegree, institution: eduInst }]); setEduDegree(''); setEduInst(''); } }} className="rounded-lg border border-[#079B55] px-2.5 py-1 text-xs font-semibold text-[#079B55]">Add</button>
+                      <button type="button" onClick={() => { if (eduDegree.trim() && eduInst.trim()) { setEducation([...education, { degree: eduDegree.trim(), institution: eduInst.trim() }]); setEduDegree(''); setEduInst(''); } }} className="rounded-lg border border-[#079B55] px-2.5 py-1 text-xs font-semibold text-[#079B55]">Add</button>
                     </div>
                   </div>
                   <div className="space-y-2 border-t border-[#E2E6E3] pt-3">
                     <p className="text-xs font-semibold">Work Experience ({experience.length})</p>
+                    {experience.length > 0 && (
+                      <ul className="space-y-1">
+                        {experience.map((ex, idx) => (
+                          <li key={`${ex.title}-${idx}`} className="flex items-center justify-between rounded-lg bg-[#F7F8F6] px-2.5 py-1.5 text-xs">
+                            <span className="truncate"><span className="font-medium text-[#151515]">{ex.title}</span> — <span className="text-[#5C6460]">{ex.company}</span></span>
+                            <button type="button" onClick={() => setExperience(experience.filter((_, i) => i !== idx))} className="ml-2 text-[11px] font-semibold text-red-600 hover:underline">Remove</button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     <div className="flex flex-wrap gap-2 sm:flex-nowrap">
                       <input value={expTitle} onChange={(e) => setExpTitle(e.target.value)} placeholder="Role Title" className="flex-1 rounded-lg border border-[#E2E6E3] px-2.5 py-1.5 text-xs" />
                       <input value={expCompany} onChange={(e) => setExpCompany(e.target.value)} placeholder="Company" className="flex-1 rounded-lg border border-[#E2E6E3] px-2.5 py-1.5 text-xs" />
@@ -827,7 +889,7 @@ export default function DashboardPage() {
                           onChange={(e) => setExpFile(e.target.files?.[0]?.name || '')}
                         />
                       </label>
-                      <button type="button" onClick={() => { if (expTitle && expCompany) { setExperience([...experience, { title: expTitle, company: expCompany, startDate: new Date().toISOString(), fileName: expFile || undefined }]); setExpTitle(''); setExpCompany(''); setExpFile(''); } }} className="rounded-lg border border-[#079B55] px-2.5 py-1 text-xs font-semibold text-[#079B55]">Add</button>
+                      <button type="button" onClick={() => { if (expTitle.trim() && expCompany.trim()) { setExperience([...experience, { title: expTitle.trim(), company: expCompany.trim(), startDate: new Date().toISOString(), fileName: expFile || undefined }]); setExpTitle(''); setExpCompany(''); setExpFile(''); } }} className="rounded-lg border border-[#079B55] px-2.5 py-1 text-xs font-semibold text-[#079B55]">Add</button>
                     </div>
                   </div>
                   <div className="space-y-2 border-t border-[#E2E6E3] pt-3">

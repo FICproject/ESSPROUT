@@ -359,10 +359,10 @@ export function DynamicPricingView({ section = 'all' }: { section?: 'all' | 'pla
                 <td className="py-2.5 pr-3">{p.purchaseCount ?? 0}</td>
                 <td className="py-2.5 pr-3">
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                      p.status === 'published'
-                        ? 'bg-[#FFF4DC] text-[#152638]'
-                        : 'bg-gray-100 text-gray-600'
+                    className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
+                      (p.status || (p.isActive ? 'published' : 'inactive')) === 'published'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                        : 'border-gray-200 bg-gray-100 text-gray-600'
                     }`}
                   >
                     {p.status || (p.isActive ? 'published' : 'inactive')}
@@ -377,7 +377,7 @@ export function DynamicPricingView({ section = 'all' }: { section?: 'all' | 'pla
                       Copy
                     </button>
                     <button onClick={() => toggleStatus(p)} className="rounded border border-[#E2E6E3] px-2 py-0.5">
-                      {p.status === 'published' ? 'Deactivate' : 'Publish'}
+                      {(p.status || (p.isActive ? 'published' : 'inactive')) === 'published' ? 'Deactivate' : 'Publish'}
                     </button>
                     <button
                       onClick={async () => {
@@ -692,14 +692,64 @@ export function DynamicPricingView({ section = 'all' }: { section?: 'all' | 'pla
       {selectedSub && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-            <h3 className="font-serif text-xl font-bold">Subscription Details</h3>
-            <p className="mt-1 text-xs text-[#5C6460]">
-              {selectedSub.companyId?.name || selectedSub.userId?.fullName} • {selectedSub.planSnapshot?.name || selectedSub.planCode}
-            </p>
-            <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-[#F7F8F6] p-3 text-xs">
-              <div>Job: {selectedSub.credits?.jobUsed ?? 0} / {selectedSub.credits?.jobTotal ?? 0}</div>
-              <div>Views: {selectedSub.credits?.candidateViewUsed ?? 0} / {selectedSub.credits?.candidateViewTotal ?? 0}</div>
-              <div>Hot: {selectedSub.credits?.hotJobUsed ?? 0} / {selectedSub.credits?.hotJobTotal ?? 0}</div>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="font-serif text-xl font-bold text-[#151515]">Subscription Details</h3>
+                <p className="mt-1 text-xs text-[#5C6460]">
+                  {selectedSub.companyId?.name || selectedSub.userId?.fullName || '—'} • {selectedSub.planSnapshot?.name || selectedSub.planCode || '—'}
+                </p>
+              </div>
+              <span
+                className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
+                  selectedSub.status === 'active'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    : selectedSub.status === 'expired' || selectedSub.status === 'cancelled'
+                      ? 'border-red-200 bg-red-50 text-red-700'
+                      : 'border-gray-200 bg-gray-100 text-gray-600'
+                }`}
+              >
+                {selectedSub.status || 'active'}
+              </span>
+            </div>
+
+            <div className="mt-4 grid gap-3 rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-4 text-xs sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <p><span className="font-semibold text-[#151515]">Company / Employer:</span> <span className="text-[#5C6460]">{selectedSub.companyId?.name || selectedSub.userId?.fullName || '—'}</span></p>
+                <p><span className="font-semibold text-[#151515]">Email:</span> <span className="text-[#5C6460]">{selectedSub.companyId?.email || selectedSub.userId?.email || '—'}</span></p>
+                <p><span className="font-semibold text-[#151515]">Plan:</span> <span className="text-[#5C6460]">{selectedSub.planSnapshot?.name || selectedSub.planCode || '—'}</span></p>
+                <p><span className="font-semibold text-[#151515]">Category:</span> <span className="text-[#5C6460]">{CATEGORY_LABELS[selectedSub.planSnapshot?.category] || selectedSub.planSnapshot?.category || '—'}</span></p>
+              </div>
+              <div className="space-y-1.5">
+                <p><span className="font-semibold text-[#151515]">Amount Paid:</span> <span className="text-[#5C6460]">{formatINR(selectedSub.planSnapshot?.totalPriceINR ?? selectedSub.amountINR ?? 0)}</span></p>
+                <p><span className="font-semibold text-[#151515]">Start Date:</span> <span className="text-[#5C6460]">{selectedSub.startsAt ? new Date(selectedSub.startsAt).toLocaleDateString('en-IN') : '—'}</span></p>
+                <p><span className="font-semibold text-[#151515]">Expiry Date:</span> <span className="text-[#5C6460]">{selectedSub.endsAt ? new Date(selectedSub.endsAt).toLocaleDateString('en-IN') : '—'}</span></p>
+                <p><span className="font-semibold text-[#151515]">Validity:</span> <span className="text-[#5C6460]">{selectedSub.planSnapshot?.validityDays ?? 30} days</span></p>
+              </div>
+              {(selectedSub.paymentId || selectedSub.razorpayPaymentId || selectedSub.razorpayOrderId) && (
+                <div className="border-t border-[#E2E6E3] pt-2 sm:col-span-2 space-y-1">
+                  {(selectedSub.razorpayPaymentId || selectedSub.paymentId) && (
+                    <p><span className="font-semibold text-[#151515]">Payment ID:</span> <span className="font-mono text-[#5C6460]">{selectedSub.razorpayPaymentId || selectedSub.paymentId}</span></p>
+                  )}
+                  {selectedSub.razorpayOrderId && (
+                    <p><span className="font-semibold text-[#151515]">Order ID:</span> <span className="font-mono text-[#5C6460]">{selectedSub.razorpayOrderId}</span></p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl border border-[#E2E6E3] bg-white p-3 text-xs">
+              <div>
+                <p className="text-[#5C6460]">Job Credits</p>
+                <p className="font-semibold text-[#151515]">{selectedSub.credits?.jobUsed ?? 0} / {selectedSub.credits?.jobTotal ?? 0}</p>
+              </div>
+              <div>
+                <p className="text-[#5C6460]">Candidate Views</p>
+                <p className="font-semibold text-[#151515]">{selectedSub.credits?.candidateViewUsed ?? 0} / {selectedSub.credits?.candidateViewTotal ?? 0}</p>
+              </div>
+              <div>
+                <p className="text-[#5C6460]">Hot Job Credits</p>
+                <p className="font-semibold text-[#151515]">{selectedSub.credits?.hotJobUsed ?? 0} / {selectedSub.credits?.hotJobTotal ?? 0}</p>
+              </div>
             </div>
 
             <form onSubmit={submitCreditAdjust} className="mt-4 space-y-2 border-t pt-4">
