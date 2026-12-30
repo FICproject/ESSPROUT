@@ -93,7 +93,7 @@ export function HrmsView() {
   );
 }
 
-export function FinanceView() {
+export function FinanceView({ section = 'plans' }: { section?: 'plans' | 'subscriptions' | 'career_services' } = {}) {
   const [summary, setSummary] = useState<any>(null);
   const [plans, setPlans] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
@@ -225,6 +225,7 @@ export function FinanceView() {
     }
   };
 
+  const [activeTab, setActiveTab] = useState<'plans' | 'subscriptions' | 'career_services'>('plans');
   const toggleService = async (svc: any) => {
     if (!svc._id) return;
     await adminApi.patch(`/payments/career-services/catalog/${svc._id}`, { isActive: !svc.isActive });
@@ -254,9 +255,19 @@ export function FinanceView() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-serif text-3xl font-bold">Finance, Plans &amp; Career Services</h1>
+        <h1 className="font-serif text-3xl font-bold">
+          {section === 'subscriptions'
+            ? 'Employer Subscriptions'
+            : section === 'career_services'
+            ? 'Career Services'
+            : 'Finance & Plans'}
+        </h1>
         <p className="mt-1 text-sm text-[#5C6460]">
-          Employer commercial invoicing, collections &amp; reconciliation separated from optional Candidate Career Services.
+          {section === 'subscriptions'
+            ? 'View and manage companies and users who have purchased subscription plans.'
+            : section === 'career_services'
+            ? 'Add, edit, and manage candidate career services and view service orders.'
+            : 'Manage employer pricing plans, GST, validity, and commercial invoicing.'}
         </p>
       </div>
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
@@ -265,59 +276,183 @@ export function FinanceView() {
       <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
           <p className="text-xs text-[#5C6460]">Employer Invoiced</p>
-          <p className="mt-1 font-serif text-xl font-bold">{formatINR(summary?.employerInvoicedINR ?? 0)}</p>
+          <p className="mt-1 font-sans text-xl font-semibold tabular-nums">{formatINR(summary?.employerInvoicedINR ?? 0)}</p>
         </div>
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
           <p className="text-xs text-[#5C6460]">Collected</p>
-          <p className="mt-1 font-serif text-xl font-bold text-[#152638]">{formatINR(summary?.employerCollectedINR ?? 0)}</p>
+          <p className="mt-1 font-sans text-xl font-semibold tabular-nums text-[#152638]">{formatINR(summary?.employerCollectedINR ?? 0)}</p>
         </div>
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
           <p className="text-xs text-[#5C6460]">Outstanding</p>
-          <p className="mt-1 font-serif text-xl font-bold text-amber-700">{formatINR(summary?.employerOutstandingINR ?? 0)}</p>
+          <p className="mt-1 font-sans text-xl font-semibold tabular-nums text-amber-700">{formatINR(summary?.employerOutstandingINR ?? 0)}</p>
         </div>
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
           <p className="text-xs text-[#5C6460]">Overdue Invoices</p>
-          <p className="mt-1 font-serif text-xl font-bold">{summary?.overdueInvoicesCount ?? 0}</p>
+          <p className="mt-1 font-sans text-xl font-semibold tabular-nums">{summary?.overdueInvoicesCount ?? 0}</p>
         </div>
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
           <p className="text-xs text-[#5C6460]">Career Service Rev</p>
-          <p className="mt-1 font-serif text-xl font-bold">{formatINR(summary?.candidateServicesRevenueINR ?? 0)}</p>
+          <p className="mt-1 font-sans text-xl font-semibold tabular-nums">{formatINR(summary?.candidateServicesRevenueINR ?? 0)}</p>
         </div>
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
           <p className="text-xs text-[#5C6460]">Refunds</p>
-          <p className="mt-1 font-serif text-xl font-bold">{formatINR(summary?.refundedINR ?? 0)}</p>
+          <p className="mt-1 font-sans text-xl font-semibold tabular-nums">{formatINR(summary?.refundedINR ?? 0)}</p>
         </div>
       </div>
 
-      <DynamicPricingView />
+      <div className="hidden" />
+      {section === 'plans' && <DynamicPricingView section="plans" />}
 
-      <form onSubmit={createService} className="grid gap-3 rounded-2xl border border-[#E2E6E3] bg-white p-5 sm:grid-cols-5">
-        <input required placeholder="Code (e.g. cv_plus)" value={svcForm.code} onChange={(e) => setSvcForm({ ...svcForm, code: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs" />
-        <input required placeholder="Service Title" value={svcForm.title} onChange={(e) => setSvcForm({ ...svcForm, title: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs" />
-        <input required placeholder="Description" value={svcForm.description} onChange={(e) => setSvcForm({ ...svcForm, description: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs sm:col-span-2" />
-        <div className="flex gap-2">
-          <input required type="number" min={1} value={svcForm.priceINR} onChange={(e) => setSvcForm({ ...svcForm, priceINR: Number(e.target.value) })} className="w-24 rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs" />
-          <button type="submit" className="flex-1 rounded-xl bg-[#1E354D] px-3 py-2 text-xs font-semibold text-white">+ Add Service</button>
-        </div>
-      </form>
+      {section === 'subscriptions' && <DynamicPricingView section="subscriptions" />}
 
-      <div className="grid gap-6">
-        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
-          <h2 className="font-serif text-lg font-bold">Career Services ({services.length}) &amp; Orders ({orders.length})</h2>
-          <div className="mt-3 space-y-2 text-xs">
-            {services.map((s: any, idx: number) => (
-              <div key={s._id || idx} className="flex items-center justify-between border-b border-[#E2E6E3] pb-1.5">
-                <span>{s.title || s.name || s.serviceType} — {formatINR(s.priceINR ?? 0)}</span>
-                {s._id && (
-                  <button onClick={() => toggleService(s)} className="rounded border px-2 py-0.5">
-                    {s.isActive ? 'Deactivate' : 'Activate'}
-                  </button>
-                )}
+      {section === 'career_services' && (
+        <div className="space-y-6">
+          <form onSubmit={createService} className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-4">
+            <h2 className="font-serif text-lg font-bold text-[#151515]">Add New Career Service</h2>
+            <div className="grid gap-3 sm:grid-cols-5 sm:items-end">
+              <div className="space-y-1">
+                <label htmlFor="svc-code" className="block text-xs font-medium text-[#5C6460]">Service Code</label>
+                <input id="svc-code" required placeholder="e.g. cv_plus" value={svcForm.code} onChange={(e) => setSvcForm({ ...svcForm, code: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs" />
               </div>
-            ))}
+              <div className="space-y-1">
+                <label htmlFor="svc-title" className="block text-xs font-medium text-[#5C6460]">Service Name</label>
+                <input id="svc-title" required placeholder="Service Title" value={svcForm.title} onChange={(e) => setSvcForm({ ...svcForm, title: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs" />
+              </div>
+              <div className="space-y-1 sm:col-span-2">
+                <label htmlFor="svc-desc" className="block text-xs font-medium text-[#5C6460]">Description</label>
+                <input id="svc-desc" required placeholder="Description" value={svcForm.description} onChange={(e) => setSvcForm({ ...svcForm, description: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs" />
+              </div>
+              <div className="flex items-end gap-2">
+                <div className="space-y-1">
+                  <label htmlFor="svc-price" className="block text-xs font-medium text-[#5C6460]">Price (₹)</label>
+                  <input id="svc-price" required type="number" min={1} value={svcForm.priceINR} onChange={(e) => setSvcForm({ ...svcForm, priceINR: Number(e.target.value) })} className="w-24 rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs" />
+                </div>
+                <button type="submit" className="flex-1 rounded-xl bg-[#1E354D] px-3 py-2 text-xs font-semibold text-white hover:bg-[#152638]">+ Add Service</button>
+              </div>
+            </div>
+          </form>
+
+          <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
+            <h2 className="font-serif text-lg font-bold">Career Services ({services.length})</h2>
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full min-w-[760px] text-left text-xs">
+                <thead className="border-b border-[#E2E6E3] text-[#5C6460]">
+                  <tr>
+                    <th className="py-2 pr-3">Service Code</th>
+                    <th className="py-2 pr-3">Service Name</th>
+                    <th className="py-2 pr-3">Description</th>
+                    <th className="py-2 pr-3">Service Price</th>
+                    <th className="py-2 pr-3">GST (18%)</th>
+                    <th className="py-2 pr-3">Total Price</th>
+                    <th className="py-2 pr-3">Status</th>
+                    <th className="py-2">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {services.map((s: any, idx: number) => {
+                    const price = Number(s.priceINR ?? 0);
+                    const gst = Math.round(price * 0.18);
+                    return (
+                      <tr key={s._id || idx} className="border-b border-[#E2E6E3]/70">
+                        <td className="py-2 pr-3 font-mono text-[11px]">{s.code || s.serviceType || '—'}</td>
+                        <td className="py-2 pr-3 font-medium">{s.title || s.name || s.serviceType}</td>
+                        <td className="py-2 pr-3 text-[#5C6460]">{s.description || '—'}</td>
+                        <td className="py-2 pr-3">{formatINR(price)}</td>
+                        <td className="py-2 pr-3">{formatINR(gst)}</td>
+                        <td className="py-2 pr-3 font-semibold">{formatINR(price + gst)}</td>
+                        <td className="py-2 pr-3">
+                          <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${s.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>
+                            {s.isActive ? 'Active' : 'Inactive'}
+                          </span>
+                        </td>
+                        <td className="py-2">
+                          {s._id && (
+                            <button onClick={() => toggleService(s)} className="rounded border border-[#E2E6E3] px-2.5 py-0.5 hover:bg-[#F7F8F6]">
+                              {s.isActive ? 'Deactivate' : 'Activate'}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
+            <h2 className="font-serif text-lg font-bold">Career Service Orders ({orders.length})</h2>
+            {orders.length === 0 ? (
+              <p className="mt-2 text-xs text-[#5C6460]">No career service orders recorded yet.</p>
+            ) : (
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full min-w-[700px] text-left text-xs">
+                  <thead className="border-b border-[#E2E6E3] text-[#5C6460]">
+                    <tr>
+                      <th className="py-2 pr-3">Candidate Name</th>
+                      <th className="py-2 pr-3">Service Purchased</th>
+                      <th className="py-2 pr-3">Amount Paid</th>
+                      <th className="py-2 pr-3">Purchase Date</th>
+                      <th className="py-2 pr-3">Order Status</th>
+                      <th className="py-2">Payment Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {orders.map((o: any, idx: number) => {
+                      const payment = o.paymentId && typeof o.paymentId === 'object' ? o.paymentId : null;
+                      const amount = Number(
+                        payment?.amountINR ?? o.priceINR ?? o.amountINR ?? o.totalAmountINR ?? 0
+                      );
+                      const rawPayStatus = String(payment?.status || o.paymentStatus || (o.status === 'pending_payment' ? 'pending' : o.status === 'refunded' ? 'refunded' : 'pending')).toLowerCase();
+                      const payLabel =
+                        rawPayStatus === 'paid'
+                          ? 'Paid'
+                          : rawPayStatus === 'created' || rawPayStatus === 'pending'
+                          ? 'Pending'
+                          : rawPayStatus === 'failed'
+                          ? 'Failed'
+                          : rawPayStatus === 'refunded'
+                          ? 'Refunded'
+                          : rawPayStatus;
+                      const orderStatusRaw =
+                        rawPayStatus === 'paid' && o.status === 'pending_payment'
+                          ? 'paid'
+                          : String(o.status || 'pending_payment');
+                      const orderStatusLabel = orderStatusRaw
+                        .replace(/_/g, ' ')
+                        .replace(/\b\w/g, (ch) => ch.toUpperCase());
+                      return (
+                        <tr key={o._id || idx} className="border-b border-[#E2E6E3]/70">
+                          <td className="py-2 pr-3 font-medium">{o.candidateId?.fullName || o.userId?.fullName || o.candidateName || '—'}</td>
+                          <td className="py-2 pr-3">{o.serviceTitle || o.service?.title || o.serviceType || '—'}</td>
+                          <td className="py-2 pr-3 font-semibold tabular-nums">{formatINR(amount)}</td>
+                          <td className="py-2 pr-3">{o.createdAt ? new Date(o.createdAt).toLocaleDateString('en-IN') : '—'}</td>
+                          <td className="py-2 pr-3">{orderStatusLabel}</td>
+                          <td className="py-2">
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                                payLabel === 'Paid'
+                                  ? 'bg-emerald-50 text-emerald-700'
+                                  : payLabel === 'Pending'
+                                  ? 'bg-amber-50 text-amber-700'
+                                  : payLabel === 'Failed'
+                                  ? 'bg-red-50 text-red-700'
+                                  : 'bg-slate-100 text-slate-700'
+                              }`}
+                            >
+                              {payLabel}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -532,28 +667,15 @@ export function SettingsView() {
         <input required placeholder="Label (e.g. Cloud Ops)" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
         <button type="submit" className="rounded-xl bg-[#1E354D] px-4 py-2 text-sm font-semibold text-white">+ Add Config</button>
       </form>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
-          <h2 className="font-serif text-lg font-bold">Master Configs ({configs.length})</h2>
-          <div className="mt-3 max-h-72 overflow-y-auto space-y-1.5 text-xs">
-            {configs.map((c) => (
-              <div key={c._id} className="flex justify-between border-b border-[#E2E6E3] pb-1">
-                <span>{c.label} ({c.category})</span>
-                <span className="text-[#5C6460]">{c.key}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
-          <h2 className="font-serif text-lg font-bold">Locations ({locations.length}) &amp; Roles ({roles.length})</h2>
-          <div className="mt-3 max-h-72 overflow-y-auto space-y-1.5 text-xs">
-            {roles.map((r) => (
-              <div key={r._id} className="flex justify-between border-b border-[#E2E6E3] pb-1">
-                <span className="font-semibold">{r.name}</span>
-                <span className="text-[#5C6460]">{r.permissions?.length ?? 0} permissions</span>
-              </div>
-            ))}
-          </div>
+      <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
+        <h2 className="font-serif text-lg font-bold">Master Configs ({configs.length})</h2>
+        <div className="mt-3 max-h-72 overflow-y-auto space-y-1.5 text-xs">
+          {configs.map((c) => (
+            <div key={c._id} className="flex justify-between border-b border-[#E2E6E3] pb-1">
+              <span>{c.label} ({c.category})</span>
+              <span className="text-[#5C6460]">{c.key}</span>
+            </div>
+          ))}
         </div>
       </div>
     </div>

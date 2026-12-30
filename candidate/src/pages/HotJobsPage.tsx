@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Flame, MapPin, Briefcase, Building2, Search } from 'lucide-react';
-import { formatINR } from '@essprout/utils';
+import { Flame, MapPin, Briefcase, Building2, Search, Clock, Calendar } from 'lucide-react';
+import { formatDate, formatINR } from '@essprout/utils';
 import type { JobSummary } from '@essprout/types';
 import { candidateApi, getStoredUser } from '../lib/api';
 import ProfileDropdown from '../components/ProfileDropdown';
@@ -202,12 +202,12 @@ export default function HotJobsPage() {
                         navigate(`/jobs/${job._id}`);
                       }
                     }}
-                    className="flex cursor-pointer flex-col justify-between rounded-2xl border border-[#E2E6E3] bg-white p-6 transition hover:border-[#079B55]/50 hover:shadow-sm"
+                    className="flex cursor-pointer flex-col justify-between rounded-2xl border border-[#E2E6E3] bg-white p-5 transition hover:border-[#079B55]/50 hover:shadow-sm"
                   >
                     <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-start gap-3">
-                          <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-white">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E2E6E3] bg-white">
                             {logoUrl ? (
                               <img
                                 src={logoUrl}
@@ -218,29 +218,47 @@ export default function HotJobsPage() {
                               <Building2 className="h-5 w-5 text-[#079B55]" />
                             )}
                           </div>
-                          <div>
-                            <span className="text-xs font-medium text-[#5C6460]">{companyName}</span>
-                            <h2 className="mt-0.5 text-lg font-semibold text-[#151515]">{job.title}</h2>
-                          </div>
+                          <span className="text-sm font-medium text-[#5C6460]">{companyName}</span>
                         </div>
                         <span className="shrink-0 rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-semibold text-[#92400E]">
                           Hot Job
                         </span>
                       </div>
-                      <div className="mt-3 flex flex-wrap gap-2 text-xs text-[#5C6460]">
-                        <span className="flex items-center gap-1 rounded-md bg-[#F7F8F6] px-2.5 py-1">
+                      <h2 className="mt-4 text-lg font-bold text-[#151515]">{job.title}</h2>
+                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#5C6460]">
+                        <span className="inline-flex items-center gap-1">
                           <MapPin className="h-3.5 w-3.5" /> {job.location}
                         </span>
-                        <span className="rounded-md bg-[#F7F8F6] px-2.5 py-1">{job.jobType}</span>
-                        <span className="rounded-md bg-[#F7F8F6] px-2.5 py-1">{job.workMode}</span>
-                        {job.salaryMin != null && job.salaryMax != null && (
-                          <span className="rounded-md bg-[#F7F8F6] px-2.5 py-1">
-                            {formatINR(job.salaryMin)} – {formatINR(job.salaryMax)}
-                          </span>
-                        )}
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="h-3.5 w-3.5" /> {job.jobType}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Briefcase className="h-3.5 w-3.5" /> Exp: {job.experienceMin ?? 0}–{job.experienceMax ?? 0} yrs
+                        </span>
                       </div>
+                      {job.salaryMin != null && job.salaryMax != null && (
+                        <p className="mt-3 text-sm font-bold text-[#079B55]">
+                          {formatINR(job.salaryMin)} – {formatINR(job.salaryMax)} / year
+                        </p>
+                      )}
+                      {job.skills && job.skills.length > 0 && (
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          {job.skills.slice(0, 4).map((skill) => (
+                            <span
+                              key={skill}
+                              className="rounded-md bg-[#E6F5ED] px-2.5 py-1 text-[11px] font-medium text-[#056B3C]"
+                            >
+                              {skill}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                    <div className="mt-5 flex justify-end border-t border-[#E2E6E3] pt-4">
+                    <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E6E3] pt-3.5">
+                      <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] text-[#5C6460]">
+                        <Calendar className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                        Posted {formatDate(job.createdAt)}
+                      </span>
                       <button
                         type="button"
                         onClick={(e) => {
@@ -248,9 +266,9 @@ export default function HotJobsPage() {
                           setFeedback(null);
                           setSelectedJob(job);
                         }}
-                        className="rounded-lg bg-[#079B55] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#056B3C]"
+                        className="shrink-0 whitespace-nowrap rounded-xl border border-[#079B55] bg-white px-4 py-1.5 text-xs font-semibold text-[#079B55] transition hover:bg-[#079B55] hover:text-white"
                       >
-                        Apply Now
+                        Apply Now →
                       </button>
                     </div>
                   </div>

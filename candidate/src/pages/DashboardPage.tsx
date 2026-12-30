@@ -74,14 +74,18 @@ export default function DashboardPage() {
   const [noticePeriodDays, setNoticePeriodDays] = useState<number>(0);
   const [languagesText, setLanguagesText] = useState('');
   const [certName, setCertName] = useState('');
+  const [isEditingProfile, setIsEditingProfile] = useState(true);
+  const [openedNotificationId, setOpenedNotificationId] = useState<string | null>(null);
   const [certIssuer, setCertIssuer] = useState('');
-  const [certifications, setCertifications] = useState<Array<{ name: string; issuer?: string }>>([]);
+  const [certFile, setCertFile] = useState<string>('');
+  const [certifications, setCertifications] = useState<Array<{ name: string; issuer?: string; fileName?: string }>>([]);
   const [eduDegree, setEduDegree] = useState('');
   const [eduInst, setEduInst] = useState('');
   const [education, setEducation] = useState<Array<{ degree: string; institution: string }>>([]);
   const [expTitle, setExpTitle] = useState('');
   const [expCompany, setExpCompany] = useState('');
-  const [experience, setExperience] = useState<Array<{ title: string; company: string; startDate: string }>>([]);
+  const [expFile, setExpFile] = useState<string>('');
+  const [experience, setExperience] = useState<Array<{ title: string; company: string; startDate: string; fileName?: string }>>([]);
 
   const [privacy, setPrivacy] = useState<{
     profileVisibility: 'public' | 'employers_only' | 'private';
@@ -127,6 +131,10 @@ export default function DashboardPage() {
         setEducation(p.education || []);
         setExperience(p.experience || []);
         if (p.privacySettings) setPrivacy(p.privacySettings);
+        const hasSavedProfile = Boolean(
+          p.headline || (p.skills && p.skills.length > 0) || p.qualification || p.currentCity
+        );
+        setIsEditingProfile(!hasSavedProfile);
       }
       setRecommendedJobs(recRes.data?.data ?? []);
       setApplications(appRes.data?.data ?? []);
@@ -172,6 +180,7 @@ export default function DashboardPage() {
       if (data.success) {
         setProfile(data.data);
         setSaveMsg('Profile updated successfully.');
+        setIsEditingProfile(false);
       }
     } catch {
       setSaveMsg('Could not update profile.');
@@ -559,6 +568,110 @@ export default function DashboardPage() {
                   )}
                 </div>
 
+                {!isEditingProfile ? (
+                  <div className="space-y-4 rounded-2xl border border-[#E2E6E3] bg-white p-6">
+                    <div className="flex items-center justify-between gap-3">
+                      <h2 className="font-serif text-xl font-bold">Profile Details</h2>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full bg-[#E6F5ED] px-3 py-1 text-xs font-semibold text-[#056B3C]">
+                          {completionPct}% Complete
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setIsEditingProfile(true)}
+                          className="rounded-lg border border-[#079B55] px-3 py-1 text-xs font-semibold text-[#079B55] hover:bg-[#E6F5ED]"
+                        >
+                          Edit
+                        </button>
+                      </div>
+                    </div>
+                    <div className="grid gap-4 text-sm sm:grid-cols-2">
+                      <div>
+                        <p className="text-xs font-medium text-[#5C6460]">Headline</p>
+                        <p className="mt-0.5 font-medium text-[#151515]">{headline || '—'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium text-[#5C6460]">Skills</p>
+                        <p className="mt-0.5 text-[#151515]">{skillsText || '—'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium text-[#5C6460]">Years of Experience</p>
+                        <p className="mt-0.5 text-[#151515]">{experienceYears} yrs</p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium text-[#5C6460]">Qualification</p>
+                        <p className="mt-0.5 text-[#151515]">{qualification || '—'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium text-[#5C6460]">Current City</p>
+                        <p className="mt-0.5 text-[#151515]">{currentCity || '—'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium text-[#5C6460]">Preferred Cities</p>
+                        <p className="mt-0.5 text-[#151515]">{preferredText || '—'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium text-[#5C6460]">Expected CTC (INR)</p>
+                        <p className="mt-0.5 text-[#151515]">
+                          {expectedSalaryINR === '' ? '—' : `₹${Number(expectedSalaryINR).toLocaleString('en-IN')}`}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium text-[#5C6460]">Notice Period</p>
+                        <p className="mt-0.5 text-[#151515]">{noticePeriodDays} days</p>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <p className="text-xs font-medium text-[#5C6460]">Languages</p>
+                        <p className="mt-0.5 text-[#151515]">{languagesText || '—'}</p>
+                      </div>
+                    </div>
+                    <div className="space-y-2 border-t border-[#E2E6E3] pt-3 text-xs">
+                      <p className="font-semibold">Education ({education.length})</p>
+                      {education.length === 0 ? (
+                        <p className="text-[#5C6460]">No education added yet.</p>
+                      ) : (
+                        <ul className="space-y-1">
+                          {education.map((ed, idx) => (
+                            <li key={idx} className="text-[#151515]">
+                              <span className="font-medium">{ed.degree}</span> — {ed.institution}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                    <div className="space-y-2 border-t border-[#E2E6E3] pt-3 text-xs">
+                      <p className="font-semibold">Work Experience ({experience.length})</p>
+                      {experience.length === 0 ? (
+                        <p className="text-[#5C6460]">No work experience added yet.</p>
+                      ) : (
+                        <ul className="space-y-1">
+                          {experience.map((ex, idx) => (
+                            <li key={idx} className="text-[#151515]">
+                              <span className="font-medium">{ex.title}</span> — {ex.company}
+                              {ex.fileName ? ` (${ex.fileName})` : ''}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                    <div className="space-y-2 border-t border-[#E2E6E3] pt-3 text-xs">
+                      <p className="font-semibold">Certifications ({certifications.length})</p>
+                      {certifications.length === 0 ? (
+                        <p className="text-[#5C6460]">No certifications added yet.</p>
+                      ) : (
+                        <ul className="space-y-1">
+                          {certifications.map((c, idx) => (
+                            <li key={idx} className="text-[#151515]">
+                              <span className="font-medium">{c.name}</span>
+                              {c.issuer ? ` — ${c.issuer}` : ''}
+                              {c.fileName ? ` (${c.fileName})` : ''}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </div>
+                ) : (
                 <form
                   onSubmit={handleProfileSave}
                   className="space-y-4 rounded-2xl border border-[#E2E6E3] bg-white p-6"
@@ -574,69 +687,123 @@ export default function DashboardPage() {
                       Recommended missing fields: {missingFields.join(', ')}
                     </p>
                   )}
-                  <input
-                    value={headline}
-                    onChange={(e) => setHeadline(e.target.value)}
-                    placeholder="Headline (e.g., Full-Stack Engineer)"
-                    className="w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
-                  />
-                  <input
-                    value={skillsText}
-                    onChange={(e) => setSkillsText(e.target.value)}
-                    placeholder="Skills (comma separated)"
-                    className="w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
-                  />
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="space-y-1">
+                    <label htmlFor="profile-headline" className="block text-xs font-medium text-[#5C6460]">
+                      Headline
+                    </label>
                     <input
-                      type="number"
-                      min={0}
-                      value={experienceYears}
-                      onChange={(e) => setExperienceYears(Number(e.target.value))}
-                      placeholder="Years Exp"
-                      className="rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
-                    />
-                    <input
-                      value={qualification}
-                      onChange={(e) => setQualification(e.target.value)}
-                      placeholder="Qualification"
-                      className="rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
-                    />
-                    <input
-                      value={currentCity}
-                      onChange={(e) => setCurrentCity(e.target.value)}
-                      placeholder="Current City"
-                      className="rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
+                      id="profile-headline"
+                      value={headline}
+                      onChange={(e) => setHeadline(e.target.value)}
+                      placeholder="Headline (e.g., Full-Stack Engineer)"
+                      className="w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
                     />
                   </div>
-                  <input
-                    value={preferredText}
-                    onChange={(e) => setPreferredText(e.target.value)}
-                    placeholder="Preferred Cities (e.g., Bengaluru, Pune)"
-                    className="w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
-                  />
+                  <div className="space-y-1">
+                    <label htmlFor="profile-skills" className="block text-xs font-medium text-[#5C6460]">
+                      Skills (comma separated)
+                    </label>
+                    <input
+                      id="profile-skills"
+                      value={skillsText}
+                      onChange={(e) => setSkillsText(e.target.value)}
+                      placeholder="Skills (comma separated)"
+                      className="w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
+                    />
+                  </div>
                   <div className="grid grid-cols-3 gap-3">
+                    <div className="space-y-1">
+                      <label htmlFor="profile-exp-years" className="block text-xs font-medium text-[#5C6460]">
+                        Years of Experience
+                      </label>
+                      <input
+                        id="profile-exp-years"
+                        type="number"
+                        min={0}
+                        value={experienceYears}
+                        onChange={(e) => setExperienceYears(Number(e.target.value))}
+                        placeholder="Years Exp"
+                        className="w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="profile-qualification" className="block text-xs font-medium text-[#5C6460]">
+                        Qualification
+                      </label>
+                      <input
+                        id="profile-qualification"
+                        value={qualification}
+                        onChange={(e) => setQualification(e.target.value)}
+                        placeholder="Qualification"
+                        className="w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="profile-current-city" className="block text-xs font-medium text-[#5C6460]">
+                        Current City
+                      </label>
+                      <input
+                        id="profile-current-city"
+                        value={currentCity}
+                        onChange={(e) => setCurrentCity(e.target.value)}
+                        placeholder="Current City"
+                        className="w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="profile-preferred-cities" className="block text-xs font-medium text-[#5C6460]">
+                      Preferred Cities
+                    </label>
                     <input
-                      type="number"
-                      min={0}
-                      value={expectedSalaryINR}
-                      onChange={(e) => setExpectedSalaryINR(e.target.value === '' ? '' : Number(e.target.value))}
-                      placeholder="Expected CTC (INR)"
-                      className="rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
+                      id="profile-preferred-cities"
+                      value={preferredText}
+                      onChange={(e) => setPreferredText(e.target.value)}
+                      placeholder="Preferred Cities (e.g., Bengaluru, Pune)"
+                      className="w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
                     />
-                    <input
-                      type="number"
-                      min={0}
-                      value={noticePeriodDays}
-                      onChange={(e) => setNoticePeriodDays(Number(e.target.value))}
-                      placeholder="Notice Period (days)"
-                      className="rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
-                    />
-                    <input
-                      value={languagesText}
-                      onChange={(e) => setLanguagesText(e.target.value)}
-                      placeholder="Languages (e.g., English, Hindi)"
-                      className="rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
-                    />
+                  </div>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="space-y-1">
+                      <label htmlFor="profile-expected-ctc" className="block text-xs font-medium text-[#5C6460]">
+                        Expected CTC (INR)
+                      </label>
+                      <input
+                        id="profile-expected-ctc"
+                        type="number"
+                        min={0}
+                        value={expectedSalaryINR}
+                        onChange={(e) => setExpectedSalaryINR(e.target.value === '' ? '' : Number(e.target.value))}
+                        placeholder="Expected CTC (INR)"
+                        className="w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="profile-notice-period" className="block text-xs font-medium text-[#5C6460]">
+                        Notice Period (Days)
+                      </label>
+                      <input
+                        id="profile-notice-period"
+                        type="number"
+                        min={0}
+                        value={noticePeriodDays}
+                        onChange={(e) => setNoticePeriodDays(Number(e.target.value))}
+                        placeholder="Notice Period (days)"
+                        className="w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="profile-languages" className="block text-xs font-medium text-[#5C6460]">
+                        Languages
+                      </label>
+                      <input
+                        id="profile-languages"
+                        value={languagesText}
+                        onChange={(e) => setLanguagesText(e.target.value)}
+                        placeholder="Languages (e.g., English, Hindi)"
+                        className="w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm"
+                      />
+                    </div>
                   </div>
                   <div className="space-y-2 border-t border-[#E2E6E3] pt-3">
                     <p className="text-xs font-semibold">Education ({education.length})</p>
@@ -648,27 +815,55 @@ export default function DashboardPage() {
                   </div>
                   <div className="space-y-2 border-t border-[#E2E6E3] pt-3">
                     <p className="text-xs font-semibold">Work Experience ({experience.length})</p>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2 sm:flex-nowrap">
                       <input value={expTitle} onChange={(e) => setExpTitle(e.target.value)} placeholder="Role Title" className="flex-1 rounded-lg border border-[#E2E6E3] px-2.5 py-1.5 text-xs" />
                       <input value={expCompany} onChange={(e) => setExpCompany(e.target.value)} placeholder="Company" className="flex-1 rounded-lg border border-[#E2E6E3] px-2.5 py-1.5 text-xs" />
-                      <button type="button" onClick={() => { if (expTitle && expCompany) { setExperience([...experience, { title: expTitle, company: expCompany, startDate: new Date().toISOString() }]); setExpTitle(''); setExpCompany(''); } }} className="rounded-lg border border-[#079B55] px-2.5 py-1 text-xs font-semibold text-[#079B55]">Add</button>
+                      <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E2E6E3] bg-[#F7F8F6] px-2.5 py-1.5 text-xs font-medium text-[#5C6460] hover:border-[#079B55] hover:text-[#079B55]">
+                        <span className="max-w-[90px] truncate">{expFile || 'Upload'}</span>
+                        <input
+                          type="file"
+                          accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                          className="hidden"
+                          onChange={(e) => setExpFile(e.target.files?.[0]?.name || '')}
+                        />
+                      </label>
+                      <button type="button" onClick={() => { if (expTitle && expCompany) { setExperience([...experience, { title: expTitle, company: expCompany, startDate: new Date().toISOString(), fileName: expFile || undefined }]); setExpTitle(''); setExpCompany(''); setExpFile(''); } }} className="rounded-lg border border-[#079B55] px-2.5 py-1 text-xs font-semibold text-[#079B55]">Add</button>
                     </div>
                   </div>
                   <div className="space-y-2 border-t border-[#E2E6E3] pt-3">
                     <p className="text-xs font-semibold">Certifications ({certifications.length})</p>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2 sm:flex-nowrap">
                       <input value={certName} onChange={(e) => setCertName(e.target.value)} placeholder="Certification Name" className="flex-1 rounded-lg border border-[#E2E6E3] px-2.5 py-1.5 text-xs" />
                       <input value={certIssuer} onChange={(e) => setCertIssuer(e.target.value)} placeholder="Issuer" className="flex-1 rounded-lg border border-[#E2E6E3] px-2.5 py-1.5 text-xs" />
-                      <button type="button" onClick={() => { if (certName) { setCertifications([...certifications, { name: certName, issuer: certIssuer || undefined }]); setCertName(''); setCertIssuer(''); } }} className="rounded-lg border border-[#079B55] px-2.5 py-1 text-xs font-semibold text-[#079B55]">Add</button>
+                      <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E2E6E3] bg-[#F7F8F6] px-2.5 py-1.5 text-xs font-medium text-[#5C6460] hover:border-[#079B55] hover:text-[#079B55]">
+                        <span className="max-w-[90px] truncate">{certFile || 'Upload'}</span>
+                        <input
+                          type="file"
+                          accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                          className="hidden"
+                          onChange={(e) => setCertFile(e.target.files?.[0]?.name || '')}
+                        />
+                      </label>
+                      <button type="button" onClick={() => { if (certName) { setCertifications([...certifications, { name: certName, issuer: certIssuer || undefined, fileName: certFile || undefined }]); setCertName(''); setCertIssuer(''); setCertFile(''); } }} className="rounded-lg border border-[#079B55] px-2.5 py-1 text-xs font-semibold text-[#079B55]">Add</button>
                     </div>
                   </div>
-                  <button
-                    type="submit"
-                    className="rounded-lg bg-[#079B55] px-5 py-2.5 text-sm font-semibold text-white"
-                  >
-                    Save Profile
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-[#079B55] px-5 py-2.5 text-sm font-semibold text-white"
+                    >
+                      Save Profile
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingProfile(false)}
+                      className="rounded-lg border border-[#E2E6E3] px-4 py-2.5 text-sm font-medium text-[#5C6460] hover:border-[#151515]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
                 </form>
+                )}
               </div>
             )}
 
@@ -952,17 +1147,79 @@ export default function DashboardPage() {
 
             {tab === 'notifications' && (
               <div className="rounded-2xl border border-[#E2E6E3] bg-white p-6">
-                <h2 className="font-serif text-xl font-bold">Notifications</h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-serif text-xl font-bold">Notifications</h2>
+                  {notifications.some((n) => !n.isRead) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotifications((prev) => prev.map((item) => ({ ...item, isRead: true })));
+                        candidateApi.patch('/notifications/read-all').catch(() => {});
+                      }}
+                      className="rounded-lg border border-[#E2E6E3] px-3 py-1 text-xs font-semibold text-[#079B55] hover:bg-[#E6F5ED]"
+                    >
+                      Mark All as Read
+                    </button>
+                  )}
+                </div>
                 {notifications.length === 0 ? (
                   <p className="mt-3 text-sm text-[#5C6460]">No notifications yet.</p>
                 ) : (
                   <div className="mt-4 space-y-2">
-                    {notifications.map((n) => (
-                      <div key={n._id} className="rounded-xl border border-[#E2E6E3] p-3 text-xs">
-                        <p className="font-semibold">{n.title}</p>
-                        <p className="text-[#5C6460]">{n.message} • {formatDateTimeIST(n.createdAt)}</p>
-                      </div>
-                    ))}
+                    {notifications.map((n) => {
+                      const isOpen = openedNotificationId === n._id;
+                      const isRead = Boolean(n.isRead);
+                      const handleMarkRead = () => {
+                        setNotifications((prev) =>
+                          prev.map((item) => (item._id === n._id ? { ...item, isRead: true } : item))
+                        );
+                        candidateApi.patch(`/notifications/${n._id}/read`).catch(() => {});
+                      };
+                      return (
+                        <div
+                          key={n._id}
+                          onClick={() => setOpenedNotificationId(isOpen ? null : n._id)}
+                          className={`cursor-pointer rounded-xl border p-3 text-xs transition ${
+                            isRead ? 'border-[#E2E6E3] bg-white' : 'border-[#079B55]/30 bg-[#E6F5ED]/40'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <p className="font-semibold text-[#151515]">
+                                {!isRead && (
+                                  <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#079B55]" />
+                                )}
+                                {n.title}
+                              </p>
+                              <p className={`mt-0.5 text-[#5C6460] ${isOpen ? 'whitespace-pre-line' : 'truncate'}`}>
+                                {n.message}
+                              </p>
+                              <p className="mt-1 text-[11px] text-[#5C6460]">
+                                {formatDateTimeIST(n.createdAt)}
+                              </p>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-2">
+                              {isRead ? (
+                                <span className="rounded-full bg-[#F7F8F6] px-2 py-0.5 text-[11px] font-medium text-[#5C6460]">
+                                  Read
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleMarkRead();
+                                  }}
+                                  className="rounded-lg border border-[#079B55] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#079B55] hover:bg-[#E6F5ED]"
+                                >
+                                  Mark as Read
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>

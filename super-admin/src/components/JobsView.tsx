@@ -138,7 +138,7 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
 
   useEffect(() => {
     loadJobs();
-  }, [statusFilter, jobTypeFilter, hotOnly]);
+  }, [search, statusFilter, jobTypeFilter, hotOnly]);
 
   const handleDecision = async (jobId: string, action: 'approve' | 'reject' | 'pause' | 'close') => {
     const reason =
@@ -389,57 +389,30 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
         </div>
       )}
 
-      <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5 space-y-4">
-          <h2 className="font-serif text-lg font-bold text-[#151515]">Hot Job Promotion Packages</h2>
-          <form onSubmit={handleCreatePackage} className="grid gap-3 sm:grid-cols-4">
-            <input required placeholder="Package Name (e.g. 7-Day Boost)" value={pkgForm.name} onChange={(e) => setPkgForm({ ...pkgForm, name: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-            <input required type="number" min={1} placeholder="Duration (Days)" value={pkgForm.durationDays} onChange={(e) => setPkgForm({ ...pkgForm, durationDays: Number(e.target.value) })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-            <input required type="number" min={1} placeholder="Price (INR)" value={pkgForm.priceINR} onChange={(e) => setPkgForm({ ...pkgForm, priceINR: Number(e.target.value) })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-            <button type="submit" className="rounded-xl bg-[#1E354D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#152638]">+ Add Package</button>
-          </form>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-[#E2E6E3] text-xs uppercase text-[#5C6460]">
-                  <th className="px-3 py-2">Package</th>
-                  <th className="px-3 py-2">Duration</th>
-                  <th className="px-3 py-2">Price</th>
-                  <th className="px-3 py-2">Status</th>
-                  <th className="px-3 py-2">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {packages.map((p) => (
-                  <tr key={p._id} className="border-b border-[#E2E6E3] last:border-0">
-                    <td className="px-3 py-2 font-medium">{p.name}</td>
-                    <td className="px-3 py-2 text-xs">{p.durationDays} Days</td>
-                    <td className="px-3 py-2 text-xs font-semibold">₹{p.priceINR}</td>
-                    <td className="px-3 py-2 text-xs">{p.isActive ? 'Active' : 'Inactive'}</td>
-                    <td className="px-3 py-2 text-xs space-x-2">
-                      <button type="button" onClick={() => handleEditPackage(p)} className="rounded-lg border border-[#E2E6E3] px-2.5 py-1">Edit</button>
-                      <button type="button" onClick={() => handleTogglePackage(p)} className="rounded-lg border border-[#E2E6E3] px-2.5 py-1">
-                        {p.isActive ? 'Deactivate' : 'Activate'}
-                      </button>
-                      <button type="button" onClick={() => handleDeletePackage(p)} className="rounded-lg border border-red-200 px-2.5 py-1 text-red-600 hover:bg-red-50">
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-      </div>
-
       <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
         <div className="flex flex-wrap items-center gap-3">
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search job title..."
-            className="flex-1 rounded-xl border border-[#E2E6E3] px-3.5 py-2 text-sm"
-          />
+          <div className="relative flex-1">
+            <svg
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5C6460]"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"
+              />
+            </svg>
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search job title..."
+              className="w-full rounded-xl border border-[#E2E6E3] py-2 pl-9 pr-3.5 text-sm"
+            />
+          </div>
           {!hotOnly && (
             <select
               value={jobTypeFilter}
@@ -463,12 +436,6 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
             <option value="rejected">Rejected</option>
             <option value="closed">Closed</option>
           </select>
-          <button
-            onClick={loadJobs}
-            className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-sm font-medium hover:border-[#1E354D]"
-          >
-            Search
-          </button>
         </div>
 
         <div className="mt-4 overflow-x-auto">
@@ -521,7 +488,7 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
                           onClick={() => handleDecision(j._id, 'approve')}
                           className="rounded-lg border border-[#1E354D] px-2.5 py-1 text-[#1E354D]"
                         >
-                          Approve/Publish
+                          Approve
                         </button>
                       )}
                       <button

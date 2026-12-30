@@ -55,6 +55,7 @@ jobsRouter.get('/', async (req, res, next) => {
   try {
     const {
       q,
+      companyId,
       location,
       state,
       district,
@@ -76,6 +77,9 @@ jobsRouter.get('/', async (req, res, next) => {
     } = req.query;
 
     const filter: Record<string, unknown> = { status: 'published', isDeleted: false };
+    if (companyId && /^[0-9a-fA-F]{24}$/.test(String(companyId))) {
+      filter.companyId = String(companyId);
+    }
     if (q) {
       const rx = { $regex: String(q), $options: 'i' };
       filter.$or = [{ title: rx }, { skills: rx }, { category: rx }];

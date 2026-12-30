@@ -273,6 +273,30 @@ adminRouter.get('/users', async (req, res, next) => {
   }
 });
 
+adminRouter.patch('/users/:id', async (req: AuthenticatedRequest & RequestWithId, res, next) => {
+  try {
+    const parsed = z.object({ isActive: z.boolean() }).parse(req.body);
+    const updated = await UserModel.findOneAndUpdate(
+      { _id: req.params.id, isDeleted: false },
+      { isActive: parsed.isActive },
+      { new: true }
+    )
+      .select('-passwordHash -refreshTokenHash -otpCode')
+      .lean();
+    if (!updated) {
+      res.status(404).json({ success: false, message: 'User not found' });
+      return;
+    }
+    res.json({
+      success: true,
+      message: parsed.isActive ? 'User activated' : 'User suspended',
+      data: updated,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 adminRouter.get('/users/:id', async (req, res, next) => {
   try {
     const user = await UserModel.findOne({ _id: req.params.id, isDeleted: false })
@@ -1095,10 +1119,9 @@ const hotPackageSchema = z.object({
 
 adminRouter.get('/branches', async (req, res, next) => {
   try {
-    const filter: Record<string, unknown> = {};
-    if (req.query.status) {
-      filter.approvalStatus = String(req.query.status);
-    }
+    const filter: Record<string, unknown> = req.query.status
+      ? { approvalStatus: String(req.query.status) }
+      : { approvalStatus: { $ne: 'draft' } };
     const branches = await CompanyBranchModel.find(filter)
       .populate('companyId', 'name email industry location verificationStatus')
       .populate('reviewedBy', 'fullName email')

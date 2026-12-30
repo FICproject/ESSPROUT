@@ -91,7 +91,6 @@ export function BranchVerificationView() {
           <option value="approved">Approved</option>
           <option value="rejected">Rejected</option>
           <option value="resubmission_required">Resubmission Required</option>
-          <option value="draft">Draft</option>
         </select>
       </div>
 
@@ -304,13 +303,19 @@ export function BranchVerificationView() {
               >
                 Reject
               </button>
-              <button
-                type="button"
-                onClick={() => handleDecision(selected._id, 'approve')}
-                className="rounded-xl bg-[#1E354D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#152638]"
-              >
-                Approve Branch
-              </button>
+              {(selected.approvalStatus || selected.verificationStatus) !== 'approved' ? (
+                <button
+                  type="button"
+                  onClick={() => handleDecision(selected._id, 'approve')}
+                  className="rounded-xl bg-[#1E354D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#152638]"
+                >
+                  Approve Branch
+                </button>
+              ) : (
+                <span className="inline-flex items-center rounded-xl bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-700 border border-emerald-200">
+                  Approved
+                </span>
+              )}
             </div>
           </div>
         </div>

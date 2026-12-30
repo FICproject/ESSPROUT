@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
 import { EmployerSubscriptionsView } from './components/EmployerSubscriptionsView';
+import { EmployerSupportView } from './components/EmployerSupportView';
 import { EmployerFullRegistrationForm } from './components/EmployerFullRegistrationForm';
 import {
   PERMISSIONS,
@@ -98,7 +99,10 @@ function formatRoleLabel(role: UserRole): string {
 }
 
 function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) {
-  const [mode, setMode] = useState<'login' | 'register' | 'otp' | 'forgot' | 'reset'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'otp' | 'forgot' | 'reset'>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('plan') ? 'register' : 'login';
+  });
   const [companyName, setCompanyName] = useState('');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -244,7 +248,7 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
             <p className="text-xs font-semibold uppercase tracking-wider text-[#2C4364]">
               ESSPROUT Employer &amp; HR Portal
             </p>
-            <h1 className="font-serif text-xl font-bold text-[#151515]">
+            <h1 className="whitespace-nowrap font-serif text-lg font-bold text-[#151515]">
               {mode === 'login'
                 ? 'Sign In (Employer & Internal HR)'
                 : mode === 'register'
@@ -569,6 +573,12 @@ function getNavItems(user: PortalSessionUser): NavItem[] {
         href: '/employer/company-profile',
         icon: Building2,
         allowed: user.role === 'company_owner',
+      },
+      {
+        name: 'Support',
+        href: '/employer/support',
+        icon: ClipboardList,
+        allowed: true,
       },
     ].filter((item) => item.allowed);
   }
@@ -1030,10 +1040,14 @@ function App() {
       ? session.user
       : null;
   });
+  const [authChecking, setAuthChecking] = useState<boolean>(() => Boolean(getSession()?.accessToken));
 
   useEffect(() => {
     const session = getSession();
-    if (!session?.accessToken) return;
+    if (!session?.accessToken) {
+      setAuthChecking(false);
+      return;
+    }
     employerApi
       .get('/auth/me')
       .then(async (res) => {
@@ -1047,11 +1061,15 @@ function App() {
           try {
             const compRes = await employerApi.get('/companies/me');
             const status = compRes.data?.data?.verificationStatus || compRes.data?.data?.status;
-            setUser({
+            const approved = status === 'approved' || status === 'verified';
+            const updatedUser = {
               ...me,
-              companyApproved: status === 'approved' || status === 'verified',
+              companyApproved: approved,
+              verificationStatus: status,
               companyName: compRes.data?.data?.name,
-            });
+            };
+            setUser(updatedUser);
+            setSession({ ...session, user: updatedUser });
             return;
           } catch {
             setUser({ ...me, companyApproved: false });
@@ -1063,6 +1081,9 @@ function App() {
       .catch(() => {
         clearSession();
         setUser(null);
+      })
+      .finally(() => {
+        setAuthChecking(false);
       });
   }, []);
 
@@ -1072,7 +1093,15 @@ function App() {
       const res = await employerApi.get('/companies/me');
       const status = res.data?.data?.verificationStatus || res.data?.data?.status;
       if (status === 'approved' || status === 'verified') {
-        setUser({ ...user, companyApproved: true, companyName: res.data?.data?.name });
+        const updatedUser = {
+          ...user,
+          companyApproved: true,
+          verificationStatus: status,
+          companyName: res.data?.data?.name,
+        };
+        setUser(updatedUser);
+        const session = getSession();
+        if (session) setSession({ ...session, user: updatedUser });
       }
     } catch {
       // ignore
@@ -1088,6 +1117,14 @@ function App() {
     clearSession();
     setUser(null);
   };
+
+  if (authChecking) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F7F8F6] text-sm text-[#5C6460]">
+        Loading...
+      </div>
+    );
+  }
 
   if (!user) {
     return <LoginPage onLogin={setUser} />;
@@ -1170,6 +1207,14 @@ function App() {
             element={
               <RoleGuard allowed={isEmployer} fallback={defaultRoute}>
                 <EmployerDashboardView />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/employer/support"
+            element={
+              <RoleGuard allowed={isEmployer || isInternalHrRole(user.role)} fallback={defaultRoute}>
+                <EmployerSupportView />
               </RoleGuard>
             }
           />

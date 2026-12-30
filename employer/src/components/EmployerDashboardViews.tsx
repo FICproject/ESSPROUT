@@ -475,7 +475,16 @@ export function CompanyProfileView({
                   <option key={t} value={t}>{t}</option>
                 ))}
               </select>
-              <input disabled={!isOwner} type="number" placeholder="Year of Establishment *" value={form.yearOfEstablishment} onChange={(e) => setForm({ ...form, yearOfEstablishment: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              <input
+                disabled={!isOwner}
+                type="text"
+                inputMode="numeric"
+                maxLength={4}
+                placeholder="Year of Establishment *"
+                value={form.yearOfEstablishment}
+                onChange={(e) => setForm({ ...form, yearOfEstablishment: e.target.value.replace(/\D/g, '').slice(0, 4) })}
+                className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm"
+              />
               <select disabled={!isOwner} value={form.size} onChange={(e) => setForm({ ...form, size: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm">
                 <option value="">Company Size *</option>
                 {['1–10 Employees', '11–50 Employees', '51–200 Employees', '201–500 Employees', '500+ Employees'].map((s) => (
@@ -591,7 +600,41 @@ export function CompanyProfileView({
 export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: boolean }) {
   const [users, setUsers] = useState<any[]>([]);
   const [branches, setBranches] = useState<any[]>([]);
-  const [branchForm, setBranchForm] = useState({ name: '', code: '', location: '', address: '' });
+  const emptyBranchForm = {
+    name: '',
+    code: '',
+    location: '',
+    address: '',
+    aadhaarNumber: '',
+    aadhaarDocUrl: '',
+    panNumber: '',
+    panDocUrl: '',
+    incorporationDocUrl: '',
+    gstNumber: '',
+    cinNumber: '',
+  };
+  const [branchForm, setBranchForm] = useState(emptyBranchForm);
+  const [branchModalError, setBranchModalError] = useState('');
+
+  const handleBranchFileUpload = (
+    field: 'aadhaarDocUrl' | 'panDocUrl' | 'incorporationDocUrl',
+    file?: File
+  ) => {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setBranchModalError('Document size must be 5 MB or smaller.');
+      return;
+    }
+    setBranchModalError('');
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setBranchForm((prev) => ({ ...prev, [field]: reader.result as string }));
+      }
+    };
+    reader.onerror = () => setBranchModalError('Failed to read selected file.');
+    reader.readAsDataURL(file);
+  };
   const [form, setForm] = useState({
     fullName: '',
     email: '',
@@ -622,18 +665,28 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
     load();
   }, []);
 
-  const handleCreateBranch = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreateBranch = async (
+    e: React.FormEvent | null,
+    approvalStatus: 'draft' | 'pending_approval' = 'pending_approval'
+  ) => {
+    if (e) e.preventDefault();
     setError('');
+    setBranchModalError('');
     setFeedback('');
     try {
-      await employerApi.post('/companies/branches', branchForm);
-      setFeedback(`Branch "${branchForm.name}" created.`);
-      setBranchForm({ name: '', code: '', location: '', address: '' });
+      await employerApi.post('/companies/branches', { ...branchForm, approvalStatus });
+      setFeedback(
+        approvalStatus === 'draft'
+          ? `Branch "${branchForm.name}" saved as draft.`
+          : `Branch "${branchForm.name}" submitted for Admin approval.`
+      );
+      setBranchForm(emptyBranchForm);
       setShowBranchForm(false);
       load();
     } catch (err: any) {
-      setError(err?.response?.data?.message || 'Failed to create branch.');
+      const msg = err?.response?.data?.message || 'Failed to create branch.';
+      setBranchModalError(msg);
+      setError(msg);
     }
   };
 
@@ -779,6 +832,17 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
     }
   };
 
+  const handleDeleteHr = async (u: any) => {
+    if (!window.confirm(`Delete user ${u.email}? This action cannot be undone.`)) return;
+    try {
+      await employerApi.delete(`/companies/hr-accounts/${u._id}`);
+      setFeedback(`Deleted user ${u.email}.`);
+      load();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to delete user.');
+    }
+  };
+
   const hrManagers = users.filter((u) => u.role === 'recruitment_manager');
 
   return (
@@ -844,27 +908,49 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
                     <td className="px-3 py-2 text-xs">
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                          b.isActive === false
-                            ? 'bg-red-50 text-red-700'
-                            : 'bg-[#EAEFF5] text-[#1F3048]'
+                          b.approvalStatus === 'approved'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : b.approvalStatus === 'rejected'
+                              ? 'bg-red-50 text-red-700 border border-red-200'
+                              : b.approvalStatus === 'resubmission_required'
+                                ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                                : 'bg-amber-50 text-amber-800 border border-amber-200'
                         }`}
                       >
-                        {b.isActive === false ? 'Suspended' : 'Active'}
+                        {(b.approvalStatus || 'pending_approval').replace(/_/g, ' ')}
                       </span>
+                      {b.rejectionReason && (
+                        <p className="mt-1 text-[10px] text-red-600">{b.rejectionReason}</p>
+                      )}
                     </td>
                     <td className="px-3 py-2 text-xs">
-                      <select
-                        value={b.hrManagerId?._id ?? b.hrManagerId ?? ''}
-                        onChange={(e) => handleAssignManager(b._id, e.target.value)}
-                        className="rounded-lg border border-[#E2E6E3] px-2 py-1 text-xs"
-                      >
-                        <option value="">Select HR Manager...</option>
-                        {hrManagers.map((m) => (
-                          <option key={m._id} value={m._id}>
-                            {m.fullName} ({m.email})
-                          </option>
-                        ))}
-                      </select>
+                      {b.approvalStatus && b.approvalStatus !== 'approved' ? (
+                        <div>
+                          <select
+                            disabled
+                            value=""
+                            className="cursor-not-allowed rounded-lg border border-[#E2E6E3] bg-[#F7F8F6] px-2 py-1 text-xs text-[#5C6460] opacity-70"
+                          >
+                            <option value="">Select HR Manager...</option>
+                          </select>
+                          <p className="mt-1 text-[10px] text-[#5C6460]">
+                            HR Manager assignment is available only after Admin approval of this branch.
+                          </p>
+                        </div>
+                      ) : (
+                        <select
+                          value={b.hrManagerId?._id ?? b.hrManagerId ?? ''}
+                          onChange={(e) => handleAssignManager(b._id, e.target.value)}
+                          className="rounded-lg border border-[#E2E6E3] px-2 py-1 text-xs"
+                        >
+                          <option value="">Select HR Manager...</option>
+                          {hrManagers.map((m) => (
+                            <option key={m._id} value={m._id}>
+                              {m.fullName} ({m.email})
+                            </option>
+                          ))}
+                        </select>
+                      )}
                     </td>
                     <td className="px-3 py-2 text-right">
                       <div className="inline-flex items-center gap-1.5">
@@ -977,9 +1063,14 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
 
       {showBranchForm && isCompanyOwner && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl border border-[#E2E6E3] bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between">
-              <h2 className="font-serif text-xl font-bold text-[#151515]">Add Company Branch</h2>
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E2E6E3] bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b border-[#E2E6E3] pb-3">
+              <div>
+                <h2 className="font-serif text-xl font-bold text-[#151515]">Add Company Branch</h2>
+                <p className="mt-0.5 text-xs text-[#5C6460]">
+                  Complete KYC details and upload required documents for Admin verification.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowBranchForm(false)}
@@ -988,12 +1079,63 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
                 ✕
               </button>
             </div>
-            <form onSubmit={handleCreateBranch} className="mt-4 grid gap-3 sm:grid-cols-2">
-              <input required placeholder="Branch Name (e.g. Bengaluru HQ)" value={branchForm.name} onChange={(e) => setBranchForm({ ...branchForm, name: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-              <input required placeholder="Code (e.g. BLR-01)" value={branchForm.code} onChange={(e) => setBranchForm({ ...branchForm, code: e.target.value.toUpperCase() })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-              <input required placeholder="City / Location" value={branchForm.location} onChange={(e) => setBranchForm({ ...branchForm, location: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-              <input placeholder="Address (optional)" value={branchForm.address} onChange={(e) => setBranchForm({ ...branchForm, address: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-              <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
+            <form
+              onSubmit={(e) => handleCreateBranch(e, 'pending_approval')}
+              className="mt-4 grid gap-3 sm:grid-cols-2"
+            >
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#151515]">Branch Name *</label>
+                <input required placeholder="e.g. Bengaluru HQ" value={branchForm.name} onChange={(e) => setBranchForm({ ...branchForm, name: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#151515]">Branch Code *</label>
+                <input required placeholder="e.g. BLR-01" value={branchForm.code} onChange={(e) => setBranchForm({ ...branchForm, code: e.target.value.toUpperCase() })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#151515]">City / Location *</label>
+                <input required placeholder="e.g. Bengaluru" value={branchForm.location} onChange={(e) => setBranchForm({ ...branchForm, location: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#151515]">Owner&apos;s Aadhaar Number *</label>
+                <input required maxLength={12} inputMode="numeric" placeholder="12-digit Aadhaar Number" value={branchForm.aadhaarNumber} onChange={(e) => setBranchForm({ ...branchForm, aadhaarNumber: e.target.value.replace(/\D/g, '').slice(0, 12) })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#151515]">Company PAN Number *</label>
+                <input required maxLength={10} placeholder="e.g. ABCDE1234F" value={branchForm.panNumber} onChange={(e) => setBranchForm({ ...branchForm, panNumber: e.target.value.toUpperCase().slice(0, 10) })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#151515]">GST Number *</label>
+                <input required maxLength={15} placeholder="15-character GSTIN" value={branchForm.gstNumber} onChange={(e) => setBranchForm({ ...branchForm, gstNumber: e.target.value.toUpperCase().slice(0, 15) })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-semibold text-[#151515]">Corporate Identification Number (CIN) *</label>
+                <input required maxLength={21} placeholder="21-character CIN" value={branchForm.cinNumber} onChange={(e) => setBranchForm({ ...branchForm, cinNumber: e.target.value.toUpperCase().slice(0, 21) })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-semibold text-[#151515]">Complete Branch Address *</label>
+                <textarea required rows={2} placeholder="Full street address, area, city, state, PIN code" value={branchForm.address} onChange={(e) => setBranchForm({ ...branchForm, address: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#151515]">Owner&apos;s Aadhaar Document *</label>
+                <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={(e) => handleBranchFileUpload('aadhaarDocUrl', e.target.files?.[0])} className="w-full rounded-xl border border-[#E2E6E3] px-2.5 py-1.5 text-xs" />
+                {branchForm.aadhaarDocUrl && <p className="mt-1 text-[11px] font-medium text-emerald-700">✓ Document attached</p>}
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#151515]">Company PAN Document *</label>
+                <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={(e) => handleBranchFileUpload('panDocUrl', e.target.files?.[0])} className="w-full rounded-xl border border-[#E2E6E3] px-2.5 py-1.5 text-xs" />
+                {branchForm.panDocUrl && <p className="mt-1 text-[11px] font-medium text-emerald-700">✓ Document attached</p>}
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-semibold text-[#151515]">Certificate of Incorporation Document *</label>
+                <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={(e) => handleBranchFileUpload('incorporationDocUrl', e.target.files?.[0])} className="w-full rounded-xl border border-[#E2E6E3] px-2.5 py-1.5 text-xs" />
+                {branchForm.incorporationDocUrl && <p className="mt-1 text-[11px] font-medium text-emerald-700">✓ Document attached</p>}
+              </div>
+              {branchModalError && (
+                <div className="sm:col-span-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                  {branchModalError}
+                </div>
+              )}
+              <div className="sm:col-span-2 flex flex-wrap justify-end gap-2 border-t border-[#E2E6E3] pt-3">
                 <button
                   type="button"
                   onClick={() => setShowBranchForm(false)}
@@ -1001,8 +1143,15 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
                 >
                   Cancel
                 </button>
+                <button
+                  type="button"
+                  onClick={() => handleCreateBranch(null, 'draft')}
+                  className="rounded-xl border border-[#2C4364] px-4 py-2 text-xs font-semibold text-[#2C4364]"
+                >
+                  Save as Draft
+                </button>
                 <button type="submit" className="rounded-xl bg-[#2C4364] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1F3048]">
-                  Add Branch
+                  Submit for Approval
                 </button>
               </div>
             </form>
@@ -1027,8 +1176,8 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
             </div>
             <form onSubmit={handleAddHr} className="mt-4 grid gap-3 sm:grid-cols-2">
         <input required placeholder="Full Name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-        <input required type="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-        <input required placeholder="Phone (+91)" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+        <input required type="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value.toLowerCase() })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+        <input required type="tel" inputMode="numeric" maxLength={10} placeholder="Phone (+91)" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
         <div className="relative">
           <input required type={showPassword ? 'text' : 'password'} minLength={8} placeholder="Password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 pr-10 text-sm" />
           <button
@@ -1119,6 +1268,13 @@ export function HrManagementView({ isCompanyOwner = true }: { isCompanyOwner?: b
                       className="rounded-lg border border-[#E2E6E3] px-3 py-1 hover:bg-[#F7F8F6]"
                     >
                       {u.isActive ? 'Deactivate' : 'Activate'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteHr(u)}
+                      className="rounded-lg border border-red-200 px-3 py-1 text-red-600 hover:bg-red-50"
+                    >
+                      Delete
                     </button>
                   </div>
                 </td>

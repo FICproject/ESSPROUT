@@ -66,8 +66,16 @@ export function EmployerFullRegistrationForm({
   const [logoUrl, setLogoUrl] = useState('');
   const [registrationNumber, setRegistrationNumber] = useState('');
   const [gstNumber, setGstNumber] = useState('');
+  const [panNumber, setPanNumber] = useState('');
+  const [tanNumber, setTanNumber] = useState('');
+  const [workplaceType, setWorkplaceType] = useState('');
+  const [mission, setMission] = useState('');
+  const [vision, setVision] = useState('');
+  const [benefits, setBenefits] = useState('');
   const [companyType, setCompanyType] = useState('Private Limited');
+  const [otherCompanyType, setOtherCompanyType] = useState('');
   const [industry, setIndustry] = useState('IT & Software');
+  const [otherIndustry, setOtherIndustry] = useState('');
   const [website, setWebsite] = useState('');
   const [officialCompanyEmail, setOfficialCompanyEmail] = useState('');
   const [companyContactNumber, setCompanyContactNumber] = useState('');
@@ -185,6 +193,12 @@ export function EmployerFullRegistrationForm({
         logoUrl: logoUrl || undefined,
         registrationNumber,
         gstNumber,
+        panNumber: panNumber || undefined,
+        tanNumber: tanNumber || undefined,
+        workplaceType: workplaceType || undefined,
+        mission: mission || undefined,
+        vision: vision || undefined,
+        benefits: benefits || undefined,
         companyType,
         industry,
         website,
@@ -515,32 +529,94 @@ export function EmployerFullRegistrationForm({
             />
           </div>
           <div>
-            <label className="text-[11px] font-semibold">Reg. Number (CIN/LLPIN)</label>
-            <input value={registrationNumber} onChange={(e) => setRegistrationNumber(e.target.value)} className={inputCls} />
+            <label className="text-[11px] font-semibold">Reg. Number (CIN/LLPIN) *</label>
+            <input
+              required
+              maxLength={21}
+              placeholder="CIN (21 chars) or LLPIN (7 chars)"
+              value={registrationNumber}
+              onChange={(e) => setRegistrationNumber(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 21))}
+              className={inputCls}
+            />
+            {registrationNumber.length > 0 && registrationNumber.length !== 7 && registrationNumber.length !== 21 && (
+              <p className="mt-1 text-[10px] text-red-600">
+                Enter a valid CIN (21 characters) or LLPIN (7 characters).
+              </p>
+            )}
           </div>
           <div>
             <label className="text-[11px] font-semibold">GST Number</label>
-            <input value={gstNumber} onChange={(e) => setGstNumber(e.target.value)} className={inputCls} />
+            <input
+              maxLength={15}
+              placeholder="15-character GSTIN"
+              value={gstNumber}
+              onChange={(e) => setGstNumber(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 15))}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold">PAN Number</label>
+            <input
+              maxLength={10}
+              placeholder="10-character PAN"
+              value={panNumber}
+              onChange={(e) => setPanNumber(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 10))}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold">TAN Number</label>
+            <input
+              maxLength={10}
+              placeholder="10-character TAN"
+              value={tanNumber}
+              onChange={(e) => setTanNumber(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 10))}
+              className={inputCls}
+            />
           </div>
           <div>
             <label className="text-[11px] font-semibold">Company Type</label>
             <select value={companyType} onChange={(e) => setCompanyType(e.target.value)} className={inputCls}>
               {COMPANY_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
+            {companyType === 'Other' && (
+              <input
+                value={otherCompanyType}
+                onChange={(e) => setOtherCompanyType(e.target.value)}
+                placeholder="Specify Company Type"
+                className={inputCls}
+              />
+            )}
           </div>
           <div>
             <label className="text-[11px] font-semibold">Industry</label>
             <select value={industry} onChange={(e) => setIndustry(e.target.value)} className={inputCls}>
               {INDUSTRIES.map((i) => <option key={i} value={i}>{i}</option>)}
             </select>
+            {industry === 'Other' && (
+              <input
+                value={otherIndustry}
+                onChange={(e) => setOtherIndustry(e.target.value)}
+                placeholder="Specify Industry"
+                className={inputCls}
+              />
+            )}
           </div>
           <div>
             <label className="text-[11px] font-semibold">Official Email *</label>
-            <input type="email" value={officialCompanyEmail} onChange={(e) => setOfficialCompanyEmail(e.target.value)} className={inputCls} />
+            <input type="email" value={officialCompanyEmail} onChange={(e) => setOfficialCompanyEmail(e.target.value.toLowerCase())} className={inputCls} />
           </div>
           <div>
             <label className="text-[11px] font-semibold">Contact Number *</label>
-            <input value={companyContactNumber} onChange={(e) => setCompanyContactNumber(e.target.value)} className={inputCls} />
+            <input
+              type="tel"
+              inputMode="numeric"
+              maxLength={10}
+              placeholder="10-digit mobile number"
+              value={companyContactNumber}
+              onChange={(e) => setCompanyContactNumber(e.target.value.replace(/\D/g, '').slice(0, 10))}
+              className={inputCls}
+            />
           </div>
           <div>
             <label className="text-[11px] font-semibold">Website</label>
@@ -548,7 +624,15 @@ export function EmployerFullRegistrationForm({
           </div>
           <div>
             <label className="text-[11px] font-semibold">Year Established</label>
-            <input type="number" value={yearOfEstablishment} onChange={(e) => setYearOfEstablishment(e.target.value)} placeholder="2020" className={inputCls} />
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
+              value={yearOfEstablishment}
+              onChange={(e) => setYearOfEstablishment(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              placeholder="2020"
+              className={inputCls}
+            />
           </div>
           <div className="sm:col-span-2">
             <label className="text-[11px] font-semibold">Company Size</label>
@@ -567,11 +651,16 @@ export function EmployerFullRegistrationForm({
         <div className="grid gap-2.5 sm:grid-cols-2">
           <div>
             <label className="text-[11px] font-semibold">Owner Full Name *</label>
-            <input value={fullName} onChange={(e) => setFullName(e.target.value)} className={inputCls} />
+            <input
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value.replace(/[^a-zA-Z\s]/g, ''))}
+              placeholder="Letters and spaces only"
+              className={inputCls}
+            />
           </div>
           <div>
             <label className="text-[11px] font-semibold">Owner Email *</label>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} />
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value.toLowerCase())} className={inputCls} />
           </div>
           <div>
             <label className="text-[11px] font-semibold">Owner Mobile *</label>
@@ -614,7 +703,32 @@ export function EmployerFullRegistrationForm({
           </div>
           <div>
             <label className="text-[11px] font-semibold">Country</label>
-            <input value={country} onChange={(e) => setCountry(e.target.value)} className={inputCls} />
+            <select value={country} onChange={(e) => setCountry(e.target.value)} className={inputCls}>
+              {[
+                'India',
+                'United States',
+                'United Kingdom',
+                'Canada',
+                'Australia',
+                'Singapore',
+                'United Arab Emirates',
+                'Germany',
+                'France',
+                'Japan',
+                'Malaysia',
+                'New Zealand',
+                'Netherlands',
+                'Ireland',
+                'Saudi Arabia',
+                'Qatar',
+                'South Africa',
+                'Sri Lanka',
+                'Nepal',
+                'Bangladesh',
+              ].map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
           </div>
           <div>
             <label className="text-[11px] font-semibold">State *</label>
@@ -630,7 +744,35 @@ export function EmployerFullRegistrationForm({
           </div>
           <div>
             <label className="text-[11px] font-semibold">Pincode *</label>
-            <input value={pinCode} onChange={(e) => setPinCode(e.target.value)} className={inputCls} />
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              placeholder="6-digit pincode"
+              value={pinCode}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
+                setPinCode(digits);
+                if (digits.length === 6) {
+                  fetch(`https://api.postalpincode.in/pincode/${digits}`)
+                    .then((res) => res.json())
+                    .then((data) => {
+                      const po = data?.[0]?.PostOffice?.[0];
+                      if (po) {
+                        if (po.State) setStateName(po.State);
+                        if (po.District) setDistrict(po.District);
+                        if (po.Block && po.Block !== 'NA') {
+                          setCity(po.Block);
+                        } else if (po.District) {
+                          setCity(po.District);
+                        }
+                      }
+                    })
+                    .catch(() => {});
+                }
+              }}
+              className={inputCls}
+            />
           </div>
         </div>
       )}
@@ -645,9 +787,27 @@ export function EmployerFullRegistrationForm({
             <label className="text-[11px] font-semibold">About Company</label>
             <textarea rows={2} value={aboutCompany} onChange={(e) => setAboutCompany(e.target.value)} className={inputCls} />
           </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="text-[11px] font-semibold">Workplace</label>
+              <input value={workplaceType} onChange={(e) => setWorkplaceType(e.target.value)} placeholder="e.g. Hybrid, On-site, Remote" className={inputCls} />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold">Benefits</label>
+              <input value={benefits} onChange={(e) => setBenefits(e.target.value)} placeholder="e.g. Health Insurance, Flexible Hours" className={inputCls} />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold">Mission</label>
+              <textarea rows={2} value={mission} onChange={(e) => setMission(e.target.value)} placeholder="Company mission..." className={inputCls} />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold">Vision</label>
+              <textarea rows={2} value={vision} onChange={(e) => setVision(e.target.value)} placeholder="Company vision..." className={inputCls} />
+            </div>
+          </div>
           <div className="grid gap-2 sm:grid-cols-3 text-[11px]">
             <div className="rounded-xl border border-[#E2E6E3] p-2">
-              <label className="font-semibold">Reg. Certificate</label>
+              <label className="font-semibold">Reg. Certificate *</label>
               <input
                 type="file"
                 accept=".pdf,image/*"
@@ -664,7 +824,7 @@ export function EmployerFullRegistrationForm({
               {regCertName && <p className="mt-1 flex items-center gap-1 text-[#056B3C]"><FileText className="h-3 w-3" />{regCertName}</p>}
             </div>
             <div className="rounded-xl border border-[#E2E6E3] p-2">
-              <label className="font-semibold">GST Certificate</label>
+              <label className="font-semibold">GST Certificate *</label>
               <input
                 type="file"
                 accept=".pdf,image/*"
@@ -729,7 +889,18 @@ export function EmployerFullRegistrationForm({
           </button>
         ) : <span />}
         {step < 5 ? (
-          <button type="button" onClick={() => { if (validate(step)) setStep((s) => s + 1); }} className="rounded-xl bg-[#2C4364] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1F3048]">
+          <button
+            type="button"
+            disabled={step === 4 && (!regCertName || !gstCertName)}
+            onClick={() => {
+              if (step === 4 && (!regCertName || !gstCertName)) {
+                setError('Please upload both Reg. Certificate and GST Certificate to continue.');
+                return;
+              }
+              if (validate(step)) setStep((s) => s + 1);
+            }}
+            className="rounded-xl bg-[#2C4364] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1F3048] disabled:cursor-not-allowed disabled:opacity-50"
+          >
             Save &amp; Next
           </button>
         ) : (

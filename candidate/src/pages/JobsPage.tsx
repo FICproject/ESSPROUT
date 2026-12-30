@@ -538,29 +538,29 @@ export default function JobsPage() {
                     </div>
 
                     <div
-                      className={`mt-5 flex items-center justify-between border-t pt-3.5 ${
+                      className={`mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-3.5 ${
                         isHot ? 'border-[#F5D3B3]' : 'border-[#E2E6E3]'
                       }`}
                     >
-                      <div className="flex items-center gap-3">
-                        <span className={`inline-flex items-center gap-1 text-[11px] ${isHot ? 'text-[#6E5644]' : 'text-[#5C6460]'}`}>
-                          <Calendar className="h-3.5 w-3.5 opacity-75" />
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] ${isHot ? 'text-[#6E5644]' : 'text-[#5C6460]'}`}>
+                          <Calendar className="h-3.5 w-3.5 shrink-0 opacity-75" />
                           Posted {formatDate(job.createdAt)}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleShare(job._id, job.title)}
-                          className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                          className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-medium ${
                             isHot
                               ? 'text-[#6E5644] hover:text-[#FF6A00]'
                               : 'text-[#5C6460] hover:text-[#079B55]'
                           }`}
                         >
-                          <Share2 className="h-3 w-3" /> Share
+                          <Share2 className="h-3 w-3 shrink-0" /> Share
                         </button>
                       </div>
                       {isApplied ? (
-                        <span className="inline-flex items-center gap-1 rounded-xl bg-[#E6F5ED] px-3 py-1.5 text-xs font-semibold text-[#056B3C]">
+                        <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-[#E6F5ED] px-3 py-1.5 text-xs font-semibold text-[#056B3C]">
                           <CheckCircle2 className="h-3.5 w-3.5" /> Applied
                         </span>
                       ) : (
@@ -573,7 +573,7 @@ export default function JobsPage() {
                             }
                             setSelectedJob(job);
                           }}
-                          className={`rounded-xl px-4 py-1.5 text-xs font-semibold transition ${
+                          className={`shrink-0 whitespace-nowrap rounded-xl px-4 py-1.5 text-xs font-semibold transition ${
                             isHot
                               ? 'border border-[#FF6A00] bg-gradient-to-r from-[#FF6A00] to-[#FF8A00] text-white hover:from-[#E55E00] hover:to-[#E57B00]'
                               : 'border border-[#079B55] bg-white text-[#079B55] hover:bg-[#079B55] hover:text-white'
@@ -665,13 +665,6 @@ export default function JobsPage() {
                 )}
               </div>
               <div className="mt-5 flex justify-end gap-2 border-t border-[#E2E6E3] pt-4">
-                <button
-                  type="button"
-                  onClick={() => setDetailJob(null)}
-                  className="rounded-lg border border-[#E2E6E3] px-4 py-2 text-xs font-semibold"
-                >
-                  Close
-                </button>
                 <button
                   type="button"
                   onClick={() => {

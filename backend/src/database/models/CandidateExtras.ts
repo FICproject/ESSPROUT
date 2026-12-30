@@ -24,26 +24,80 @@ const NotificationSchema = new Schema<INotification>(
 
 export const NotificationModel = mongoose.model<INotification>('Notification', NotificationSchema);
 
+export interface ISupportTicketMessage {
+  senderId: mongoose.Types.ObjectId;
+  senderRole: string;
+  senderName?: string;
+  message: string;
+  isInternal?: boolean;
+  attachmentUrl?: string;
+  createdAt: Date;
+}
+
 export interface ISupportTicket extends Document {
+  ticketId: string;
   userId: mongoose.Types.ObjectId;
+  userRole?: string;
+  companyId?: mongoose.Types.ObjectId;
   subject: string;
   category: 'profile' | 'application' | 'technical' | 'billing' | 'other';
+  priority: 'low' | 'medium' | 'high' | 'urgent';
   message: string;
-  status: 'open' | 'in_progress' | 'resolved';
+  status:
+    | 'open'
+    | 'in_progress'
+    | 'awaiting_user_response'
+    | 'resolved'
+    | 'closed'
+    | 'reopened';
+  messages: ISupportTicketMessage[];
   createdAt: Date;
+  updatedAt: Date;
 }
 
 const SupportTicketSchema = new Schema<ISupportTicket>(
   {
+    ticketId: { type: String, required: true, unique: true, index: true },
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    userRole: { type: String, index: true },
+    companyId: { type: Schema.Types.ObjectId, ref: 'Company' },
     subject: { type: String, required: true },
     category: {
       type: String,
       enum: ['profile', 'application', 'technical', 'billing', 'other'],
       default: 'other',
     },
+    priority: {
+      type: String,
+      enum: ['low', 'medium', 'high', 'urgent'],
+      default: 'medium',
+      index: true,
+    },
     message: { type: String, required: true },
-    status: { type: String, enum: ['open', 'in_progress', 'resolved'], default: 'open', index: true },
+    status: {
+      type: String,
+      enum: [
+        'open',
+        'in_progress',
+        'awaiting_user_response',
+        'resolved',
+        'closed',
+        'reopened',
+      ],
+      default: 'open',
+      index: true,
+    },
+    messages: [
+      {
+        senderId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+        senderRole: { type: String, required: true },
+        senderName: { type: String },
+        message: { type: String, required: true },
+        isInternal: { type: Boolean, default: false },
+        attachmentUrl: { type: String },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
   },
   { timestamps: true }
 );

@@ -19,6 +19,7 @@ import { JobsView } from './components/JobsView';
 import { CandidateLeadsView } from './components/CandidateLeadsView';
 import { CandidatesManagementView } from './components/CandidatesManagementView';
 import { BannersView } from './components/BannersView';
+import { SupportManagementView } from './components/SupportManagementView';
 import { TransactionsView } from './components/TransactionsView';
 import { RecruitmentCrmView } from './components/RecruitmentCrmView';
 import {
@@ -47,8 +48,11 @@ const SIDEBAR_MODULES: SidebarItem[] = [
   { id: 'candidates', name: 'Candidates Management', path: '/candidates', permission: PERMISSIONS.MANAGE_PLATFORM },
   { id: 'banners', name: 'Banners', path: '/banners', permission: PERMISSIONS.MANAGE_PLATFORM },
   { id: 'finance', name: 'Finance & Plans', path: '/finance', permission: PERMISSIONS.MANAGE_PAYMENTS },
+  { id: 'employer-subscriptions', name: 'Employer Subscriptions', path: '/employer-subscriptions', permission: PERMISSIONS.MANAGE_PAYMENTS },
+  { id: 'career-services', name: 'Career Services', path: '/career-services', permission: PERMISSIONS.MANAGE_PAYMENTS },
   { id: 'transactions', name: 'Transactions', path: '/transactions', permission: PERMISSIONS.MANAGE_PAYMENTS },
   { id: 'notifications', name: 'Notifications', path: '/notifications', permission: PERMISSIONS.MANAGE_PLATFORM },
+  { id: 'support', name: 'Support', path: '/support', permission: PERMISSIONS.MANAGE_PLATFORM },
   { id: 'reports', name: 'Reports & Analytics', path: '/reports', permission: PERMISSIONS.VIEW_AUDIT_LOGS },
   { id: 'audit', name: 'Audit Logs', path: '/audit-logs', permission: PERMISSIONS.VIEW_AUDIT_LOGS },
   { id: 'settings', name: 'Settings & Master Data', path: '/settings', permission: PERMISSIONS.MANAGE_PLATFORM },
@@ -533,7 +537,23 @@ function SuperAdminApp() {
             path="/finance"
             element={
               <PermissionGuard user={user} permission={PERMISSIONS.MANAGE_PAYMENTS}>
-                <FinanceView />
+                <FinanceView section="plans" />
+              </PermissionGuard>
+            }
+          />
+          <Route
+            path="/employer-subscriptions"
+            element={
+              <PermissionGuard user={user} permission={PERMISSIONS.MANAGE_PAYMENTS}>
+                <FinanceView section="subscriptions" />
+              </PermissionGuard>
+            }
+          />
+          <Route
+            path="/career-services"
+            element={
+              <PermissionGuard user={user} permission={PERMISSIONS.MANAGE_PAYMENTS}>
+                <FinanceView section="career_services" />
               </PermissionGuard>
             }
           />
@@ -542,6 +562,14 @@ function SuperAdminApp() {
             element={
               <PermissionGuard user={user} permission={PERMISSIONS.MANAGE_PAYMENTS}>
                 <TransactionsView />
+              </PermissionGuard>
+            }
+          />
+          <Route
+            path="/support"
+            element={
+              <PermissionGuard user={user} permission={PERMISSIONS.MANAGE_PLATFORM}>
+                <SupportManagementView />
               </PermissionGuard>
             }
           />

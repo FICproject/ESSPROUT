@@ -66,6 +66,19 @@ interviewsRouter.post(
           }
         }
 
+        const existingInterview = await Interview.findOne({
+          applicationId: app._id,
+          status: { $in: ['scheduled', 'rescheduled'] },
+        }).lean();
+        if (existingInterview) {
+          res.status(409).json({
+            success: false,
+            message:
+              'An active interview is already scheduled for this candidate. Please reschedule or cancel the existing interview instead.',
+          });
+          return;
+        }
+
         const interview = await Interview.create({
           hiringChannel: 'direct',
           applicationId: app._id,

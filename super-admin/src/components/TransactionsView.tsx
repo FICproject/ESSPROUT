@@ -136,6 +136,9 @@ export function TransactionsView() {
     const paid = payments.filter((p) => p.status === 'paid');
     const pending = payments.filter((p) => p.status === 'created');
     const failed = payments.filter((p) => p.status === 'failed');
+    const refunded = payments.filter((p) => p.status === 'refunded');
+    const totalCollected = paid.reduce((sum, p) => sum + Number(p.amountINR ?? 0), 0);
+    const totalRefunded = refunded.reduce((sum, p) => sum + Number(p.amountINR ?? 0), 0);
 
     return {
       total: payments.length,
@@ -146,7 +149,10 @@ export function TransactionsView() {
       paidCount: paid.length,
       pendingCount: pending.length,
       failedCount: failed.length,
-      totalCollected: paid.reduce((sum, p) => sum + Number(p.amountINR ?? 0), 0),
+      refundedCount: refunded.length,
+      totalCollected,
+      totalRefunded,
+      netCollected: Math.max(0, totalCollected - totalRefunded),
       candidateCollected: candidate
         .filter((p) => p.status === 'paid')
         .reduce((sum, p) => sum + Number(p.amountINR ?? 0), 0),
@@ -267,10 +273,10 @@ export function TransactionsView() {
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
           <p className="text-xs text-[#5C6460]">Total Transactions</p>
-          <p className="mt-1 font-sans text-2xl font-bold lining-nums tabular-nums">{counts.total}</p>
+          <p className="mt-1 font-sans text-xl font-semibold lining-nums tabular-nums">{counts.total}</p>
           <p className="mt-1 text-[11px] text-[#5C6460]">
             {counts.paidCount} paid • {counts.pendingCount} pending
             {counts.failedCount > 0 ? ` • ${counts.failedCount} failed` : ''}
@@ -278,14 +284,28 @@ export function TransactionsView() {
         </div>
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
           <p className="text-xs text-[#5C6460]">Total Collected (Paid)</p>
-          <p className="mt-1 font-sans text-2xl font-bold lining-nums tabular-nums text-[#1E354D]">
+          <p className="mt-1 font-sans text-xl font-semibold lining-nums tabular-nums text-[#1E354D]">
             {formatINR(counts.totalCollected)}
           </p>
           <p className="mt-1 text-[11px] text-[#5C6460]">Across all plan &amp; service orders</p>
         </div>
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
+          <p className="text-xs text-[#5C6460]">Total Refunded ({counts.refundedCount})</p>
+          <p className="mt-1 font-sans text-xl font-semibold lining-nums tabular-nums text-red-700">
+            {formatINR(counts.totalRefunded)}
+          </p>
+          <p className="mt-1 text-[11px] text-[#5C6460]">Confirmed processed refunds</p>
+        </div>
+        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
+          <p className="text-xs text-[#5C6460]">Net Collected</p>
+          <p className="mt-1 font-sans text-xl font-semibold lining-nums tabular-nums text-emerald-700">
+            {formatINR(counts.netCollected)}
+          </p>
+          <p className="mt-1 text-[11px] text-[#5C6460]">Collected minus refunded</p>
+        </div>
+        <div className="rounded-2xl border border-[#E2E6E3] bg-white p-4">
           <p className="text-xs text-[#5C6460]">Candidate Payments ({counts.candidateCount})</p>
-          <p className="mt-1 font-sans text-2xl font-bold lining-nums tabular-nums">
+          <p className="mt-1 font-sans text-xl font-semibold lining-nums tabular-nums">
             {formatINR(counts.candidateCollected)}
           </p>
           <p className="mt-1 text-[11px] text-[#5C6460]">Premium plans &amp; career services</p>
@@ -294,7 +314,7 @@ export function TransactionsView() {
           <p className="text-xs text-[#5C6460]">
             Employer Payments ({counts.employerAllCount})
           </p>
-          <p className="mt-1 font-sans text-2xl font-bold lining-nums tabular-nums">
+          <p className="mt-1 font-sans text-xl font-semibold lining-nums tabular-nums">
             {formatINR(counts.employerCollected)}
           </p>
           <p className="mt-1 text-[11px] text-[#5C6460]">

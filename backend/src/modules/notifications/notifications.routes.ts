@@ -243,9 +243,25 @@ notificationsRouter.post(
 notificationsRouter.get('/support-tickets', async (req: AuthenticatedRequest, res, next) => {
   try {
     const isAdmin = ['super_admin', 'admin'].includes(req.user!.role);
-    const filter = isAdmin ? {} : { userId: req.user!.id };
-    const tickets = await SupportTicketModel.find(filter).sort({ createdAt: -1 }).lean();
-    res.json({ success: true, message: 'Support tickets fetched', data: tickets });
+    const filter: Record<string, unknown> = isAdmin ? {} : { userId: req.user!.id };
+    if (req.query.status) filter.status = String(req.query.status);
+    if (req.query.priority) filter.priority = String(req.query.priority);
+    if (req.query.category) filter.category = String(req.query.category);
+    if (isAdmin && req.query.role) filter.userRole = String(req.query.role);
+
+    const tickets = await SupportTicketModel.find(filter)
+      .populate('userId', 'fullName email role phone')
+      .sort({ updatedAt: -1, createdAt: -1 })
+      .lean();
+
+    const sanitized = isAdmin
+      ? tickets
+      : tickets.map((t) => ({
+          ...t,
+          messages: (t.messages || []).filter((m) => !m.isInternal),
+        }));
+
+    res.json({ success: true, message: 'Support tickets fetched', data: sanitized });
   } catch (err) {
     next(err);
   }
@@ -257,15 +273,135 @@ notificationsRouter.post('/support-tickets', async (req: AuthenticatedRequest, r
       .object({
         subject: z.string().min(3),
         category: z.enum(['profile', 'application', 'technical', 'billing', 'other']).default('other'),
+        priority: z.enum(['low', 'medium', 'high', 'urgent']).default('medium'),
         message: z.string().min(5),
+        attachmentUrl: z.string().optional(),
       })
       .parse(req.body);
-    const ticket = await SupportTicketModel.create({ userId: req.user!.id, ...parsed });
+
+    const ticketId = `TKT-${new Date().getFullYear()}-${String(Math.floor(100000 + Math.random() * 900000))}`;
+    const ticket = await SupportTicketModel.create({
+      ticketId,
+      userId: req.user!.id,
+      userRole: req.user!.role,
+      companyId: req.user!.companyId,
+      subject: parsed.subject,
+      category: parsed.category,
+      priority: parsed.priority,
+      message: parsed.message,
+      status: 'open',
+      messages: [
+        {
+          senderId: req.user!.id,
+          senderRole: req.user!.role,
+          message: parsed.message,
+          isInternal: false,
+          attachmentUrl: parsed.attachmentUrl,
+          createdAt: new Date(),
+        },
+      ],
+    });
     res.status(201).json({ success: true, message: 'Support ticket created', data: ticket });
   } catch (err) {
     next(err);
   }
 });
+
+notificationsRouter.post(
+  '/support-tickets/:id/reply',
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const parsed = z
+        .object({
+          message: z.string().min(1),
+          isInternal: z.boolean().optional(),
+          attachmentUrl: z.string().optional(),
+        })
+        .parse(req.body);
+
+      const isAdmin = ['super_admin', 'admin'].includes(req.user!.role);
+      const ticket = await SupportTicketModel.findById(req.params.id);
+      if (!ticket) {
+        res.status(404).json({ success: false, message: 'Ticket not found' });
+        return;
+      }
+      if (!isAdmin && ticket.userId.toString() !== req.user!.id) {
+        res.status(403).json({ success: false, message: 'Forbidden: not your ticket' });
+        return;
+      }
+
+      ticket.messages.push({
+        senderId: req.user!.id as unknown as typeof ticket.userId,
+        senderRole: req.user!.role,
+        message: parsed.message.trim(),
+        isInternal: isAdmin ? Boolean(parsed.isInternal) : false,
+        attachmentUrl: parsed.attachmentUrl,
+        createdAt: new Date(),
+      });
+      await ticket.save();
+
+      res.status(201).json({ success: true, message: 'Reply added', data: ticket });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+notificationsRouter.patch(
+  '/support-tickets/:id/status',
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const parsed = z
+        .object({
+          status: z
+            .enum([
+              'open',
+              'in_progress',
+              'awaiting_user_response',
+              'resolved',
+              'closed',
+              'reopened',
+            ])
+            .optional(),
+          priority: z.enum(['low', 'medium', 'high', 'urgent']).optional(),
+        })
+        .parse(req.body);
+
+      const isAdmin = ['super_admin', 'admin'].includes(req.user!.role);
+      const ticket = await SupportTicketModel.findById(req.params.id);
+      if (!ticket) {
+        res.status(404).json({ success: false, message: 'Ticket not found' });
+        return;
+      }
+
+      if (!isAdmin) {
+        if (ticket.userId.toString() !== req.user!.id) {
+          res.status(403).json({ success: false, message: 'Forbidden: not your ticket' });
+          return;
+        }
+        if (parsed.status === 'reopened' && ticket.status === 'resolved') {
+          ticket.status = 'reopened';
+          await ticket.save();
+          res.json({ success: true, message: 'Ticket reopened', data: ticket });
+          return;
+        }
+        res.status(403).json({
+          success: false,
+          message: 'Only Admin can update ticket status or priority',
+        });
+        return;
+      }
+
+      if (parsed.status) ticket.status = parsed.status;
+      if (parsed.priority) ticket.priority = parsed.priority;
+      await ticket.save();
+
+      res.json({ success: true, message: 'Ticket updated', data: ticket });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 notificationsRouter.post('/push-token', async (req: AuthenticatedRequest, res, next) => {
   try {

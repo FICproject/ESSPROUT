@@ -372,11 +372,45 @@ export function ApplicationsView() {
     }
   };
 
-  const scheduleInterview = async (appId: string) => {
-    const scheduledAt = new Date(Date.now() + 86400000).toISOString();
+  const [schedulingApp, setSchedulingApp] = useState<any>(null);
+  const [scheduleForm, setScheduleForm] = useState({
+    scheduledAt: '',
+    mode: 'online' as 'online' | 'in_person' | 'phone',
+    venue: '',
+    meetingLink: '',
+    interviewerName: '',
+  });
+
+  const openScheduleModal = (app: any) => {
+    const defaultDate = new Date(Date.now() + 86400000);
+    const localIso = new Date(defaultDate.getTime() - defaultDate.getTimezoneOffset() * 60000)
+      .toISOString()
+      .slice(0, 16);
+    setScheduleForm({
+      scheduledAt: localIso,
+      mode: 'online',
+      venue: '',
+      meetingLink: '',
+      interviewerName: '',
+    });
+    setSchedulingApp(app);
+  };
+
+  const handleScheduleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!schedulingApp || !scheduleForm.scheduledAt) return;
+    setError('');
     try {
-      await employerApi.post('/interviews', { applicationId: appId, scheduledAt, mode: 'online' });
+      await employerApi.post('/interviews', {
+        applicationId: schedulingApp._id,
+        scheduledAt: new Date(scheduleForm.scheduledAt).toISOString(),
+        mode: scheduleForm.mode,
+        venue: scheduleForm.venue || undefined,
+        meetingLink: scheduleForm.meetingLink || undefined,
+        interviewerName: scheduleForm.interviewerName || undefined,
+      });
       setFeedback('Interview scheduled.');
+      setSchedulingApp(null);
       load();
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Failed to schedule interview.');
@@ -401,15 +435,130 @@ export function ApplicationsView() {
               </div>
               <div className="space-x-2 text-xs">
                 <button onClick={() => viewCandidate(a._id)} className="rounded-lg border border-[#E2E6E3] px-2.5 py-1">Profile &amp; Resume</button>
-                <button onClick={() => updateStatus(a._id, 'shortlisted')} className="rounded-lg border border-[#2C4364] px-2.5 py-1 text-[#2C4364]">Shortlist</button>
-                <button onClick={() => scheduleInterview(a._id)} className="rounded-lg border border-[#E2E6E3] px-2.5 py-1">Schedule Interview</button>
-                <button onClick={() => updateStatus(a._id, 'selected')} className="rounded-lg bg-[#2C4364] px-2.5 py-1 text-white">Select</button>
-                <button onClick={() => updateStatus(a._id, 'rejected')} className="rounded-lg border border-red-300 px-2.5 py-1 text-red-700">Reject</button>
+                {a.status === 'selected' ? (
+                  <span className="inline-block rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700">
+                    Selected
+                  </span>
+                ) : a.status === 'rejected' ? (
+                  <span className="inline-block rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 font-semibold text-red-700">
+                    Rejected
+                  </span>
+                ) : (
+                  <>
+                    <button onClick={() => updateStatus(a._id, 'shortlisted')} className="rounded-lg border border-[#2C4364] px-2.5 py-1 text-[#2C4364]">Shortlist</button>
+                    <button onClick={() => openScheduleModal(a)} className="rounded-lg border border-[#E2E6E3] px-2.5 py-1">Schedule Interview</button>
+                    <button onClick={() => updateStatus(a._id, 'selected')} className="rounded-lg bg-[#2C4364] px-2.5 py-1 text-white">Select</button>
+                    <button onClick={() => updateStatus(a._id, 'rejected')} className="rounded-lg border border-red-300 px-2.5 py-1 text-red-700">Reject</button>
+                  </>
+                )}
               </div>
             </div>
           ))
         )}
       </div>
+
+      {schedulingApp && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+          onClick={() => setSchedulingApp(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-[#E2E6E3] bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-serif text-xl font-bold text-[#151515]">Schedule Interview</h2>
+                <p className="mt-0.5 text-xs text-[#5C6460]">
+                  {schedulingApp.candidateId?.fullName} — {schedulingApp.jobId?.title}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSchedulingApp(null)}
+                className="rounded-lg px-2 py-1 text-xs text-[#5C6460] hover:bg-[#F7F8F6]"
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleScheduleSubmit} className="mt-4 space-y-3 text-xs">
+              <div className="space-y-1">
+                <label className="block font-medium text-[#5C6460]">Date &amp; Time *</label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={scheduleForm.scheduledAt}
+                  onChange={(e) => setScheduleForm({ ...scheduleForm, scheduledAt: e.target.value })}
+                  className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block font-medium text-[#5C6460]">Interview Mode *</label>
+                <select
+                  value={scheduleForm.mode}
+                  onChange={(e) =>
+                    setScheduleForm({
+                      ...scheduleForm,
+                      mode: e.target.value as 'online' | 'in_person' | 'phone',
+                    })
+                  }
+                  className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm"
+                >
+                  <option value="online">Online</option>
+                  <option value="in_person">In Person</option>
+                  <option value="phone">Phone</option>
+                </select>
+              </div>
+              {scheduleForm.mode === 'online' ? (
+                <div className="space-y-1">
+                  <label className="block font-medium text-[#5C6460]">Meeting Link (optional)</label>
+                  <input
+                    type="url"
+                    placeholder="https://meet.google.com/..."
+                    value={scheduleForm.meetingLink}
+                    onChange={(e) => setScheduleForm({ ...scheduleForm, meetingLink: e.target.value })}
+                    className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm"
+                  />
+                </div>
+              ) : scheduleForm.mode === 'in_person' ? (
+                <div className="space-y-1">
+                  <label className="block font-medium text-[#5C6460]">Venue / Address (optional)</label>
+                  <input
+                    placeholder="Office address"
+                    value={scheduleForm.venue}
+                    onChange={(e) => setScheduleForm({ ...scheduleForm, venue: e.target.value })}
+                    className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm"
+                  />
+                </div>
+              ) : null}
+              <div className="space-y-1">
+                <label className="block font-medium text-[#5C6460]">Interviewer Name (optional)</label>
+                <input
+                  placeholder="e.g. HR Manager"
+                  value={scheduleForm.interviewerName}
+                  onChange={(e) => setScheduleForm({ ...scheduleForm, interviewerName: e.target.value })}
+                  className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setSchedulingApp(null)}
+                  className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-[#2C4364] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1F3048]"
+                >
+                  Confirm Schedule
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {selected && (
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-6 space-y-4 text-xs">
@@ -486,14 +635,40 @@ export function ApplicationsView() {
 
           {selected.resumeSignedUrl?.url && (
             <div className="border-t border-[#E2E6E3] pt-3">
-              <a
-                href={selected.resumeSignedUrl.url}
-                target="_blank"
-                rel="noreferrer"
+              <button
+                type="button"
+                onClick={async () => {
+                  const rawUrl = String(selected.resumeSignedUrl.url || '').trim();
+                  if (!rawUrl) return;
+                  if (/^https?:\/\//i.test(rawUrl) || /^data:/i.test(rawUrl) || /^blob:/i.test(rawUrl)) {
+                    const a = document.createElement('a');
+                    a.href = rawUrl;
+                    a.target = '_blank';
+                    a.rel = 'noopener noreferrer';
+                    a.download = selected.resumeSignedUrl?.fileName || 'resume.pdf';
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    return;
+                  }
+                  try {
+                    const res = await employerApi.get(rawUrl, { responseType: 'blob' });
+                    const blobUrl = URL.createObjectURL(res.data);
+                    const a = document.createElement('a');
+                    a.href = blobUrl;
+                    a.download = selected.resumeSignedUrl?.fileName || 'resume.pdf';
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    URL.revokeObjectURL(blobUrl);
+                  } catch {
+                    setError('Unable to download resume. Please try again.');
+                  }
+                }}
                 className="inline-block rounded-lg bg-[#2C4364] px-4 py-2 font-semibold text-white hover:bg-[#1F3048]"
               >
                 Download Resume
-              </a>
+              </button>
             </div>
           )}
         </div>
@@ -586,12 +761,24 @@ export function InterviewsOutcomesView() {
               <div key={i._id} className="space-y-1.5 border-b border-[#E2E6E3] pb-2">
                 <p className="font-semibold">{i.candidateId?.fullName} ({i.jobId?.title || i.requirementId?.title})</p>
                 <p className="text-[#5C6460]">{formatDateTimeIST(i.scheduledAt)} • {i.status}</p>
-                <div className="flex flex-wrap gap-1.5">
-                  <button onClick={() => remindInterview(i._id)} className="rounded border px-2 py-0.5">Remind</button>
-                  <button onClick={() => updateInterview(i._id, 'completed')} className="rounded border border-[#2C4364] px-2 py-0.5 text-[#2C4364]">Complete</button>
-                  <button onClick={() => updateInterview(i._id, 'rescheduled')} className="rounded border px-2 py-0.5">Reschedule</button>
-                  <button onClick={() => updateInterview(i._id, 'cancelled')} className="rounded border border-red-300 px-2 py-0.5 text-red-700">Cancel</button>
-                </div>
+                {i.status === 'completed' || i.status === 'cancelled' ? (
+                  <span
+                    className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium capitalize ${
+                      i.status === 'completed'
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-red-50 text-red-700'
+                    }`}
+                  >
+                    {i.status}
+                  </span>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    <button onClick={() => remindInterview(i._id)} className="rounded border px-2 py-0.5">Remind</button>
+                    <button onClick={() => updateInterview(i._id, 'completed')} className="rounded border border-[#2C4364] px-2 py-0.5 text-[#2C4364]">Complete</button>
+                    <button onClick={() => updateInterview(i._id, 'rescheduled')} className="rounded border px-2 py-0.5">Reschedule</button>
+                    <button onClick={() => updateInterview(i._id, 'cancelled')} className="rounded border border-red-300 px-2 py-0.5 text-red-700">Cancel</button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -681,24 +868,50 @@ export function ManagedRequestsView() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <h1 className="font-serif text-2xl font-bold">Managed Recruitment Requests</h1>
+      <div>
+        <h1 className="font-serif text-2xl font-bold">Managed Recruitment Requests</h1>
+        <p className="mt-1 text-sm text-[#5C6460]">
+          Request dedicated hiring support from Essprout&apos;s recruitment team (HR Managers &amp; recruiters) to source, screen, and submit qualified candidates for your job vacancies.
+        </p>
+      </div>
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
       {feedback && <div className="rounded-xl border border-[#2C4364]/30 bg-[#EAEFF5] p-3 text-xs text-[#1F3048]">{feedback}</div>}
 
-      <form onSubmit={submitRequest} className="grid gap-3 rounded-2xl border border-[#E2E6E3] bg-white p-5 sm:grid-cols-3">
-        <input required placeholder="Job Title" value={form.jobTitle} onChange={(e) => setForm({ ...form, jobTitle: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-        <input required type="number" min={1} placeholder="Headcount" value={form.headcount} onChange={(e) => setForm({ ...form, headcount: Number(e.target.value) })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-        <input required placeholder="Location" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-        <input required placeholder="Skills (comma separated)" value={form.skillsText} onChange={(e) => setForm({ ...form, skillsText: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-        <input required placeholder="Qualifications" value={form.qualifications} onChange={(e) => setForm({ ...form, qualifications: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
-        <select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm">
-          <option value="low">Low Priority</option>
-          <option value="medium">Medium Priority</option>
-          <option value="high">High Priority</option>
-          <option value="urgent">Urgent</option>
-        </select>
-        <textarea required rows={2} placeholder="Requirement description..." value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm sm:col-span-2" />
-        <button type="submit" className="rounded-xl bg-[#2C4364] px-4 py-2 text-xs font-semibold text-white">Submit Request</button>
+      <form onSubmit={submitRequest} className="grid gap-3 rounded-2xl border border-[#E2E6E3] bg-white p-5 sm:grid-cols-3 sm:items-end">
+        <div className="space-y-1">
+          <label className="block text-xs font-medium text-[#5C6460]">Job Title *</label>
+          <input required placeholder="Job Title" value={form.jobTitle} onChange={(e) => setForm({ ...form, jobTitle: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+        </div>
+        <div className="space-y-1">
+          <label className="block text-xs font-medium text-[#5C6460]">Number of Openings *</label>
+          <input required type="number" min={1} placeholder="Headcount" value={form.headcount} onChange={(e) => setForm({ ...form, headcount: Number(e.target.value) })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+        </div>
+        <div className="space-y-1">
+          <label className="block text-xs font-medium text-[#5C6460]">Location *</label>
+          <input required placeholder="Location" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+        </div>
+        <div className="space-y-1">
+          <label className="block text-xs font-medium text-[#5C6460]">Required Skills *</label>
+          <input required placeholder="Skills (comma separated)" value={form.skillsText} onChange={(e) => setForm({ ...form, skillsText: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+        </div>
+        <div className="space-y-1">
+          <label className="block text-xs font-medium text-[#5C6460]">Qualifications *</label>
+          <input required placeholder="Qualifications" value={form.qualifications} onChange={(e) => setForm({ ...form, qualifications: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+        </div>
+        <div className="space-y-1">
+          <label className="block text-xs font-medium text-[#5C6460]">Priority</label>
+          <select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm">
+            <option value="low">Low Priority</option>
+            <option value="medium">Medium Priority</option>
+            <option value="high">High Priority</option>
+            <option value="urgent">Urgent</option>
+          </select>
+        </div>
+        <div className="space-y-1 sm:col-span-2">
+          <label className="block text-xs font-medium text-[#5C6460]">Requirement Description *</label>
+          <textarea required rows={2} placeholder="Requirement description..." value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-sm" />
+        </div>
+        <button type="submit" className="rounded-xl bg-[#2C4364] px-4 py-2.5 text-xs font-semibold text-white">Submit Request</button>
       </form>
 
       <div className="grid gap-6 lg:grid-cols-2">

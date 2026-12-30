@@ -516,12 +516,31 @@ export function EmployersView() {
                 </button>
               )}
               {detail.company.verificationStatus !== 'rejected' && (
-                <button
-                  onClick={() => handleDecision(detail.company._id, 'rejected')}
-                  className="rounded-xl border border-red-300 px-4 py-2 text-xs font-semibold text-red-700"
-                >
-                  Reject
-                </button>
+                <>
+                  <button
+                    onClick={() => handleDecision(detail.company._id, 'rejected')}
+                    className="rounded-xl border border-red-300 px-4 py-2 text-xs font-semibold text-red-700"
+                  >
+                    Reject
+                  </button>
+                  <button
+                    onClick={async () => {
+                      if (!window.confirm('Reject this company and initiate a refund for their original registration payment?')) return;
+                      await handleDecision(detail.company._id, 'rejected');
+                      try {
+                        const { data } = await adminApi.post(`/payments/company/${detail.company._id}/refund`, {
+                          reason: note || 'Company verification rejected by Admin',
+                        });
+                        setFeedback(data?.message || 'Company rejected and refund initiated.');
+                      } catch (err: any) {
+                        setError(err?.response?.data?.message || 'Company rejected, but refund could not be initiated from the gateway.');
+                      }
+                    }}
+                    className="rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700"
+                  >
+                    Reject &amp; Refund
+                  </button>
+                </>
               )}
               {detail.company.verificationStatus !== 'suspended' && (
                 <button

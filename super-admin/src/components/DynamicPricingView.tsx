@@ -8,7 +8,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   all: 'All Plans',
   job_posting: 'Job Posting Plans',
   candidate_access: 'Candidate Access Plans',
-  hot_vacancy: 'Hot Vacancy Plans',
+  hot_vacancy: 'Hot Job Plans',
   combo: 'Combo Plans',
   candidate: 'Candidate Plans',
 };
@@ -42,7 +42,7 @@ const EMPTY_FORM = {
   displayOnPricingPage: true,
 };
 
-export function DynamicPricingView() {
+export function DynamicPricingView({ section = 'all' }: { section?: 'all' | 'plans' | 'subscriptions' }) {
   const [overview, setOverview] = useState<any>(null);
   const [plans, setPlans] = useState<any[]>([]);
   const [subscriptions, setSubscriptions] = useState<any[]>([]);
@@ -262,23 +262,23 @@ export function DynamicPricingView() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-3.5">
           <p className="text-[11px] text-[#5C6460]">Total / Active / Inactive Plans</p>
-          <p className="mt-1 font-serif text-xl font-bold">
+          <p className="mt-1 font-sans text-xl font-semibold tabular-nums">
             {overview?.totalPlans ?? 0} / <span className="text-[#152638]">{overview?.activePlans ?? 0}</span> / {overview?.inactivePlans ?? 0}
           </p>
         </div>
         <div className="rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-3.5">
           <p className="text-[11px] text-[#5C6460]">Total Plans Purchased</p>
-          <p className="mt-1 font-serif text-xl font-bold">{overview?.totalPurchases ?? 0}</p>
+          <p className="mt-1 font-sans text-xl font-semibold tabular-nums">{overview?.totalPurchases ?? 0}</p>
         </div>
         <div className="rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-3.5">
           <p className="text-[11px] text-[#5C6460]">Active / Expired Subscriptions</p>
-          <p className="mt-1 font-serif text-xl font-bold">
+          <p className="mt-1 font-sans text-xl font-semibold tabular-nums">
             <span className="text-[#152638]">{overview?.activeSubscriptions ?? 0}</span> / {overview?.expiredSubscriptions ?? 0}
           </p>
         </div>
         <div className="rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-3.5">
           <p className="text-[11px] text-[#5C6460]">Total Subscription Revenue</p>
-          <p className="mt-1 font-serif text-xl font-bold text-[#152638]">
+          <p className="mt-1 font-sans text-xl font-semibold tabular-nums text-[#152638]">
             {formatINR(overview?.totalRevenueINR ?? 0)}
           </p>
         </div>
@@ -321,6 +321,7 @@ export function DynamicPricingView() {
         </div>
       </div>
 
+      {section !== 'subscriptions' && (
       <div className="overflow-x-auto">
         <table className="w-full min-w-[820px] text-left text-xs">
           <thead className="border-b border-[#E2E6E3] text-[#5C6460]">
@@ -407,90 +408,154 @@ export function DynamicPricingView() {
           </tbody>
         </table>
       </div>
+      )}
 
+      {section !== 'plans' && (
       <div className="pt-4">
         <h3 className="font-serif text-lg font-bold">Employer Subscriptions ({subscriptions.length})</h3>
         {subscriptions.length === 0 ? (
           <p className="mt-2 text-xs text-[#5C6460]">No subscriptions recorded yet.</p>
         ) : (
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[700px] text-left text-xs">
+            <table className="w-full min-w-[980px] text-left text-xs">
               <thead className="border-b border-[#E2E6E3] text-[#5C6460]">
                 <tr>
                   <th className="py-2 pr-3">Company / User</th>
-                  <th className="py-2 pr-3">Plan</th>
-                  <th className="py-2 pr-3">Amount</th>
-                  <th className="py-2 pr-3">Expiry</th>
+                  <th className="py-2 pr-3">Plan Name</th>
+                  <th className="py-2 pr-3">Category</th>
+                  <th className="py-2 pr-3">Amount Paid</th>
+                  <th className="py-2 pr-3">GST</th>
+                  <th className="py-2 pr-3">Total Amount</th>
+                  <th className="py-2 pr-3">Purchase Date</th>
+                  <th className="py-2 pr-3">Expiry Date</th>
+                  <th className="py-2 pr-3">Credits (J/C/H)</th>
                   <th className="py-2 pr-3">Status</th>
                   <th className="py-2">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {subscriptions.map((s) => (
-                  <tr key={s._id} className="border-b border-[#E2E6E3]/70">
-                    <td className="py-2 pr-3">{s.companyId?.name || s.userId?.fullName || '—'}</td>
-                    <td className="py-2 pr-3">{s.planSnapshot?.name || s.planCode}</td>
-                    <td className="py-2 pr-3">{formatINR(s.planSnapshot?.totalPriceINR ?? 0)}</td>
-                    <td className="py-2 pr-3">{s.endsAt ? new Date(s.endsAt).toLocaleDateString() : '—'}</td>
-                    <td className="py-2 pr-3">{s.status}</td>
-                    <td className="py-2">
-                      <button onClick={() => openSubDetail(s._id)} className="rounded border border-[#1E354D] px-2 py-0.5 text-[#1E354D]">
-                        Manage
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {subscriptions.map((s) => {
+                  const snap = s.planSnapshot || {};
+                  const credits = s.credits || {};
+                  const baseAmt = snap.basePriceINR ?? snap.totalPriceINR ?? 0;
+                  const gstAmt = snap.gstAmountINR ?? 0;
+                  const totalAmt = snap.totalPriceINR ?? baseAmt + gstAmt;
+                  return (
+                    <tr key={s._id} className="border-b border-[#E2E6E3]/70">
+                      <td className="py-2 pr-3 font-medium">{s.companyId?.name || s.userId?.fullName || '—'}</td>
+                      <td className="py-2 pr-3">{snap.name || s.planCode}</td>
+                      <td className="py-2 pr-3 capitalize">{(snap.category || s.category || '—').replace(/_/g, ' ')}</td>
+                      <td className="py-2 pr-3">{formatINR(baseAmt)}</td>
+                      <td className="py-2 pr-3">{formatINR(gstAmt)}</td>
+                      <td className="py-2 pr-3 font-semibold">{formatINR(totalAmt)}</td>
+                      <td className="py-2 pr-3">{s.startsAt || s.createdAt ? new Date(s.startsAt || s.createdAt).toLocaleDateString('en-IN') : '—'}</td>
+                      <td className="py-2 pr-3">{s.endsAt ? new Date(s.endsAt).toLocaleDateString('en-IN') : '—'}</td>
+                      <td className="py-2 pr-3">
+                        {(credits.jobTotal ?? 0)} / {(credits.candidateViewTotal ?? 0)} / {(credits.hotJobTotal ?? 0)}
+                      </td>
+                      <td className="py-2 pr-3">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-medium capitalize ${
+                            s.status === 'active'
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : s.status === 'expired'
+                              ? 'bg-amber-50 text-amber-700'
+                              : 'bg-red-50 text-red-700'
+                          }`}
+                        >
+                          {s.status}
+                        </span>
+                      </td>
+                      <td className="py-2">
+                        <button onClick={() => openSubDetail(s._id)} className="rounded border border-[#1E354D] px-2.5 py-0.5 text-[#1E354D] hover:bg-[#F7F8F6]">
+                          View / Manage
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </div>
+      )}
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
             <h3 className="font-serif text-xl font-bold">{editingId ? 'Edit Plan' : 'Add New Plan'}</h3>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <input
-                placeholder="Plan Name"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
-              />
-              <select
-                value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value as any })}
-                className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
-              >
-                <option value="job_posting">Job Posting Plans</option>
-                <option value="candidate_access">Candidate Access Plans</option>
-                <option value="hot_vacancy">Hot Vacancy Plans</option>
-                <option value="combo">Combo Plans</option>
-              </select>
-              <input
-                placeholder="Short Description"
-                value={form.shortDescription}
-                onChange={(e) => setForm({ ...form, shortDescription: e.target.value })}
-                className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs sm:col-span-2"
-              />
-              <input
-                type="number"
-                min={0}
-                placeholder="Base Price (₹)"
-                value={form.basePriceINR}
-                onChange={(e) => setForm({ ...form, basePriceINR: Number(e.target.value) })}
-                className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
-              />
-              <select
-                value={form.validityDays}
-                onChange={(e) => setForm({ ...form, validityDays: Number(e.target.value) })}
-                className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
-              >
-                {[15, 30, 60, 90, 180, 365].map((d) => (
-                  <option key={d} value={d}>{d} Days</option>
-                ))}
-              </select>
-              <label className="flex items-center gap-2 text-xs">
+              <div className="space-y-1">
+                <label htmlFor="plan-name" className="block text-xs font-medium text-[#5C6460]">
+                  Plan Name
+                </label>
+                <input
+                  id="plan-name"
+                  placeholder="Plan Name"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="plan-category" className="block text-xs font-medium text-[#5C6460]">
+                  Plan Category
+                </label>
+                <select
+                  id="plan-category"
+                  value={form.category}
+                  onChange={(e) => setForm({ ...form, category: e.target.value as any })}
+                  className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
+                >
+                  <option value="job_posting">Job Posting Plans</option>
+                  <option value="candidate_access">Candidate Access Plans</option>
+                  <option value="hot_vacancy">Hot Job Plans</option>
+                  <option value="combo">Combo Plans</option>
+                </select>
+              </div>
+              <div className="space-y-1 sm:col-span-2">
+                <label htmlFor="plan-short-desc" className="block text-xs font-medium text-[#5C6460]">
+                  Short Description
+                </label>
+                <input
+                  id="plan-short-desc"
+                  placeholder="Short Description"
+                  value={form.shortDescription}
+                  onChange={(e) => setForm({ ...form, shortDescription: e.target.value })}
+                  className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="plan-base-price" className="block text-xs font-medium text-[#5C6460]">
+                  Base Price (₹)
+                </label>
+                <input
+                  id="plan-base-price"
+                  type="number"
+                  min={0}
+                  placeholder="Base Price (₹)"
+                  value={form.basePriceINR}
+                  onChange={(e) => setForm({ ...form, basePriceINR: Number(e.target.value) })}
+                  className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="plan-validity" className="block text-xs font-medium text-[#5C6460]">
+                  Validity
+                </label>
+                <select
+                  id="plan-validity"
+                  value={form.validityDays}
+                  onChange={(e) => setForm({ ...form, validityDays: Number(e.target.value) })}
+                  className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
+                >
+                  {[15, 30, 60, 90, 180, 365].map((d) => (
+                    <option key={d} value={d}>{d} Days</option>
+                  ))}
+                </select>
+              </div>
+              <label className="flex items-center gap-2 self-end pb-2 text-xs">
                 <input
                   type="checkbox"
                   checked={form.gstApplicable}
@@ -498,52 +563,82 @@ export function DynamicPricingView() {
                 />
                 GST Applicable ({form.gstPercent}%)
               </label>
-              <input
-                type="number"
-                min={0}
-                max={100}
-                placeholder="GST %"
-                value={form.gstPercent}
-                onChange={(e) => setForm({ ...form, gstPercent: Number(e.target.value) })}
-                className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
-              />
+              <div className="space-y-1">
+                <label htmlFor="plan-gst-percent" className="block text-xs font-medium text-[#5C6460]">
+                  GST (%)
+                </label>
+                <input
+                  id="plan-gst-percent"
+                  type="number"
+                  min={0}
+                  max={100}
+                  placeholder="GST %"
+                  value={form.gstPercent}
+                  onChange={(e) => setForm({ ...form, gstPercent: Number(e.target.value) })}
+                  className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
+                />
+              </div>
               <div className="rounded-xl border border-[#1E354D]/30 bg-[#FFF4DC] p-3 text-xs sm:col-span-2">
                 Live Preview: Base {formatINR(form.basePriceINR)} + GST {formatINR(gstAmount)} ={' '}
                 <strong className="text-[#152638]">{formatINR(totalAmount)}</strong>
               </div>
-              <input
-                type="number"
-                min={0}
-                placeholder="Job Credits"
-                value={form.jobCredits}
-                onChange={(e) => setForm({ ...form, jobCredits: Number(e.target.value) })}
-                className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
-              />
-              <input
-                type="number"
-                min={0}
-                placeholder="Candidate View Credits"
-                value={form.candidateViews}
-                onChange={(e) => setForm({ ...form, candidateViews: Number(e.target.value) })}
-                className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
-              />
-              <input
-                type="number"
-                min={0}
-                placeholder="Hot Job Credits"
-                value={form.hotJobCredits}
-                onChange={(e) => setForm({ ...form, hotJobCredits: Number(e.target.value) })}
-                className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
-              />
-              <input
-                type="number"
-                min={0}
-                placeholder="Display Order"
-                value={form.displayOrder}
-                onChange={(e) => setForm({ ...form, displayOrder: Number(e.target.value) })}
-                className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
-              />
-              <label className="flex items-center gap-2 text-xs">
+              <div className="space-y-1">
+                <label htmlFor="plan-job-credits" className="block text-xs font-medium text-[#5C6460]">
+                  Job Credits
+                </label>
+                <input
+                  id="plan-job-credits"
+                  type="number"
+                  min={0}
+                  placeholder="Job Credits"
+                  value={form.jobCredits}
+                  onChange={(e) => setForm({ ...form, jobCredits: Number(e.target.value) })}
+                  className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="plan-candidate-views" className="block text-xs font-medium text-[#5C6460]">
+                  Candidate View Credits
+                </label>
+                <input
+                  id="plan-candidate-views"
+                  type="number"
+                  min={0}
+                  placeholder="Candidate View Credits"
+                  value={form.candidateViews}
+                  onChange={(e) => setForm({ ...form, candidateViews: Number(e.target.value) })}
+                  className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="plan-hot-job-credits" className="block text-xs font-medium text-[#5C6460]">
+                  Hot Job Credits
+                </label>
+                <input
+                  id="plan-hot-job-credits"
+                  type="number"
+                  min={0}
+                  placeholder="Hot Job Credits"
+                  value={form.hotJobCredits}
+                  onChange={(e) => setForm({ ...form, hotJobCredits: Number(e.target.value) })}
+                  className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="plan-display-order" className="block text-xs font-medium text-[#5C6460]">
+                  Display Order
+                </label>
+                <input
+                  id="plan-display-order"
+                  type="number"
+                  min={0}
+                  placeholder="Display Order"
+                  value={form.displayOrder}
+                  onChange={(e) => setForm({ ...form, displayOrder: Number(e.target.value) })}
+                  className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
+                />
+              </div>
+              <label className="flex items-center gap-2 self-end pb-2 text-xs">
                 <input
                   type="checkbox"
                   checked={form.leadExtractionEnabled}
@@ -551,21 +646,33 @@ export function DynamicPricingView() {
                 />
                 Enable Lead Extraction Access
               </label>
-              <input
-                type="number"
-                min={0}
-                placeholder="Lead Credits Allowed"
-                value={form.leadCredits}
-                onChange={(e) => setForm({ ...form, leadCredits: Number(e.target.value) })}
-                className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
-              />
-              <textarea
-                rows={4}
-                placeholder="Plan features (one per line)"
-                value={form.featuresText}
-                onChange={(e) => setForm({ ...form, featuresText: e.target.value })}
-                className="rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs sm:col-span-2"
-              />
+              <div className="space-y-1">
+                <label htmlFor="plan-lead-credits" className="block text-xs font-medium text-[#5C6460]">
+                  Lead Credits Allowed
+                </label>
+                <input
+                  id="plan-lead-credits"
+                  type="number"
+                  min={0}
+                  placeholder="Lead Credits Allowed"
+                  value={form.leadCredits}
+                  onChange={(e) => setForm({ ...form, leadCredits: Number(e.target.value) })}
+                  className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
+                />
+              </div>
+              <div className="space-y-1 sm:col-span-2">
+                <label htmlFor="plan-features" className="block text-xs font-medium text-[#5C6460]">
+                  Plan Features (one per line)
+                </label>
+                <textarea
+                  id="plan-features"
+                  rows={4}
+                  placeholder="Plan features (one per line)"
+                  value={form.featuresText}
+                  onChange={(e) => setForm({ ...form, featuresText: e.target.value })}
+                  className="w-full rounded-xl border border-[#E2E6E3] px-3 py-2 text-xs"
+                />
+              </div>
             </div>
             <div className="mt-5 flex justify-end gap-2">
               <button onClick={() => setModalOpen(false)} className="rounded-xl border border-[#E2E6E3] px-4 py-2 text-xs">

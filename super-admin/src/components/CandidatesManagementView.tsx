@@ -264,13 +264,17 @@ export function CandidatesManagementView() {
                 <div>
                   <p className="text-[#5C6460]">Start Date</p>
                   <p className="mt-0.5 font-semibold text-[#151515]">
-                    {sub?.startDate ? new Date(sub.startDate).toLocaleDateString('en-IN') : '—'}
+                    {sub?.startsAt || sub?.startDate
+                      ? new Date(sub.startsAt || sub.startDate).toLocaleDateString('en-IN')
+                      : '—'}
                   </p>
                 </div>
                 <div>
                   <p className="text-[#5C6460]">Expiry Date</p>
                   <p className="mt-0.5 font-semibold text-[#151515]">
-                    {sub?.endDate ? new Date(sub.endDate).toLocaleDateString('en-IN') : '—'}
+                    {sub?.endsAt || sub?.endDate
+                      ? new Date(sub.endsAt || sub.endDate).toLocaleDateString('en-IN')
+                      : '—'}
                   </p>
                 </div>
               </div>
