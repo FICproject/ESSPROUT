@@ -10,6 +10,12 @@ interface TransactionRecord {
   _id: string;
   invoiceNumber?: string;
   purpose: string;
+  transactionType?: 'job_posting' | 'hot_job_upgrade' | 'subscription' | 'other' | string;
+  jobId?: string;
+  originalPaymentId?: string;
+  originalJobAmountINR?: number;
+  hotJobFullPriceINR?: number;
+  upgradeAmountINR?: number;
   serviceType?: string;
   amountINR: number;
   currency?: string;

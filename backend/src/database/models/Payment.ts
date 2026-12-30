@@ -12,6 +12,13 @@ export interface IPayment extends Document {
   billingCycle?: 'monthly' | 'yearly' | 'one_time' | 'trial';
   validityDays?: number;
   serviceType?: CareerServiceType | string;
+  jobId?: mongoose.Types.ObjectId;
+  originalPaymentId?: mongoose.Types.ObjectId;
+  transactionType?: 'job_posting' | 'hot_job_upgrade' | 'subscription' | 'other';
+  originalJobAmountINR?: number;
+  hotJobFullPriceINR?: number;
+  upgradeAmountINR?: number;
+  upgradeCalculation?: Record<string, unknown>;
   amountINR: number;
   currency: string;
   razorpayOrderId: string;
@@ -64,6 +71,18 @@ const paymentSchema = new Schema<IPayment>(
     },
     validityDays: { type: Number },
     serviceType: { type: String },
+    jobId: { type: Schema.Types.ObjectId, ref: 'Job', index: true },
+    originalPaymentId: { type: Schema.Types.ObjectId, ref: 'Payment' },
+    transactionType: {
+      type: String,
+      enum: ['job_posting', 'hot_job_upgrade', 'subscription', 'other'],
+      default: 'other',
+      index: true,
+    },
+    originalJobAmountINR: { type: Number },
+    hotJobFullPriceINR: { type: Number },
+    upgradeAmountINR: { type: Number },
+    upgradeCalculation: { type: Schema.Types.Mixed },
     amountINR: { type: Number, required: true },
     currency: { type: String, default: 'INR' },
     razorpayOrderId: { type: String, required: true, unique: true },

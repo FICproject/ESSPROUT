@@ -5,6 +5,7 @@ import { paymentVerifySchema } from '@essprout/schemas';
 import { CAREER_SERVICE_CATALOG } from '@essprout/constants';
 import { PERMISSIONS } from '@essprout/permissions';
 import { Payment } from '../../database/models/Payment.js';
+import { JobModel } from '../../database/models/Job.js';
 import { CandidateProfile } from '../../database/models/CandidateProfile.js';
 import { PlacementModel } from '../../database/models/OfferPlacement.js';
 import {
@@ -237,6 +238,12 @@ paymentsRouter.post('/razorpay/order', authenticate, async (req: AuthenticatedRe
       userRole: req.user!.role,
       companyId: parsed.companyId ?? req.user!.companyId,
       purpose,
+      transactionType:
+        purpose === 'hot_job'
+          ? 'hot_job_upgrade'
+          : purpose === 'company_subscription'
+          ? 'job_posting'
+          : 'other',
       planId: planDetails.planId,
       planCode: planDetails.planCode,
       planName: planDetails.planName,
@@ -651,6 +658,26 @@ async function fulfillPaidOrder(paymentId: string, actorId: string, requestId?: 
       },
       { upsert: true }
     );
+  } else if (payment.purpose === 'hot_job' && payment.jobId) {
+    // Atomically upgrade job to Hot Job only if not already upgraded and paid
+    const job = await JobModel.findOne({ _id: payment.jobId, isDeleted: false });
+    if (job && !(job.classification === 'hot' && job.hotJobPaymentStatus === 'paid')) {
+      const preservedExpiresAt =
+        job.jobExpiresAt ||
+        new Date(
+          (job.jobActivatedAt || job.publishedAt || job.createdAt || now).getTime() +
+            30 * 86400000
+        );
+      job.classification = 'hot';
+      job.hotJobPaymentStatus = 'paid';
+      job.hotJobUpgradePaymentId = payment._id;
+      job.hotJobUpgradeAmountINR = payment.upgradeAmountINR ?? payment.amountINR;
+      job.hotJobStartAt = now;
+      // Preserve original job expiry date - do NOT restart validity on upgrade
+      job.hotJobExpiresAt = preservedExpiresAt;
+      if (!job.jobExpiresAt) job.jobExpiresAt = preservedExpiresAt;
+      await job.save();
+    }
   } else if (payment.purpose === 'career_service') {
     await CareerServiceOrder.findOneAndUpdate(
       { paymentId: payment._id },

@@ -437,8 +437,11 @@ candidatesRouter.post(
   async (req: AuthenticatedRequest, res, next) => {
     try {
       const parsed = supportTicketSchema.parse(req.body);
+      const ticketId = `SUP-${Date.now().toString(36).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
       const ticket = await SupportTicketModel.create({
+        ticketId,
         userId: req.user!.id,
+        userRole: req.user!.role,
         ...parsed,
       });
       res.status(201).json({ success: true, message: 'Support ticket created', data: ticket });

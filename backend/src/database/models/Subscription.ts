@@ -206,6 +206,7 @@ export interface ISubscription extends Document {
   invoiceNumber?: string;
   planSnapshot?: ISubscriptionSnapshot;
   credits: ISubscriptionCredits;
+  jobIds: mongoose.Types.ObjectId[];
   validityHistory: IValidityHistoryItem[];
 }
 
@@ -244,6 +245,7 @@ const SubscriptionSchema = new Schema<ISubscription>(
       leadTotal: { type: Number, default: 0 },
       leadUsed: { type: Number, default: 0 },
     },
+    jobIds: [{ type: Schema.Types.ObjectId, ref: 'Job' }],
     validityHistory: [
       {
         previousEndsAt: { type: Date, required: true },

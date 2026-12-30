@@ -374,7 +374,7 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
           {hotOnly ? 'Hot Jobs Management' : 'Job Management'}
         </h1>
         <p className="mt-1 text-sm text-[#5C6460]">
-          Review submitted jobs, approve, reject, pause, or close listings across categories and locations.
+          Review submitted jobs, reject, pause, or close listings across categories and locations.
         </p>
       </div>
 
@@ -483,14 +483,6 @@ export function JobsView({ hotOnly = false }: { hotOnly?: boolean }) {
                     </td>
                     <td className="px-3 py-3 text-xs capitalize">{j.status.replace('_', ' ')}</td>
                     <td className="px-3 py-3 space-x-2 text-xs">
-                      {j.classification !== 'hot' && (
-                        <button
-                          onClick={() => handleDecision(j._id, 'approve')}
-                          className="rounded-lg border border-[#1E354D] px-2.5 py-1 text-[#1E354D]"
-                        >
-                          Approve
-                        </button>
-                      )}
                       <button
                         onClick={() => handleDecision(j._id, 'pause')}
                         className="rounded-lg border border-[#E2E6E3] px-2.5 py-1"

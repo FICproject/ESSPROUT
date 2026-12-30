@@ -97,11 +97,85 @@ export function JobPostingsView({
     setError('');
     setFeedback('');
     try {
-      const { data } = await employerApi.post(`/jobs/${jobId}/hot-payment`, {});
-      setFeedback(data?.message || 'Hot Job payment completed.');
-      load();
+      const { data: quoteRes } = await employerApi.get(`/jobs/${jobId}/hot-upgrade-quote`);
+      const q = quoteRes?.data;
+      if (!q) {
+        setError('Could not calculate Hot Job upgrade quote.');
+        return;
+      }
+      const confirmed = window.confirm(
+        `Upgrade "${q.jobTitle}" to Hot Job?\n\n` +
+          `Original Normal Job Price: ${formatINR(q.normalJobFullPriceINR)}\n` +
+          `Hot Job Full Price: ${formatINR(q.hotJobFullPriceINR)}\n` +
+          `Remaining Validity: ${q.remainingValidityDays} / ${q.totalValidityDays} days\n` +
+          `Unused Normal Job Credit: ${formatINR(q.unusedNormalValueINR)}\n` +
+          `Final Payable Upgrade Amount: ${formatINR(q.upgradeAmountINR)}\n\n` +
+          `Note: Job expiry date will NOT restart.`
+      );
+      if (!confirmed) return;
+
+      const { data: cfgRes } = await employerApi.get('/payments/razorpay/config');
+      const keyId = cfgRes?.data?.keyId;
+      if (!cfgRes?.data?.configured || !keyId) {
+        setError('Razorpay is not configured yet on the server.');
+        return;
+      }
+
+      const { data: orderRes } = await employerApi.post(`/jobs/${jobId}/hot-upgrade-order`, {
+        hotJobPackageId: q.hotJobPackageId,
+      });
+      const order = orderRes?.data;
+      if (!order?.id) {
+        setError('Could not create Razorpay upgrade order.');
+        return;
+      }
+
+      const RazorpayCtor = (window as unknown as { Razorpay?: new (o: Record<string, unknown>) => { open: () => void } }).Razorpay;
+      if (!RazorpayCtor) {
+        await new Promise<void>((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+          s.async = true;
+          s.onload = () => resolve();
+          s.onerror = () => reject(new Error('Failed to load Razorpay Checkout'));
+          document.body.appendChild(s);
+        });
+      }
+      const Rzp = (window as unknown as { Razorpay?: new (o: Record<string, unknown>) => { open: () => void } }).Razorpay;
+      if (!Rzp) {
+        setError('Could not load Razorpay Checkout.');
+        return;
+      }
+
+      const rzp = new Rzp({
+        key: keyId,
+        amount: order.amount || Math.round(q.upgradeAmountINR * 100),
+        currency: 'INR',
+        name: 'ESSPROUT',
+        description: `Hot Job Upgrade (${q.remainingValidityDays} days remaining)`,
+        order_id: order.id,
+        handler: async (resp: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
+          try {
+            await employerApi.post('/payments/verify', {
+              razorpayOrderId: resp.razorpay_order_id,
+              razorpayPaymentId: resp.razorpay_payment_id,
+              razorpaySignature: resp.razorpay_signature,
+            });
+            setFeedback('Job successfully upgraded to Hot Job for its remaining validity.');
+            load();
+          } catch (verifyErr: any) {
+            setError(verifyErr?.response?.data?.message || 'Payment verification failed. Job remains a Normal Job.');
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setError('Payment cancelled. Job remains a Normal Job.');
+          },
+        },
+      });
+      rzp.open();
     } catch (err: any) {
-      setError(err?.response?.data?.message || 'Hot Job payment failed.');
+      setError(err?.response?.data?.message || 'Failed to initiate Hot Job upgrade.');
     }
   };
 
@@ -222,6 +296,15 @@ export function JobPostingsView({
                 {['draft', 'rejected'].includes(j.status) && (
                   <button onClick={() => handleSubmitForApproval(j._id)} className="rounded-lg border border-[#2C4364] px-3 py-1 text-[#2C4364]">
                     Submit for Approval
+                  </button>
+                )}
+                {isCompanyOwner && j.status === 'published' && j.classification === 'normal' && (
+                  <button
+                    type="button"
+                    onClick={() => handleHotPayment(j._id)}
+                    className="rounded-lg bg-amber-500 px-3 py-1 font-semibold text-white hover:bg-amber-600"
+                  >
+                    Upgrade to Hot Job
                   </button>
                 )}
                 {isCompanyOwner && j.classification === 'hot' && j.hotJobPaymentStatus !== 'paid' && j.hotJobPaymentStatus !== 'refunded' && (
@@ -785,19 +868,36 @@ export function InterviewsOutcomesView() {
         </div>
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
           <h2 className="font-serif text-lg font-bold">Offers ({offers.length})</h2>
+          <p className="mt-0.5 text-[11px] text-[#5C6460]">
+            Job offers extended to candidates after selection.
+          </p>
           <div className="mt-3 space-y-2 text-xs">
-            {offers.map((o) => (
-              <div key={o._id} className="border-b border-[#E2E6E3] pb-1.5">
-                <p className="font-semibold">{formatINR(o.offeredCTCINR)}</p>
-                <p className="text-[#5C6460]">Status: {o.status}</p>
-              </div>
-            ))}
+            {offers.length === 0 ? (
+              <p className="rounded-xl bg-[#F7F8F6] px-3 py-4 text-center text-[#5C6460]">
+                No offers extended yet. Offers appear here once issued to a selected candidate.
+              </p>
+            ) : (
+              offers.map((o) => (
+                <div key={o._id} className="border-b border-[#E2E6E3] pb-1.5">
+                  <p className="font-semibold">{formatINR(o.offeredCTCINR)}</p>
+                  <p className="text-[#5C6460]">Status: {o.status}</p>
+                </div>
+              ))
+            )}
           </div>
         </div>
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
           <h2 className="font-serif text-lg font-bold">Placements ({placements.length})</h2>
+          <p className="mt-0.5 text-[11px] text-[#5C6460]">
+            Confirmed hires and onboarding status for accepted offers.
+          </p>
           <div className="mt-3 space-y-3 text-xs">
-            {placements.map((p) => (
+            {placements.length === 0 ? (
+              <p className="rounded-xl bg-[#F7F8F6] px-3 py-4 text-center text-[#5C6460]">
+                No placements confirmed yet. Placements appear here once a candidate accepts an offer.
+              </p>
+            ) : (
+              placements.map((p) => (
               <div key={p._id} className="space-y-1.5 border-b border-[#E2E6E3] pb-2">
                 <p className="font-semibold">{p.candidateId?.fullName || 'Candidate'}</p>
                 <p className="text-[#5C6460]">Status: {p.status}</p>
@@ -806,7 +906,8 @@ export function InterviewsOutcomesView() {
                   <button onClick={() => closePlacement(p._id)} className="rounded bg-[#2C4364] px-2 py-0.5 text-white">Close</button>
                 </div>
               </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       </div>
@@ -917,24 +1018,42 @@ export function ManagedRequestsView() {
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
           <h2 className="font-serif text-lg font-bold">My Requests ({requests.length})</h2>
+          <p className="mt-0.5 text-[11px] text-[#5C6460]">
+            Track hiring requests sent to Essprout&apos;s recruitment team and their invoice status.
+          </p>
           <div className="mt-3 space-y-2 text-xs">
-            {requests.map((r) => (
-              <div key={r._id} className="flex justify-between border-b border-[#E2E6E3] pb-1.5">
-                <span>{r.jobTitle} (x{r.headcount})</span>
-                <span className="capitalize font-semibold">{r.status.replace('_', ' ')} • Invoice: {r.invoiceStatus}</span>
-              </div>
-            ))}
+            {requests.length === 0 ? (
+              <p className="rounded-xl bg-[#F7F8F6] px-3 py-4 text-center text-[#5C6460]">
+                No managed requests submitted yet. Use the form above to request dedicated sourcing support.
+              </p>
+            ) : (
+              requests.map((r) => (
+                <div key={r._id} className="flex justify-between border-b border-[#E2E6E3] pb-1.5">
+                  <span>{r.jobTitle} (x{r.headcount})</span>
+                  <span className="capitalize font-semibold">{r.status.replace('_', ' ')} • Invoice: {r.invoiceStatus}</span>
+                </div>
+              ))
+            )}
           </div>
         </div>
         <div className="rounded-2xl border border-[#E2E6E3] bg-white p-5">
           <h2 className="font-serif text-lg font-bold">Authorized Candidate Submissions ({submissions.length})</h2>
+          <p className="mt-0.5 text-[11px] text-[#5C6460]">
+            Pre-screened candidates shortlisted and submitted by Essprout for your approved requests.
+          </p>
           <div className="mt-3 space-y-2 text-xs">
-            {submissions.map((s) => (
-              <div key={s._id} className="flex justify-between border-b border-[#E2E6E3] pb-1.5">
-                <span>{s.candidateId?.fullName} — {s.requirementId?.title}</span>
-                <span className="capitalize font-semibold text-[#1F3048]">{s.stage}</span>
-              </div>
-            ))}
+            {submissions.length === 0 ? (
+              <p className="rounded-xl bg-[#F7F8F6] px-3 py-4 text-center text-[#5C6460]">
+                No candidate submissions yet. Shortlisted candidates will appear here once Essprout shares them.
+              </p>
+            ) : (
+              submissions.map((s) => (
+                <div key={s._id} className="flex justify-between border-b border-[#E2E6E3] pb-1.5">
+                  <span>{s.candidateId?.fullName} — {s.requirementId?.title}</span>
+                  <span className="capitalize font-semibold text-[#1F3048]">{s.stage}</span>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>

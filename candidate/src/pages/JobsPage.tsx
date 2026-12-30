@@ -542,11 +542,17 @@ export default function JobsPage() {
                         isHot ? 'border-[#F5D3B3]' : 'border-[#E2E6E3]'
                       }`}
                     >
-                      <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                         <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] ${isHot ? 'text-[#6E5644]' : 'text-[#5C6460]'}`}>
                           <Calendar className="h-3.5 w-3.5 shrink-0 opacity-75" />
                           Posted {formatDate(job.createdAt)}
                         </span>
+                        {((job as any).applicationDeadline || (job as any).hotJobExpiresAt) && (
+                          <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] ${isHot ? 'text-[#6E5644]' : 'text-[#5C6460]'}`}>
+                            <Clock className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                            Ends {formatDate((job as any).applicationDeadline || (job as any).hotJobExpiresAt)}
+                          </span>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleShare(job._id, job.title)}

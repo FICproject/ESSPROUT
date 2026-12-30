@@ -149,9 +149,7 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
         }
         const loggedUser: AuthUser = data.data.user;
         if (!isAllowedInCompanyPortal(loggedUser.role)) {
-          setError(
-            'This portal is for Employers (Company Owner / HR) and Essprout Internal HR staff. Candidates and Admins must use their dedicated portals.'
-          );
+          setError('Invalid email or password.');
           return;
         }
         setSession(data.data);
@@ -1254,7 +1252,9 @@ function App() {
                 fallback={defaultRoute}
               >
                 <JobPostingsView
-                  canApprove={user.role === 'recruitment_manager'}
+                  canApprove={
+                    user.role === 'recruitment_manager' || user.role === 'company_owner'
+                  }
                   isCompanyOwner={user.role === 'company_owner'}
                 />
               </RoleGuard>

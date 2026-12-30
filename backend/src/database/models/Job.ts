@@ -63,6 +63,23 @@ export interface IJob extends Document {
   hotJobAmountINR?: number;
   hotJobStartAt?: Date;
   hotJobExpiresAt?: Date;
+  subscriptionId?: mongoose.Types.ObjectId;
+  postingPaymentId?: mongoose.Types.ObjectId;
+  originalJobAmountINR?: number;
+  jobActivatedAt?: Date;
+  jobExpiresAt?: Date;
+  hotJobUpgradePaymentId?: mongoose.Types.ObjectId;
+  hotJobUpgradeAmountINR?: number;
+  hotJobUpgradeCalculation?: {
+    normalJobFullPriceINR: number;
+    hotJobFullPriceINR: number;
+    totalValidityDays: number;
+    remainingValidityDays: number;
+    unusedNormalValueINR: number;
+    remainingHotValueINR: number;
+    upgradeAmountINR: number;
+    calculatedAt: Date;
+  };
   hiringChannel: HiringChannel;
   isFeatured: boolean;
   immediateJoining: boolean;
@@ -160,6 +177,14 @@ const JobSchema = new Schema<IJob>(
     hotJobAmountINR: { type: Number },
     hotJobStartAt: { type: Date },
     hotJobExpiresAt: { type: Date, index: true },
+    subscriptionId: { type: Schema.Types.ObjectId, ref: 'Subscription', index: true },
+    postingPaymentId: { type: Schema.Types.ObjectId, ref: 'Payment', index: true },
+    originalJobAmountINR: { type: Number },
+    jobActivatedAt: { type: Date },
+    jobExpiresAt: { type: Date, index: true },
+    hotJobUpgradePaymentId: { type: Schema.Types.ObjectId, ref: 'Payment' },
+    hotJobUpgradeAmountINR: { type: Number },
+    hotJobUpgradeCalculation: { type: Schema.Types.Mixed },
     hiringChannel: { type: String, enum: ['direct', 'managed'], default: 'direct', index: true },
     isFeatured: { type: Boolean, default: false, index: true },
     immediateJoining: { type: Boolean, default: false },

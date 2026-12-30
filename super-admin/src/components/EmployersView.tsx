@@ -530,12 +530,6 @@ export function EmployersView() {
               {detail.company.verificationStatus !== 'rejected' && (
                 <>
                   <button
-                    onClick={() => handleDecision(detail.company._id, 'rejected')}
-                    className="rounded-xl border border-red-300 px-4 py-2 text-xs font-semibold text-red-700"
-                  >
-                    Reject
-                  </button>
-                  <button
                     onClick={async () => {
                       if (!window.confirm('Reject this company and initiate a refund for their original registration payment?')) return;
                       await handleDecision(detail.company._id, 'rejected');

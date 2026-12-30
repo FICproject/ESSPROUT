@@ -1,10 +1,14 @@
 import { Router } from 'express';
+import crypto from 'crypto';
+import mongoose from 'mongoose';
 import { jobCreateSchema, jobDecisionSchema } from '@essprout/schemas';
 import { JOB_TRANSITIONS } from '@essprout/constants';
 import { PERMISSIONS, hasPermission } from '@essprout/permissions';
 import type { JobStatus } from '@essprout/types';
 import { JobModel } from '../../database/models/Job.js';
 import { HotJobPackageModel } from '../../database/models/HotJobPackage.js';
+import { Payment } from '../../database/models/Payment.js';
+import { Subscription } from '../../database/models/Subscription.js';
 import { CompanyModel } from '../../database/models/Company.js';
 import { CompanyBranchModel } from '../../database/models/CompanyBranch.js';
 import { UserModel } from '../../database/models/User.js';
@@ -20,6 +24,14 @@ import { assertValidTransition } from '../../services/transition.service.js';
 import { recordAuditLog } from '../../services/audit.service.js';
 import { dispatchNotification } from '../../services/notification.service.js';
 import { getAuthorizedCompanyBranchIds } from '../../services/rbac.service.js';
+import { createRazorpayOrder, isRazorpayConfigured } from '../../services/razorpay.service.js';
+import {
+  calculateProratedHotJobUpgrade,
+  consumeJobQuotaAtomically,
+  getEmployerQuotaSummary,
+  releaseJobQuotaAtomically,
+  roundINR,
+} from '../../services/quota.service.js';
 
 export const jobsRouter = Router();
 
@@ -296,6 +308,34 @@ jobsRouter.get(
   }
 );
 
+jobsRouter.get(
+  '/company/quota',
+  authenticate,
+  authorizeRoles(
+    'company_owner',
+    'employer_hr',
+    'recruitment_manager',
+    'hr_head',
+    'hr_operations_manager'
+  ),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      if (!req.user?.companyId) {
+        res.status(400).json({ success: false, message: 'Company context required' });
+        return;
+      }
+      const summary = await getEmployerQuotaSummary(req.user.companyId);
+      res.json({
+        success: true,
+        message: 'Employer job posting quota fetched',
+        data: summary,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 jobsRouter.get('/:id', async (req, res, next) => {
   try {
     const job = await JobModel.findOne({ _id: req.params.id, isDeleted: false })
@@ -417,37 +457,84 @@ jobsRouter.post(
       }
 
       const now = new Date();
-      const job = await JobModel.create({
-        ...parsed,
-        hotJobPackageId,
-        hotJobAmountINR,
-        hotJobPaymentStatus,
-        branchId: resolvedBranchId,
-        hiringChannel: 'direct',
-        companyId: req.user.companyId,
-        createdBy: req.user.id,
-        status: requestedStatus,
-        reviewedBy: ['approved', 'published'].includes(requestedStatus) ? req.user.id : undefined,
-        reviewedAt: ['approved', 'published'].includes(requestedStatus) ? now : undefined,
-        approvedBy: ['approved', 'published'].includes(requestedStatus) ? req.user.id : undefined,
-        publishedBy: requestedStatus === 'published' ? req.user.id : undefined,
-        publishedAt: requestedStatus === 'published' ? now : undefined,
-        statusHistory: [
-          {
-            status: requestedStatus,
-            actorId: req.user.id,
-            remarks:
-              requestedStatus === 'draft'
-                ? 'Vacancy saved as draft'
-                : requestedStatus === 'published'
-                  ? 'Vacancy created and published'
-                  : requestedStatus === 'approved'
-                    ? 'Vacancy created and approved'
-                    : 'Vacancy submitted for approval',
-            timestamp: now,
-          },
-        ],
-      });
+      const jobObjectId = new mongoose.Types.ObjectId();
+
+      // Mandatory paid job posting entitlement check & atomic quota reservation
+      let consumedSubscription = null;
+      if (requestedStatus !== 'draft') {
+        consumedSubscription = await consumeJobQuotaAtomically(req.user.companyId, jobObjectId);
+        if (!consumedSubscription) {
+          const summary = await getEmployerQuotaSummary(req.user.companyId);
+          if (summary.hasCandidateAccessPlan && !summary.hasJobPostingPlan) {
+            res.status(402).json({
+              success: false,
+              code: 'CANDIDATE_ACCESS_ONLY',
+              message:
+                'You have an active Candidate Access Plan, but a Job Posting Plan is required to post vacancies. Please purchase a Job Posting Plan to continue.',
+            });
+            return;
+          }
+          res.status(402).json({
+            success: false,
+            code: 'JOB_QUOTA_EXHAUSTED',
+            message:
+              'No active paid job posting quota available. Please purchase a job posting subscription plan before posting a new job.',
+          });
+          return;
+        }
+      }
+
+      const planValidityDays = Number(consumedSubscription?.planSnapshot?.validityDays ?? 30);
+      const planTotalPrice = Number(consumedSubscription?.planSnapshot?.totalPriceINR ?? 0);
+      const planJobTotal = Math.max(1, Number(consumedSubscription?.credits?.jobTotal ?? 1));
+      const originalJobAmountINR = planTotalPrice > 0 ? roundINR(planTotalPrice / planJobTotal) : undefined;
+      const jobExpiresAt = new Date(now.getTime() + planValidityDays * 86400000);
+
+      let job;
+      try {
+        job = await JobModel.create({
+          _id: jobObjectId,
+          ...parsed,
+          hotJobPackageId,
+          hotJobAmountINR,
+          hotJobPaymentStatus,
+          subscriptionId: consumedSubscription?._id,
+          postingPaymentId: consumedSubscription?.paymentId,
+          originalJobAmountINR,
+          jobActivatedAt: requestedStatus === 'published' ? now : undefined,
+          jobExpiresAt: requestedStatus === 'published' ? jobExpiresAt : undefined,
+          branchId: resolvedBranchId,
+          hiringChannel: 'direct',
+          companyId: req.user.companyId,
+          createdBy: req.user.id,
+          status: requestedStatus,
+          reviewedBy: ['approved', 'published'].includes(requestedStatus) ? req.user.id : undefined,
+          reviewedAt: ['approved', 'published'].includes(requestedStatus) ? now : undefined,
+          approvedBy: ['approved', 'published'].includes(requestedStatus) ? req.user.id : undefined,
+          publishedBy: requestedStatus === 'published' ? req.user.id : undefined,
+          publishedAt: requestedStatus === 'published' ? now : undefined,
+          statusHistory: [
+            {
+              status: requestedStatus,
+              actorId: req.user.id,
+              remarks:
+                requestedStatus === 'draft'
+                  ? 'Vacancy saved as draft'
+                  : requestedStatus === 'published'
+                    ? 'Vacancy created and published'
+                    : requestedStatus === 'approved'
+                      ? 'Vacancy created and approved'
+                      : 'Vacancy submitted for approval',
+              timestamp: now,
+            },
+          ],
+        });
+      } catch (createErr) {
+        if (consumedSubscription) {
+          await releaseJobQuotaAtomically(consumedSubscription._id, jobObjectId);
+        }
+        throw createErr;
+      }
 
       await recordAuditLog({
         actorId: req.user.id,
@@ -599,13 +686,42 @@ jobsRouter.patch(
   }
 );
 
-jobsRouter.post(
-  '/:id/convert-to-hot',
+async function resolveHotJobPricing(job: any, packageId?: string) {
+  let pkg = null;
+  if (packageId) {
+    pkg = await HotJobPackageModel.findOne({ _id: packageId, isActive: true }).lean();
+  }
+  if (!pkg) {
+    pkg = await HotJobPackageModel.findOne({ isActive: true }).sort({ priceINR: 1 }).lean();
+  }
+  const hotJobFullPriceINR = Number(pkg?.priceINR ?? 0);
+
+  let normalJobFullPriceINR = Number(job.originalJobAmountINR ?? 0);
+  let defaultValidityDays = Number(pkg?.durationDays ?? 30);
+
+  if (job.subscriptionId) {
+    const sub = await Subscription.findById(job.subscriptionId).lean();
+    if (sub) {
+      if (!normalJobFullPriceINR && sub.planSnapshot?.totalPriceINR) {
+        const jobTotal = Math.max(1, Number(sub.credits?.jobTotal ?? 1));
+        normalJobFullPriceINR = roundINR(Number(sub.planSnapshot.totalPriceINR) / jobTotal);
+      }
+      if (sub.planSnapshot?.validityDays) {
+        defaultValidityDays = Number(sub.planSnapshot.validityDays);
+      }
+    }
+  }
+
+  return { pkg, hotJobFullPriceINR, normalJobFullPriceINR, defaultValidityDays };
+}
+
+jobsRouter.get(
+  '/:id/hot-upgrade-quote',
   authenticate,
-  requirePermission(PERMISSIONS.APPROVE_JOBS),
+  authorizeRoles('company_owner', 'recruitment_manager', 'hr_head', 'employer_hr'),
   async (req: AuthenticatedRequest, res, next) => {
     try {
-      const job = await JobModel.findOne({ _id: req.params.id, isDeleted: false });
+      const job = await JobModel.findOne({ _id: req.params.id, isDeleted: false }).lean();
       if (!job) {
         res.status(404).json({ success: false, message: 'Job not found' });
         return;
@@ -614,53 +730,50 @@ jobsRouter.post(
         res.status(403).json({ success: false, message: 'Forbidden: company scope mismatch' });
         return;
       }
-      const authorizedBranches = await getAuthorizedCompanyBranchIds(req.user!);
-      if (
-        authorizedBranches !== null &&
-        (!job.branchId || !authorizedBranches.includes(job.branchId.toString()))
-      ) {
-        res.status(403).json({
-          success: false,
-          message: 'Forbidden: cannot convert vacancy outside your assigned branch',
-        });
-        return;
-      }
       if (job.status !== 'published' || job.classification !== 'normal') {
         res.status(400).json({
           success: false,
-          message: 'Only published Normal Jobs can be converted to Hot Jobs',
+          message: 'Only published Normal Jobs can be upgraded to Hot Jobs',
         });
         return;
       }
-      const packageId = req.body?.hotJobPackageId;
-      if (!packageId) {
-        res.status(400).json({ success: false, message: 'Hot Job promotion package is required' });
-        return;
-      }
-      const pkg = await HotJobPackageModel.findOne({ _id: packageId, isActive: true }).lean();
-      if (!pkg) {
-        res.status(404).json({ success: false, message: 'Hot Job promotion package not found' });
+
+      const packageId = typeof req.query.hotJobPackageId === 'string' ? req.query.hotJobPackageId : undefined;
+      const { pkg, hotJobFullPriceINR, normalJobFullPriceINR, defaultValidityDays } =
+        await resolveHotJobPricing(job, packageId);
+
+      if (!pkg || hotJobFullPriceINR <= 0) {
+        res.status(404).json({
+          success: false,
+          message: 'No active Hot Job package configured by Admin',
+        });
         return;
       }
 
-      const now = new Date();
-      job.classification = 'hot';
-      job.hotJobPackageId = pkg._id;
-      job.hotJobAmountINR = pkg.priceINR;
-      job.hotJobPaymentStatus = 'paid';
-      job.hotJobStartAt = now;
-      job.hotJobExpiresAt = new Date(now.getTime() + pkg.durationDays * 86400000);
-      await job.save();
-
-      await recordAuditLog({
-        actorId: req.user!.id,
-        action: 'JOB_CONVERTED_TO_HOT',
-        targetType: 'Job',
-        targetId: job.id,
-        metadata: { packageId: pkg._id.toString(), durationDays: pkg.durationDays, priceINR: pkg.priceINR },
+      const { error, quote } = calculateProratedHotJobUpgrade({
+        job,
+        normalJobFullPriceINR,
+        hotJobFullPriceINR,
+        defaultValidityDays,
       });
 
-      res.json({ success: true, message: 'Job converted to Hot Job', data: job });
+      if (error || !quote) {
+        res.status(400).json({ success: false, message: error || 'Unable to calculate upgrade amount' });
+        return;
+      }
+
+      res.json({
+        success: true,
+        message: 'Prorated Hot Job upgrade quote calculated',
+        data: {
+          jobId: job._id,
+          jobTitle: job.title,
+          hotJobPackageId: pkg._id,
+          hotJobPackageName: pkg.name,
+          originalPaymentId: job.postingPaymentId,
+          ...quote,
+        },
+      });
     } catch (err) {
       next(err);
     }
@@ -668,9 +781,9 @@ jobsRouter.post(
 );
 
 jobsRouter.post(
-  '/:id/hot-payment',
+  '/:id/hot-upgrade-order',
   authenticate,
-  authorizeRoles('company_owner'),
+  authorizeRoles('company_owner', 'recruitment_manager', 'hr_head'),
   async (req: AuthenticatedRequest, res, next) => {
     try {
       const job = await JobModel.findOne({ _id: req.params.id, isDeleted: false });
@@ -682,32 +795,131 @@ jobsRouter.post(
         res.status(403).json({ success: false, message: 'Forbidden: company scope mismatch' });
         return;
       }
-      if (job.classification !== 'hot') {
-        res.status(400).json({ success: false, message: 'Payment is only required for Hot Jobs' });
+      if (job.status !== 'published' || job.classification !== 'normal') {
+        res.status(400).json({
+          success: false,
+          message: 'Only published Normal Jobs can be upgraded to Hot Jobs',
+        });
         return;
       }
-      const failed = Boolean(req.body?.simulateFailure);
-      job.hotJobPaymentStatus = failed ? 'failed' : 'paid';
-      await job.save();
+      if (job.hotJobPaymentStatus === 'paid') {
+        res.status(409).json({
+          success: false,
+          message: 'This job has already been upgraded to a Hot Job',
+        });
+        return;
+      }
 
-      await recordAuditLog({
-        actorId: req.user!.id,
-        action: failed ? 'HOT_JOB_PAYMENT_FAILED' : 'HOT_JOB_PAYMENT_COMPLETED',
-        targetType: 'Job',
-        targetId: job.id,
-        metadata: { amountINR: job.hotJobAmountINR, status: job.hotJobPaymentStatus },
+      const packageId = typeof req.body?.hotJobPackageId === 'string' ? req.body.hotJobPackageId : undefined;
+      const { pkg, hotJobFullPriceINR, normalJobFullPriceINR, defaultValidityDays } =
+        await resolveHotJobPricing(job, packageId);
+
+      if (!pkg || hotJobFullPriceINR <= 0) {
+        res.status(404).json({
+          success: false,
+          message: 'No active Hot Job package configured by Admin',
+        });
+        return;
+      }
+
+      const { error, quote } = calculateProratedHotJobUpgrade({
+        job,
+        normalJobFullPriceINR,
+        hotJobFullPriceINR,
+        defaultValidityDays,
       });
 
-      res.json({
-        success: !failed,
-        message: failed
-          ? 'Hot Job payment failed. Please retry payment.'
-          : 'Hot Job payment completed. Job remains pending HR Manager approval.',
-        data: job,
+      if (error || !quote) {
+        res.status(400).json({ success: false, message: error || 'Unable to calculate upgrade amount' });
+        return;
+      }
+
+      if (!isRazorpayConfigured()) {
+        res.status(503).json({
+          success: false,
+          message: 'Razorpay is not configured on the server',
+        });
+        return;
+      }
+
+      const order = await createRazorpayOrder({
+        amountINR: quote.upgradeAmountINR,
+        receipt: `hot_${job._id.toString().slice(-8)}_${Date.now()}`.slice(0, 40),
+        notes: {
+          jobId: job._id.toString(),
+          purpose: 'hot_job',
+          transactionType: 'hot_job_upgrade',
+          packageId: pkg._id.toString(),
+        },
+      });
+
+      const invoiceNumber = `ESS-HOT-${Date.now()}-${crypto.randomInt(100, 999)}`;
+      const payment = await Payment.create({
+        userId: req.user!.id,
+        userRole: req.user!.role,
+        companyId: req.user!.companyId,
+        purpose: 'hot_job',
+        transactionType: 'hot_job_upgrade',
+        jobId: job._id,
+        originalPaymentId: job.postingPaymentId,
+        originalJobAmountINR: quote.normalJobFullPriceINR,
+        hotJobFullPriceINR: quote.hotJobFullPriceINR,
+        upgradeAmountINR: quote.upgradeAmountINR,
+        upgradeCalculation: quote as unknown as Record<string, unknown>,
+        billingCycle: 'one_time',
+        amountINR: quote.upgradeAmountINR,
+        currency: 'INR',
+        razorpayOrderId: order.id,
+        invoiceNumber,
+        status: 'created',
+      });
+
+      job.hotJobPackageId = pkg._id;
+      job.hotJobPaymentStatus = 'pending';
+      job.hotJobAmountINR = quote.hotJobFullPriceINR;
+      job.hotJobUpgradeAmountINR = quote.upgradeAmountINR;
+      job.hotJobUpgradeCalculation = quote;
+      await job.save();
+
+      res.status(201).json({
+        success: true,
+        message: 'Hot Job upgrade order created',
+        data: {
+          ...order,
+          paymentId: payment._id,
+          invoiceNumber: payment.invoiceNumber,
+          quote,
+        },
       });
     } catch (err) {
       next(err);
     }
+  }
+);
+
+jobsRouter.post(
+  '/:id/convert-to-hot',
+  authenticate,
+  requirePermission(PERMISSIONS.APPROVE_JOBS),
+  async (_req: AuthenticatedRequest, res) => {
+    res.status(402).json({
+      success: false,
+      message:
+        'Free Hot Job conversion is disabled. Use /hot-upgrade-quote and /hot-upgrade-order to complete verified Razorpay payment.',
+    });
+  }
+);
+
+jobsRouter.post(
+  '/:id/hot-payment',
+  authenticate,
+  authorizeRoles('company_owner'),
+  async (_req: AuthenticatedRequest, res) => {
+    res.status(402).json({
+      success: false,
+      message:
+        'Direct Hot Job payment simulation is disabled. Complete payment through Razorpay Checkout and backend verification.',
+    });
   }
 );
 
