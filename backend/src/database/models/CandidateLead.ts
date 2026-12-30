@@ -170,3 +170,170 @@ export const HrLeadPermissionModel = mongoose.model<IHrLeadPermission>(
   'HrLeadPermission',
   HrLeadPermissionSchema
 );
+
+export interface ILeadMatchingWeights {
+  skills: number;
+  experience: number;
+  designation: number;
+  industry: number;
+  location: number;
+  education: number;
+}
+
+export interface ILeadEnabledCriteria {
+  skills: boolean;
+  experience: boolean;
+  designation: boolean;
+  industry: boolean;
+  location: boolean;
+  education: boolean;
+}
+
+export interface ILeadMatchingConfig extends Document {
+  key: string;
+  matchedThreshold: number;
+  almostMatchedThreshold: number;
+  weights: ILeadMatchingWeights;
+  enabledCriteria: ILeadEnabledCriteria;
+  maxResultsPerRequest: number;
+  requireAdminReview: boolean;
+  updatedBy?: mongoose.Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const LeadMatchingConfigSchema = new Schema<ILeadMatchingConfig>(
+  {
+    key: { type: String, required: true, unique: true, default: 'default' },
+    matchedThreshold: { type: Number, default: 85, min: 1, max: 100 },
+    almostMatchedThreshold: { type: Number, default: 60, min: 0, max: 99 },
+    weights: {
+      skills: { type: Number, default: 30, min: 0, max: 100 },
+      experience: { type: Number, default: 20, min: 0, max: 100 },
+      designation: { type: Number, default: 20, min: 0, max: 100 },
+      industry: { type: Number, default: 10, min: 0, max: 100 },
+      location: { type: Number, default: 10, min: 0, max: 100 },
+      education: { type: Number, default: 10, min: 0, max: 100 },
+    },
+    enabledCriteria: {
+      skills: { type: Boolean, default: true },
+      experience: { type: Boolean, default: true },
+      designation: { type: Boolean, default: true },
+      industry: { type: Boolean, default: true },
+      location: { type: Boolean, default: true },
+      education: { type: Boolean, default: true },
+    },
+    maxResultsPerRequest: { type: Number, default: 50, min: 1, max: 500 },
+    requireAdminReview: { type: Boolean, default: false },
+    updatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+  },
+  { timestamps: true }
+);
+
+export const LeadMatchingConfigModel = mongoose.model<ILeadMatchingConfig>(
+  'LeadMatchingConfig',
+  LeadMatchingConfigSchema
+);
+
+export interface ILeadExtractionRequirements {
+  jobRole?: string;
+  skills: string[];
+  industry?: string;
+  minExperience?: number;
+  maxExperience?: number;
+  location?: string;
+  education?: string;
+  employmentType?: string;
+  minSalary?: number;
+  maxSalary?: number;
+  leadsRequired?: number;
+  additionalRequirements?: string;
+}
+
+export interface ILeadMatchEntry {
+  leadId: mongoose.Types.ObjectId;
+  score: number;
+  matchedCriteria: string[];
+  missingCriteria: string[];
+  explanation: string;
+}
+
+export type LeadExtractionRequestStatus =
+  | 'pending'
+  | 'processing'
+  | 'completed'
+  | 'no_matches_found'
+  | 'failed';
+
+export interface ILeadExtractionRequest extends Document {
+  employerId: mongoose.Types.ObjectId;
+  companyId?: mongoose.Types.ObjectId;
+  subscriptionId?: mongoose.Types.ObjectId;
+  requirements: ILeadExtractionRequirements;
+  status: LeadExtractionRequestStatus;
+  requiresAdminReview: boolean;
+  adminReviewedAt?: Date;
+  adminReviewedBy?: mongoose.Types.ObjectId;
+  adminNotes?: string;
+  matchedLeads: ILeadMatchEntry[];
+  almostMatchedLeads: ILeadMatchEntry[];
+  totalMatched: number;
+  totalAlmostMatched: number;
+  completedAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const LeadMatchEntrySchema = new Schema<ILeadMatchEntry>(
+  {
+    leadId: { type: Schema.Types.ObjectId, ref: 'CandidateLead', required: true },
+    score: { type: Number, required: true, min: 0, max: 100 },
+    matchedCriteria: [{ type: String }],
+    missingCriteria: [{ type: String }],
+    explanation: { type: String, required: true },
+  },
+  { _id: false }
+);
+
+const LeadExtractionRequestSchema = new Schema<ILeadExtractionRequest>(
+  {
+    employerId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    companyId: { type: Schema.Types.ObjectId, ref: 'Company', index: true },
+    subscriptionId: { type: Schema.Types.ObjectId, ref: 'Subscription' },
+    requirements: {
+      jobRole: { type: String, trim: true },
+      skills: [{ type: String, trim: true }],
+      industry: { type: String, trim: true },
+      minExperience: { type: Number, min: 0 },
+      maxExperience: { type: Number, min: 0 },
+      location: { type: String, trim: true },
+      education: { type: String, trim: true },
+      employmentType: { type: String, trim: true },
+      minSalary: { type: Number, min: 0 },
+      maxSalary: { type: Number, min: 0 },
+      leadsRequired: { type: Number, min: 1 },
+      additionalRequirements: { type: String, trim: true },
+    },
+    status: {
+      type: String,
+      enum: ['pending', 'processing', 'completed', 'no_matches_found', 'failed'],
+      default: 'pending',
+      index: true,
+    },
+    requiresAdminReview: { type: Boolean, default: false },
+    adminReviewedAt: { type: Date },
+    adminReviewedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    adminNotes: { type: String, trim: true },
+    matchedLeads: [LeadMatchEntrySchema],
+    almostMatchedLeads: [LeadMatchEntrySchema],
+    totalMatched: { type: Number, default: 0 },
+    totalAlmostMatched: { type: Number, default: 0 },
+    completedAt: { type: Date },
+  },
+  { timestamps: true }
+);
+
+export const LeadExtractionRequestModel = mongoose.model<ILeadExtractionRequest>(
+  'LeadExtractionRequest',
+  LeadExtractionRequestSchema
+);

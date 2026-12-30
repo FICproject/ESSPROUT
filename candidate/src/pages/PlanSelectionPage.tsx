@@ -176,22 +176,6 @@ export default function PlanSelectionPage() {
             <p className="mt-1.5 text-xs text-[#5C6460]">{plan.shortDescription}</p>
           )}
 
-          <div className="mt-5 border-y border-[#E2E6E3] py-4">
-            <p className="font-sans text-3xl font-bold text-[#151515]">{formatINR(totalPrice)}</p>
-            {totalPrice > 0 && (
-              <>
-                <p className="mt-1 text-xs text-[#5C6460]">
-                  {gstApplicable
-                    ? `${formatINR(basePrice)} + ${gstPercent}% GST (${formatINR(gstAmount)})`
-                    : `${formatINR(basePrice)} (No GST)`}
-                </p>
-                <p className="mt-0.5 text-[11px] font-medium text-[#056B3C]">
-                  Validity: {validityDays} Days
-                </p>
-              </>
-            )}
-          </div>
-
           {plan.credits && (
             <div className="mt-4 flex flex-wrap gap-1.5 text-[11px] font-semibold">
               {(plan.credits.jobCredits ?? 0) > 0 && (
@@ -234,7 +218,7 @@ export default function PlanSelectionPage() {
           onClick={() => handleSelectPlan(plan)}
           className="mt-7 w-full rounded-xl bg-[#079B55] px-4 py-3 text-xs font-semibold text-white transition hover:bg-[#056B3C]"
         >
-          {totalPrice === 0 ? 'Continue' : 'Buy Now'}
+          {totalPrice === 0 ? 'Continue' : `Invest ${formatINR(totalPrice)}`}
         </button>
       </div>
     );

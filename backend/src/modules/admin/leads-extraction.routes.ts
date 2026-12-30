@@ -4,9 +4,17 @@ import {
   CandidateLeadModel,
   HrLeadPermissionModel,
   LeadExtractionHistoryModel,
+  LeadExtractionRequestModel,
+  LeadMatchingConfigModel,
 } from '../../database/models/CandidateLead.js';
 import { Subscription } from '../../database/models/Subscription.js';
+import { UserModel } from '../../database/models/User.js';
 import { authenticate, type AuthenticatedRequest } from '../../middleware/auth.middleware.js';
+import {
+  getOrCreateMatchingConfig,
+  runLeadMatchingEngine,
+} from '../../services/lead-matching.service.js';
+import { dispatchNotification } from '../../services/notification.service.js';
 
 export const leadsExtractionRouter = Router();
 
@@ -351,6 +359,649 @@ leadsExtractionRouter.patch('/permissions', async (req: AuthenticatedRequest, re
       success: true,
       message: `HR employee lead extraction ${parsed.allowHrEmployeesToExtract ? 'enabled' : 'disabled'}.`,
       data: perm,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+function isAdminUser(req: AuthenticatedRequest): boolean {
+  const role = String(req.user?.role ?? '');
+  return role === 'super_admin' || role === 'admin';
+}
+
+function maskLeadPii(lead: Record<string, unknown>, canViewContacts: boolean) {
+  if (canViewContacts) return lead;
+  const { email, phone, alternativePhone, resumeKey, ...safe } = lead;
+  return safe;
+}
+
+const configUpdateSchema = z.object({
+  matchedThreshold: z.number().min(1).max(100).optional(),
+  almostMatchedThreshold: z.number().min(0).max(99).optional(),
+  weights: z
+    .object({
+      skills: z.number().min(0).max(100),
+      experience: z.number().min(0).max(100),
+      designation: z.number().min(0).max(100),
+      industry: z.number().min(0).max(100),
+      location: z.number().min(0).max(100),
+      education: z.number().min(0).max(100),
+    })
+    .partial()
+    .optional(),
+  enabledCriteria: z
+    .object({
+      skills: z.boolean(),
+      experience: z.boolean(),
+      designation: z.boolean(),
+      industry: z.boolean(),
+      location: z.boolean(),
+      education: z.boolean(),
+    })
+    .partial()
+    .optional(),
+  maxResultsPerRequest: z.number().min(1).max(500).optional(),
+  requireAdminReview: z.boolean().optional(),
+});
+
+leadsExtractionRouter.get('/config', async (_req: AuthenticatedRequest, res, next) => {
+  try {
+    const config = await getOrCreateMatchingConfig();
+    res.json({ success: true, message: 'Matching configuration fetched', data: config });
+  } catch (err) {
+    next(err);
+  }
+});
+
+leadsExtractionRouter.patch('/config', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    if (!isAdminUser(req)) {
+      res.status(403).json({ success: false, message: 'Admin access required.' });
+      return;
+    }
+    const parsed = configUpdateSchema.parse(req.body);
+    const config = await getOrCreateMatchingConfig();
+
+    const nextMatched = parsed.matchedThreshold ?? config.matchedThreshold;
+    const nextAlmost = parsed.almostMatchedThreshold ?? config.almostMatchedThreshold;
+    if (nextAlmost >= nextMatched) {
+      res.status(400).json({
+        success: false,
+        message: 'Almost-matched threshold must be lower than matched threshold.',
+      });
+      return;
+    }
+
+    if (parsed.matchedThreshold !== undefined) config.matchedThreshold = parsed.matchedThreshold;
+    if (parsed.almostMatchedThreshold !== undefined)
+      config.almostMatchedThreshold = parsed.almostMatchedThreshold;
+    if (parsed.weights) {
+      config.weights = { ...config.weights, ...parsed.weights };
+      config.markModified('weights');
+    }
+    if (parsed.enabledCriteria) {
+      config.enabledCriteria = { ...config.enabledCriteria, ...parsed.enabledCriteria };
+      config.markModified('enabledCriteria');
+    }
+    if (parsed.maxResultsPerRequest !== undefined)
+      config.maxResultsPerRequest = parsed.maxResultsPerRequest;
+    if (parsed.requireAdminReview !== undefined)
+      config.requireAdminReview = parsed.requireAdminReview;
+    config.updatedBy = req.user!.id as unknown as typeof config.updatedBy;
+
+    await config.save();
+    res.json({ success: true, message: 'Matching configuration updated', data: config });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const extractionRequestSchema = z.object({
+  jobRole: z.string().trim().optional(),
+  skills: z.array(z.string().trim()).default([]),
+  industry: z.string().trim().optional(),
+  minExperience: z.number().min(0).optional(),
+  maxExperience: z.number().min(0).optional(),
+  location: z.string().trim().optional(),
+  education: z.string().trim().optional(),
+  employmentType: z.string().trim().optional(),
+  minSalary: z.number().min(0).optional(),
+  maxSalary: z.number().min(0).optional(),
+  leadsRequired: z.number().min(1).max(500).optional(),
+  additionalRequirements: z.string().trim().optional(),
+});
+
+leadsExtractionRouter.post('/requests', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const parsed = extractionRequestSchema.parse(req.body);
+    const hasCriterion = Boolean(
+      parsed.jobRole ||
+        parsed.skills.length > 0 ||
+        parsed.industry ||
+        parsed.location ||
+        parsed.education ||
+        parsed.minExperience !== undefined ||
+        parsed.maxExperience !== undefined
+    );
+    if (!hasCriterion) {
+      res.status(400).json({
+        success: false,
+        message: 'Please provide at least one requirement (e.g., job role, skills, location, or experience).',
+      });
+      return;
+    }
+
+    const companyId = getUserCompanyId(req);
+    const sub = await getActiveLeadSubscription(companyId, req.user?.id);
+    if (!sub) {
+      res.status(403).json({
+        success: false,
+        message: 'An active eligible Lead Access / Candidate Access plan is required to submit lead extraction requests.',
+      });
+      return;
+    }
+
+    const config = await getOrCreateMatchingConfig();
+
+    const doc = await LeadExtractionRequestModel.create({
+      employerId: req.user!.id,
+      companyId: companyId || undefined,
+      subscriptionId: sub._id,
+      requirements: parsed,
+      status: 'processing',
+      requiresAdminReview: config.requireAdminReview,
+    });
+
+    // Notify admins of new request
+    const admins = await UserModel.find({ role: { $in: ['admin', 'super_admin'] } })
+      .select('_id')
+      .lean();
+    for (const admin of admins) {
+      dispatchNotification({
+        userId: String(admin._id),
+        eventKey: 'lead_extraction_submitted_admin',
+        title: 'New Lead Extraction Request',
+        message: `An employer submitted a lead extraction request for "${parsed.jobRole || parsed.skills.join(', ') || 'Candidates'}".`,
+        type: 'system',
+        link: '/lead-extraction',
+      }).catch(() => undefined);
+    }
+
+    // Notify employer that request was submitted
+    dispatchNotification({
+      userId: String(req.user!.id),
+      eventKey: 'lead_extraction_submitted',
+      title: 'Lead Extraction Request Submitted',
+      message: `Your lead request for "${parsed.jobRole || parsed.skills.join(', ') || 'Candidates'}" is being processed.`,
+      type: 'system',
+      link: '/lead-extraction',
+    }).catch(() => undefined);
+
+    try {
+      const result = await runLeadMatchingEngine(parsed);
+      doc.matchedLeads = result.matchedLeads;
+      doc.almostMatchedLeads = result.almostMatchedLeads;
+      doc.totalMatched = result.totalMatched;
+      doc.totalAlmostMatched = result.totalAlmostMatched;
+
+      if (result.configUsed.requireAdminReview) {
+        doc.status = 'pending';
+      } else if (result.totalMatched === 0 && result.totalAlmostMatched === 0) {
+        doc.status = 'no_matches_found';
+        doc.completedAt = new Date();
+      } else {
+        doc.status = 'completed';
+        doc.completedAt = new Date();
+      }
+      await doc.save();
+
+      if (!result.configUsed.requireAdminReview) {
+        dispatchNotification({
+          userId: String(req.user!.id),
+          eventKey: doc.status === 'completed' ? 'lead_extraction_completed' : 'lead_extraction_no_matches',
+          title: doc.status === 'completed' ? 'Lead Matching Completed' : 'No Suitable Leads Found',
+          message:
+            doc.status === 'completed'
+              ? `Found ${result.totalMatched} matched and ${result.totalAlmostMatched} almost-matched leads for your request.`
+              : 'No suitable leads matched your current requirements. You can try broadening your filters.',
+          type: 'system',
+          link: '/lead-extraction',
+        }).catch(() => undefined);
+      }
+
+      res.status(201).json({
+        success: true,
+        message:
+          doc.status === 'pending'
+            ? 'Request submitted and queued for Admin review.'
+            : doc.status === 'completed'
+            ? `Matching completed: ${result.totalMatched} matched, ${result.totalAlmostMatched} almost matched.`
+            : 'No suitable leads found for the given requirements.',
+        data: doc,
+      });
+    } catch (matchErr) {
+      doc.status = 'failed';
+      await doc.save();
+      throw matchErr;
+    }
+  } catch (err) {
+    next(err);
+  }
+});
+
+leadsExtractionRouter.get('/requests', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const admin = isAdminUser(req);
+    const filter: Record<string, unknown> = {};
+    if (!admin) {
+      const companyId = getUserCompanyId(req);
+      filter.$or = companyId
+        ? [{ employerId: req.user!.id }, { companyId }]
+        : [{ employerId: req.user!.id }];
+    }
+    const statusFilter = typeof req.query.status === 'string' ? req.query.status.trim() : '';
+    if (statusFilter) {
+      filter.status = statusFilter;
+    }
+
+    const items = await LeadExtractionRequestModel.find(filter)
+      .populate('employerId', 'fullName email')
+      .populate('companyId', 'name')
+      .populate('subscriptionId', 'planCode planSnapshot status endsAt credits')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    res.json({ success: true, message: 'Lead extraction requests fetched', data: items });
+  } catch (err) {
+    next(err);
+  }
+});
+
+leadsExtractionRouter.get('/requests/:id', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const admin = isAdminUser(req);
+    const requestDoc = await LeadExtractionRequestModel.findById(req.params.id)
+      .populate('employerId', 'fullName email')
+      .populate('companyId', 'name')
+      .populate('subscriptionId', 'planCode planSnapshot status endsAt credits')
+      .lean();
+
+    if (!requestDoc) {
+      res.status(404).json({ success: false, message: 'Extraction request not found.' });
+      return;
+    }
+
+    const companyId = getUserCompanyId(req);
+    const isOwner =
+      String((requestDoc.employerId as { _id?: unknown })?._id ?? requestDoc.employerId) ===
+        String(req.user!.id) ||
+      (companyId &&
+        String((requestDoc.companyId as { _id?: unknown })?._id ?? requestDoc.companyId) ===
+          companyId);
+
+    if (!admin && !isOwner) {
+      res.status(403).json({ success: false, message: 'Access denied to this extraction request.' });
+      return;
+    }
+
+    const sub = admin ? null : await getActiveLeadSubscription(companyId, req.user?.id);
+    const purchasedLeads = Number(sub?.credits?.leadTotal ?? 0);
+    const usedLeads = Number(sub?.credits?.leadUsed ?? 0);
+    const remainingLeads = Math.max(0, purchasedLeads - usedLeads);
+    const quotaExhausted = !admin && purchasedLeads > 0 && remainingLeads === 0;
+
+    // Hide results from employer if awaiting admin review
+    const resultsHiddenForReview = !admin && requestDoc.requiresAdminReview && !requestDoc.adminReviewedAt;
+
+    const allLeadIds = [
+      ...(requestDoc.matchedLeads || []).map((m) => m.leadId),
+      ...(requestDoc.almostMatchedLeads || []).map((m) => m.leadId),
+    ];
+
+    const leadDocs =
+      resultsHiddenForReview || allLeadIds.length === 0
+        ? []
+        : await CandidateLeadModel.find({ _id: { $in: allLeadIds } })
+            .select(
+              'fullName email phone alternativePhone qualification specialization skills experienceYears designation preferredRole preferredIndustry employmentType location preferredLocation category source accessedByCompanies'
+            )
+            .lean();
+
+    const leadMap = new Map<string, { lead: Record<string, unknown>; isViewed: boolean }>();
+    for (const ld of leadDocs) {
+      const alreadyViewed =
+        admin ||
+        (Boolean(companyId) &&
+          Array.isArray(ld.accessedByCompanies) &&
+          ld.accessedByCompanies.some((e) => String(e.companyId) === companyId));
+      const { accessedByCompanies: _omit, ...leadWithoutAccessList } = ld as unknown as Record<string, unknown>;
+      leadMap.set(String(ld._id), {
+        lead: maskLeadPii(leadWithoutAccessList, alreadyViewed),
+        isViewed: alreadyViewed,
+      });
+    }
+
+    const enrichedMatched = resultsHiddenForReview
+      ? []
+      : (requestDoc.matchedLeads || [])
+          .map((m) => {
+            const entry = leadMap.get(String(m.leadId));
+            return entry ? { ...m, lead: entry.lead, isViewed: entry.isViewed } : null;
+          })
+          .filter((m): m is NonNullable<typeof m> => m !== null);
+
+    const enrichedAlmost = resultsHiddenForReview
+      ? []
+      : (requestDoc.almostMatchedLeads || [])
+          .map((m) => {
+            const entry = leadMap.get(String(m.leadId));
+            return entry ? { ...m, lead: entry.lead, isViewed: entry.isViewed } : null;
+          })
+          .filter((m): m is NonNullable<typeof m> => m !== null);
+
+    res.json({
+      success: true,
+      message: 'Lead extraction request details fetched',
+      data: {
+        ...requestDoc,
+        resultsHiddenForReview,
+        quota: admin
+          ? null
+          : {
+              purchasedLeads,
+              usedLeads,
+              remainingLeads,
+              quotaExhausted,
+              message: quotaExhausted
+                ? `You have used all ${purchasedLeads} leads included in your plan. Upgrade your plan or purchase additional lead access to view more leads.`
+                : undefined,
+            },
+        matchedLeads: enrichedMatched,
+        almostMatchedLeads: enrichedAlmost,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+leadsExtractionRouter.post('/requests/:id/reveal', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const parsed = z.object({ leadId: z.string().min(1) }).parse(req.body);
+    const admin = isAdminUser(req);
+    const companyId = getUserCompanyId(req);
+
+    const requestDoc = await LeadExtractionRequestModel.findById(req.params.id).lean();
+    if (!requestDoc) {
+      res.status(404).json({ success: false, message: 'Extraction request not found.' });
+      return;
+    }
+
+    const isOwner =
+      String(requestDoc.employerId) === String(req.user!.id) ||
+      (companyId && String(requestDoc.companyId) === companyId);
+    if (!admin && !isOwner) {
+      res.status(403).json({ success: false, message: 'Access denied to this extraction request.' });
+      return;
+    }
+
+    const inRequest =
+      (requestDoc.matchedLeads || []).some((m) => String(m.leadId) === parsed.leadId) ||
+      (requestDoc.almostMatchedLeads || []).some((m) => String(m.leadId) === parsed.leadId);
+    if (!inRequest) {
+      res.status(404).json({ success: false, message: 'Lead is not part of this extraction request.' });
+      return;
+    }
+
+    const lead = await CandidateLeadModel.findById(parsed.leadId);
+    if (!lead || !lead.isActive) {
+      res.status(404).json({ success: false, message: 'Lead not found.' });
+      return;
+    }
+
+    if (admin) {
+      res.json({
+        success: true,
+        message: 'Lead details fetched',
+        data: { lead, isViewed: true, creditConsumed: false },
+      });
+      return;
+    }
+
+    if (!companyId) {
+      res.status(400).json({ success: false, message: 'Company context is required.' });
+      return;
+    }
+
+    const sub = await getActiveLeadSubscription(companyId, req.user?.id);
+    if (!sub) {
+      res.status(403).json({
+        success: false,
+        message: 'Active Lead Access plan required to reveal lead details.',
+      });
+      return;
+    }
+
+    const purchasedLeads = Number(sub.credits?.leadTotal ?? 0);
+    const alreadyViewed = lead.accessedByCompanies.some((e) => String(e.companyId) === companyId);
+
+    if (alreadyViewed) {
+      const usedLeads = Number(sub.credits?.leadUsed ?? 0);
+      const remainingLeads = Math.max(0, purchasedLeads - usedLeads);
+      res.json({
+        success: true,
+        message: 'Lead already unlocked (no additional credit used).',
+        data: {
+          lead,
+          isViewed: true,
+          creditConsumed: false,
+          quota: {
+            purchasedLeads,
+            usedLeads,
+            remainingLeads,
+            quotaExhausted: purchasedLeads > 0 && remainingLeads === 0,
+          },
+        },
+      });
+      return;
+    }
+
+    // Atomic conditional increment to prevent concurrent requests exceeding quota
+    const updatedSub = await Subscription.findOneAndUpdate(
+      {
+        _id: sub._id,
+        $expr: { $lt: ['$credits.leadUsed', '$credits.leadTotal'] },
+      },
+      { $inc: { 'credits.leadUsed': 1 } },
+      { new: true }
+    );
+
+    if (!updatedSub) {
+      res.status(403).json({
+        success: false,
+        message: `You have used all ${purchasedLeads} leads included in your plan. Upgrade your plan or purchase additional lead access to view more leads.`,
+        data: {
+          quota: {
+            purchasedLeads,
+            usedLeads: purchasedLeads,
+            remainingLeads: 0,
+            quotaExhausted: true,
+          },
+        },
+      });
+      return;
+    }
+
+    await CandidateLeadModel.updateOne(
+      { _id: lead._id, 'accessedByCompanies.companyId': { $ne: companyId } },
+      { $push: { accessedByCompanies: { companyId, accessedAt: new Date() } } }
+    );
+
+    const usedAfter = Number(updatedSub.credits?.leadUsed ?? 0);
+    const remainingAfter = Math.max(0, purchasedLeads - usedAfter);
+
+    await LeadExtractionHistoryModel.create({
+      employerId: updatedSub.userId,
+      companyId,
+      subscriptionId: updatedSub._id,
+      extractedLeadIds: [lead._id],
+      count: 1,
+      remainingBalanceAfter: remainingAfter,
+      status: 'completed',
+      extractedByUserId: req.user!.id,
+      extractedByRole: req.user!.role,
+    });
+
+    res.json({
+      success: true,
+      message: 'Lead details unlocked (1 lead credit used).',
+      data: {
+        lead,
+        isViewed: true,
+        creditConsumed: true,
+        quota: {
+          purchasedLeads,
+          usedLeads: usedAfter,
+          remainingLeads: remainingAfter,
+          quotaExhausted: remainingAfter === 0,
+          message:
+            remainingAfter === 0
+              ? `You have used all ${purchasedLeads} leads included in your plan. Upgrade your plan or purchase additional lead access to view more leads.`
+              : undefined,
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+leadsExtractionRouter.patch('/requests/:id/status', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    if (!isAdminUser(req)) {
+      res.status(403).json({ success: false, message: 'Admin access required.' });
+      return;
+    }
+    const parsed = z
+      .object({
+        status: z.enum(['pending', 'processing', 'completed', 'no_matches_found', 'failed']),
+        adminNotes: z.string().trim().optional(),
+        approveVisibility: z.boolean().optional(),
+      })
+      .parse(req.body);
+
+    const doc = await LeadExtractionRequestModel.findById(req.params.id);
+    if (!doc) {
+      res.status(404).json({ success: false, message: 'Extraction request not found.' });
+      return;
+    }
+
+    doc.status = parsed.status;
+    if (parsed.adminNotes !== undefined) doc.adminNotes = parsed.adminNotes;
+    if (parsed.approveVisibility || parsed.status === 'completed') {
+      doc.adminReviewedAt = new Date();
+      doc.adminReviewedBy = req.user!.id as unknown as typeof doc.adminReviewedBy;
+    }
+    if (parsed.status === 'completed' || parsed.status === 'no_matches_found') {
+      doc.completedAt = doc.completedAt ?? new Date();
+    }
+    await doc.save();
+
+    dispatchNotification({
+      userId: String(doc.employerId),
+      eventKey: 'lead_extraction_status_updated',
+      title: `Lead Extraction Status: ${parsed.status.replace(/_/g, ' ').toUpperCase()}`,
+      message:
+        parsed.status === 'completed'
+          ? `Your lead extraction request is completed (${doc.totalMatched} matched, ${doc.totalAlmostMatched} almost matched).`
+          : `Your lead extraction request status was updated to ${parsed.status.replace(/_/g, ' ')}.`,
+      type: 'system',
+      link: '/lead-extraction',
+    }).catch(() => undefined);
+
+    res.json({ success: true, message: 'Extraction request status updated', data: doc });
+  } catch (err) {
+    next(err);
+  }
+});
+
+leadsExtractionRouter.post('/requests/:id/rerun', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    if (!isAdminUser(req)) {
+      res.status(403).json({ success: false, message: 'Admin access required.' });
+      return;
+    }
+    const doc = await LeadExtractionRequestModel.findById(req.params.id);
+    if (!doc) {
+      res.status(404).json({ success: false, message: 'Extraction request not found.' });
+      return;
+    }
+
+    const result = await runLeadMatchingEngine(doc.requirements);
+    doc.matchedLeads = result.matchedLeads;
+    doc.almostMatchedLeads = result.almostMatchedLeads;
+    doc.totalMatched = result.totalMatched;
+    doc.totalAlmostMatched = result.totalAlmostMatched;
+    doc.status =
+      result.totalMatched === 0 && result.totalAlmostMatched === 0 ? 'no_matches_found' : 'completed';
+    doc.completedAt = new Date();
+    doc.adminReviewedAt = new Date();
+    doc.adminReviewedBy = req.user!.id as unknown as typeof doc.adminReviewedBy;
+    await doc.save();
+
+    res.json({
+      success: true,
+      message: `Matching re-run complete: ${result.totalMatched} matched, ${result.totalAlmostMatched} almost matched.`,
+      data: doc,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+leadsExtractionRouter.get('/admin/usage-monitoring', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    if (!isAdminUser(req)) {
+      res.status(403).json({ success: false, message: 'Admin access required.' });
+      return;
+    }
+
+    const subs = await Subscription.find({
+      $or: [
+        { 'credits.leadTotal': { $gt: 0 } },
+        { 'planSnapshot.category': 'candidate_access' },
+      ],
+    })
+      .populate('userId', 'fullName email')
+      .populate('companyId', 'name')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const rows = subs.map((s) => {
+      const purchasedLeads = Number(s.credits?.leadTotal ?? 0);
+      const usedLeads = Number(s.credits?.leadUsed ?? 0);
+      const remainingLeads = Math.max(0, purchasedLeads - usedLeads);
+      return {
+        subscriptionId: s._id,
+        employer: s.userId,
+        company: s.companyId,
+        planCode: s.planCode,
+        planName: s.planSnapshot?.name || s.planCode,
+        purchasedLeads,
+        usedLeads,
+        remainingLeads,
+        startsAt: s.startsAt,
+        endsAt: s.endsAt,
+        status: s.status,
+        paymentStatus: s.paymentStatus,
+      };
+    });
+
+    res.json({
+      success: true,
+      message: 'Employer lead usage monitoring fetched',
+      data: rows,
     });
   } catch (err) {
     next(err);

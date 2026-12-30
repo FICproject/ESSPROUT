@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
 import { EmployerSubscriptionsView } from './components/EmployerSubscriptionsView';
+import { EmployerLeadExtractionView } from './components/EmployerLeadExtractionView';
 import { EmployerSupportView } from './components/EmployerSupportView';
 import { EmployerFullRegistrationForm } from './components/EmployerFullRegistrationForm';
 import {
@@ -555,9 +556,9 @@ function getNavItems(user: PortalSessionUser): NavItem[] {
         allowed: true,
       },
       {
-        name: 'Managed Requests',
-        href: '/employer/managed-requests',
-        icon: ClipboardList,
+        name: 'Find Leads',
+        href: '/employer/lead-extraction',
+        icon: UserCheck,
         allowed: true,
       },
       {
@@ -1305,6 +1306,14 @@ function App() {
             element={
               <RoleGuard allowed={isEmployer} fallback={defaultRoute}>
                 <ManagedRequestsView />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/employer/lead-extraction"
+            element={
+              <RoleGuard allowed={isEmployer} fallback={defaultRoute}>
+                <EmployerLeadExtractionView />
               </RoleGuard>
             }
           />
