@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { formatINR } from '@essprout/utils';
 import { adminApi } from '../lib/api';
 
-type CategoryKey = 'all' | 'job_posting' | 'candidate_access' | 'hot_vacancy' | 'combo';
+type CategoryKey = 'all' | 'job_posting' | 'candidate_access' | 'hot_vacancy' | 'combo' | 'candidate';
 
 const CATEGORY_LABELS: Record<string, string> = {
   all: 'All Plans',
@@ -16,7 +16,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 const EMPTY_FORM = {
   name: '',
   code: '',
-  category: 'job_posting' as 'job_posting' | 'candidate_access' | 'hot_vacancy' | 'combo',
+  category: 'job_posting' as 'job_posting' | 'candidate_access' | 'hot_vacancy' | 'combo' | 'candidate',
   shortDescription: '',
   displayOrder: 0,
   isFeatured: false,
@@ -144,7 +144,7 @@ export function DynamicPricingView({ section = 'all' }: { section?: 'all' | 'pla
     const payload = {
       name: form.name.trim(),
       code: form.code.trim() || undefined,
-      audience: 'employer',
+      audience: form.category === 'candidate' ? 'candidate' : 'employer',
       category: form.category,
       shortDescription: form.shortDescription.trim(),
       displayOrder: Number(form.displayOrder || 0),
@@ -285,7 +285,7 @@ export function DynamicPricingView({ section = 'all' }: { section?: 'all' | 'pla
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-b border-[#E2E6E3] pb-3">
-        {(['all', 'job_posting', 'candidate_access', 'hot_vacancy', 'combo'] as CategoryKey[]).map((key) => (
+        {(['all', 'job_posting', 'candidate_access', 'hot_vacancy', 'combo', 'candidate'] as CategoryKey[]).map((key) => (
           <button
             key={key}
             type="button"
@@ -512,6 +512,7 @@ export function DynamicPricingView({ section = 'all' }: { section?: 'all' | 'pla
                   <option value="candidate_access">Candidate Access Plans</option>
                   <option value="hot_vacancy">Hot Job Plans</option>
                   <option value="combo">Combo Plans</option>
+                  <option value="candidate">Candidate Plans</option>
                 </select>
               </div>
               <div className="space-y-1 sm:col-span-2">
