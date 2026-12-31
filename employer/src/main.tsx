@@ -214,8 +214,9 @@ function LoginPage({ onLogin }: { onLogin: (user: PortalSessionUser) => void }) 
       if (resp?.code === 'ACCOUNT_UNVERIFIED') {
         setError(resp.message || 'Account not verified.');
         try {
-          await employerApi.post('/auth/otp/request', { email });
-          setInfo('A new verification OTP has been sent to your email/mobile.');
+          const { data: otpData } = await employerApi.post('/auth/otp/request', { email });
+          const devOtpHint = otpData?.data?.devOtp ? ` (Dev OTP: ${otpData.data.devOtp})` : '';
+          setInfo((otpData?.message || 'A new verification OTP has been sent to your email/mobile.') + devOtpHint);
         } catch {
           // ignore
         }

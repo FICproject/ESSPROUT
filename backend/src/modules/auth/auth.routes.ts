@@ -69,8 +69,7 @@ authRouter.post('/register', async (req: RequestWithId, res, next) => {
     const normalizedPhone = normalizeIndianPhone(parsed.phone);
     const passwordHash = await bcrypt.hash(parsed.password, 12);
     const useMockOtp =
-      (env.NODE_ENV !== 'production' || process.env.ENABLE_MOCK_OTP === 'true') &&
-      parsed.role === 'candidate';
+      env.NODE_ENV !== 'production' || process.env.ENABLE_MOCK_OTP === 'true';
     const otpCode = useMockOtp ? '123456' : String(crypto.randomInt(100000, 999999));
     const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
@@ -238,8 +237,7 @@ authRouter.post('/otp/request', async (req, res, next) => {
     }
 
     const useMockOtp =
-      (env.NODE_ENV !== 'production' || process.env.ENABLE_MOCK_OTP === 'true') &&
-      user.role === 'candidate';
+      env.NODE_ENV !== 'production' || process.env.ENABLE_MOCK_OTP === 'true';
     const otpCode = useMockOtp ? '123456' : String(crypto.randomInt(100000, 999999));
     const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
     user.otpCode = hashToken(otpCode);
@@ -259,10 +257,12 @@ authRouter.post('/otp/request', async (req, res, next) => {
 
     res.json({
       success: true,
-      message: 'OTP sent to registered email and mobile',
+      message: useMockOtp
+        ? 'OTP sent. Use the demo OTP (123456) to verify your account.'
+        : 'OTP sent to registered email and mobile',
       data: {
         expiresInSeconds: 600,
-        ...(env.NODE_ENV === 'test' ? { devOtp: otpCode } : {}),
+        ...(useMockOtp || process.env.NODE_ENV !== 'production' ? { devOtp: otpCode } : {}),
       },
     });
   } catch (err) {
@@ -333,8 +333,7 @@ authRouter.post('/forgot-password', async (req, res, next) => {
     }
 
     const useMockOtp =
-      (env.NODE_ENV !== 'production' || process.env.ENABLE_MOCK_OTP === 'true') &&
-      user.role === 'candidate';
+      env.NODE_ENV !== 'production' || process.env.ENABLE_MOCK_OTP === 'true';
     const otpCode = useMockOtp ? '123456' : String(crypto.randomInt(100000, 999999));
     const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
     user.otpCode = hashToken(otpCode);
