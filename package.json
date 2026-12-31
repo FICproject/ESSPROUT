@@ -7,6 +7,9 @@
     "candidate",
     "employer",
     "super-admin",
+    "admin-mobile",
+    "employer-mobile",
+    "candidate-mobile",
     "mobile-*",
     "packages/*"
   ],
