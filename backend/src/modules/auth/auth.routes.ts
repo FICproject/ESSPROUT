@@ -68,7 +68,8 @@ authRouter.post('/register', async (req: RequestWithId, res, next) => {
 
     const normalizedPhone = normalizeIndianPhone(parsed.phone);
     const passwordHash = await bcrypt.hash(parsed.password, 12);
-    const otpCode = String(crypto.randomInt(100000, 999999));
+    const useMockOtp = env.NODE_ENV !== 'production' && parsed.role === 'candidate';
+    const otpCode = useMockOtp ? '123456' : String(crypto.randomInt(100000, 999999));
     const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     const user = await UserModel.create({
@@ -196,13 +197,15 @@ authRouter.post('/register', async (req: RequestWithId, res, next) => {
 
     res.status(201).json({
       success: true,
-      message: 'Account registered. Please verify your OTP.',
+      message: useMockOtp
+        ? 'Account registered successfully. Use the mock OTP below to verify your account.'
+        : 'Account registered. Please verify your OTP.',
       data: {
         id: user.id,
         fullName: user.fullName,
         email: user.email,
         phone: user.phone,
-        ...(process.env.NODE_ENV !== 'production' ? { devOtp: otpCode } : {}),
+        ...(useMockOtp || process.env.NODE_ENV !== 'production' ? { devOtp: otpCode } : {}),
         role: user.role,
         isVerified: user.isVerified,
         ...(env.NODE_ENV === 'test' ? { devOtp: otpCode } : {}),
@@ -232,7 +235,8 @@ authRouter.post('/otp/request', async (req, res, next) => {
       return;
     }
 
-    const otpCode = String(crypto.randomInt(100000, 999999));
+    const useMockOtp = env.NODE_ENV !== 'production' && parsed.role === 'candidate';
+    const otpCode = useMockOtp ? '123456' : String(crypto.randomInt(100000, 999999));
     const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
     user.otpCode = hashToken(otpCode);
     user.otpExpiresAt = otpExpiresAt;
@@ -324,7 +328,8 @@ authRouter.post('/forgot-password', async (req, res, next) => {
       return;
     }
 
-    const otpCode = String(crypto.randomInt(100000, 999999));
+    const useMockOtp = env.NODE_ENV !== 'production' && parsed.role === 'candidate';
+    const otpCode = useMockOtp ? '123456' : String(crypto.randomInt(100000, 999999));
     const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
     user.otpCode = hashToken(otpCode);
     user.otpExpiresAt = otpExpiresAt;

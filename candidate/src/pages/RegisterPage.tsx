@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import { candidateApi, setSession } from '../lib/api';
@@ -10,6 +10,25 @@ export default function RegisterPage() {
   const selectedPlan =
     searchParams.get('plan') || localStorage.getItem('essprout_selected_plan') || 'candidate_free';
   const isPremium = selectedPlan === 'candidate_premium';
+
+  const [planDetails, setPlanDetails] = useState<{
+    name?: string;
+    totalPriceINR?: number;
+    basePriceINR?: number;
+    priceMonthlyINR?: number;
+    validityDays?: number;
+  } | null>(null);
+
+  useEffect(() => {
+    candidateApi
+      .get('/payments/plans?audience=candidate', { timeout: 8000 })
+      .then((res) => {
+        const list = Array.isArray(res.data?.data) ? res.data.data : [];
+        const matched = list.find((p: { code?: string }) => p.code === selectedPlan);
+        if (matched) setPlanDetails(matched);
+      })
+      .catch(() => {});
+  }, [selectedPlan]);
 
   const [step, setStep] = useState<'register' | 'otp' | 'payment' | 'success'>('register');
   const [fullName, setFullName] = useState('');
@@ -59,8 +78,12 @@ export default function RegisterPage() {
         communicationConsent,
       });
       if (data.success) {
-        const devOtpHint = data?.data?.devOtp ? ` (Dev OTP: ${data.data.devOtp})` : '';
-        setSuccess((data.message || 'Account created. Enter the 6-digit OTP sent to you.') + devOtpHint);
+        const mockOtp = data?.data?.devOtp;
+        setSuccess(
+          mockOtp
+            ? `Account registered successfully. Use the mock OTP below to verify your account. (Mock OTP: ${mockOtp})`
+            : data.message || 'Account registered. Please verify your OTP.'
+        );
         setStep('otp');
       } else {
         setError(data.message || 'Registration failed');
@@ -98,13 +121,10 @@ export default function RegisterPage() {
           setTimeout(() => navigate('/login'), 1000);
         }
       } else {
-        setError(data.message || 'Invalid OTP');
+        setError('Invalid OTP. Please try again.');
       }
-    } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        'OTP verification failed';
-      setError(msg);
+    } catch {
+      setError('Invalid OTP. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -208,7 +228,18 @@ export default function RegisterPage() {
         </h1>
         {step === 'register' && (
           <div className="mt-2 inline-block rounded-full bg-[#E6F5ED] px-3 py-1 text-xs font-semibold text-[#056B3C]">
-            Selected Plan: {isPremium ? 'Premium Plan — ₹299 (30 Days)' : 'Free Plan — ₹0'}
+            {(() => {
+              const name = planDetails?.name || (isPremium ? 'Premium Plan' : 'Free Plan');
+              const price = Number(
+                planDetails?.totalPriceINR ??
+                  planDetails?.basePriceINR ??
+                  planDetails?.priceMonthlyINR ??
+                  (isPremium ? 299 : 0)
+              );
+              const days = Number(planDetails?.validityDays ?? (isPremium ? 30 : 0));
+              if (price <= 0) return `Selected Plan: ${name} — ₹0`;
+              return `Selected Plan: ${name} — ₹${price}${days > 0 ? ` (${days} Days)` : ''}`;
+            })()}
           </div>
         )}
         <p className="mt-1 text-sm text-[#5C6460]">
