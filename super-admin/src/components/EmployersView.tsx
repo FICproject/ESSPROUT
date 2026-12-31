@@ -352,9 +352,32 @@ export function EmployersView() {
                 <ul className="mt-1 space-y-1 text-xs">
                   {allDocs.map((d) => (
                     <li key={d.id}>
-                      <a href={d.url} target="_blank" rel="noreferrer" className="text-[#1E354D] underline">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const raw = String(d.url || '').trim();
+                          if (!raw) return;
+                          if (raw.startsWith('data:')) {
+                            try {
+                              const [header, base64] = raw.split(',');
+                              const mime = header.match(/data:([^;]+)/)?.[1] || 'application/octet-stream';
+                              const binary = atob(base64);
+                              const bytes = new Uint8Array(binary.length);
+                              for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                              const blobUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
+                              window.open(blobUrl, '_blank', 'noopener,noreferrer');
+                              setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+                            } catch {
+                              // ignore malformed data URL
+                            }
+                            return;
+                          }
+                          window.open(raw, '_blank', 'noopener,noreferrer');
+                        }}
+                        className="text-[#1E354D] underline hover:text-[#0F1E2E]"
+                      >
                         {d.label}
-                      </a>
+                      </button>
                     </li>
                   ))}
                 </ul>

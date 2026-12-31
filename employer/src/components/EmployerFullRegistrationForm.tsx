@@ -139,6 +139,12 @@ export function EmployerFullRegistrationForm({
       .catch(() => null);
   }, []);
 
+  useEffect(() => {
+    if (!error) return;
+    const timer = window.setTimeout(() => setError(''), 5000);
+    return () => window.clearTimeout(timer);
+  }, [error]);
+
   const basePrice = Number(selectedPlan?.basePriceINR ?? selectedPlan?.priceMonthlyINR ?? 0);
   const gstAmount = selectedPlan?.gstApplicable
     ? Number(selectedPlan?.gstAmountINR ?? Math.round((basePrice * Number(selectedPlan?.gstPercent ?? 18)) / 100))
@@ -154,6 +160,22 @@ export function EmployerFullRegistrationForm({
       if (!companyName.trim() || !officialCompanyEmail.trim() || !companyContactNumber.trim()) {
         setError('Company Name, Official Email, and Contact Number are required.');
         return false;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(officialCompanyEmail.trim())) {
+        setError('Please enter a valid Official Email address (e.g. company@example.com).');
+        return false;
+      }
+      if (!/^[6-9]\d{9}$/.test(companyContactNumber.trim())) {
+        setError('Company contact number must be 10 digits starting with 6, 7, 8, or 9.');
+        return false;
+      }
+      if (yearOfEstablishment.trim()) {
+        const currentYear = new Date().getFullYear();
+        const yearNum = Number(yearOfEstablishment);
+        if (!/^\d{4}$/.test(yearOfEstablishment) || yearNum < 1800 || yearNum > currentYear) {
+          setError(`Year Established must be between 1800 and ${currentYear}.`);
+          return false;
+        }
       }
     }
     if (s === 2) {
@@ -173,6 +195,14 @@ export function EmployerFullRegistrationForm({
     if (s === 3) {
       if (!streetAddress.trim() || !stateName.trim() || !city.trim() || !pinCode.trim()) {
         setError('Street Address, State, City, and Pincode are required.');
+        return false;
+      }
+      if (country === 'India' && !/^[1-8]\d{5}$/.test(pinCode.trim())) {
+        setError('Please enter a valid 6-digit Indian pincode starting with 1–8.');
+        return false;
+      }
+      if (country !== 'India' && !/^\d{6}$/.test(pinCode.trim())) {
+        setError('Please enter a valid 6-digit pincode.');
         return false;
       }
     }
@@ -608,7 +638,7 @@ export function EmployerFullRegistrationForm({
           </div>
           <div>
             <label className="text-[11px] font-semibold">Official Email *</label>
-            <input type="email" value={officialCompanyEmail} onChange={(e) => setOfficialCompanyEmail(e.target.value.toLowerCase())} className={inputCls} />
+            <input type="email" placeholder="company@example.com" value={officialCompanyEmail} onChange={(e) => setOfficialCompanyEmail(e.target.value.toLowerCase())} className={inputCls} />
           </div>
           <div>
             <label className="text-[11px] font-semibold">Contact Number *</label>
@@ -633,7 +663,16 @@ export function EmployerFullRegistrationForm({
               inputMode="numeric"
               maxLength={4}
               value={yearOfEstablishment}
-              onChange={(e) => setYearOfEstablishment(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
+                const currentYear = new Date().getFullYear();
+                if (digits.length === 4 && Number(digits) > currentYear) {
+                  setError(`Year Established cannot be in the future (max ${currentYear}).`);
+                  return;
+                }
+                setError('');
+                setYearOfEstablishment(digits);
+              }}
               placeholder="2020"
               className={inputCls}
             />
@@ -699,11 +738,11 @@ export function EmployerFullRegistrationForm({
         <div className="grid gap-2.5 sm:grid-cols-2">
           <div>
             <label className="text-[11px] font-semibold">Door No. / Building</label>
-            <input value={doorBuilding} onChange={(e) => setDoorBuilding(e.target.value)} className={inputCls} />
+            <input value={doorBuilding} onChange={(e) => setDoorBuilding(e.target.value)} placeholder="e.g. No. 12, Tech Park" className={inputCls} />
           </div>
           <div>
             <label className="text-[11px] font-semibold">Street Address *</label>
-            <input value={streetAddress} onChange={(e) => setStreetAddress(e.target.value)} className={inputCls} />
+            <input value={streetAddress} onChange={(e) => setStreetAddress(e.target.value)} placeholder="e.g. MG Road, Indiranagar" className={inputCls} />
           </div>
           <div>
             <label className="text-[11px] font-semibold">Country</label>
@@ -736,15 +775,61 @@ export function EmployerFullRegistrationForm({
           </div>
           <div>
             <label className="text-[11px] font-semibold">State *</label>
-            <input value={stateName} onChange={(e) => setStateName(e.target.value)} className={inputCls} />
+            {country === 'India' ? (
+              <select value={stateName} onChange={(e) => setStateName(e.target.value)} className={inputCls}>
+                <option value="">Select state</option>
+                {[
+                  'Andhra Pradesh',
+                  'Arunachal Pradesh',
+                  'Assam',
+                  'Bihar',
+                  'Chhattisgarh',
+                  'Goa',
+                  'Gujarat',
+                  'Haryana',
+                  'Himachal Pradesh',
+                  'Jharkhand',
+                  'Karnataka',
+                  'Kerala',
+                  'Madhya Pradesh',
+                  'Maharashtra',
+                  'Manipur',
+                  'Meghalaya',
+                  'Mizoram',
+                  'Nagaland',
+                  'Odisha',
+                  'Punjab',
+                  'Rajasthan',
+                  'Sikkim',
+                  'Tamil Nadu',
+                  'Telangana',
+                  'Tripura',
+                  'Uttar Pradesh',
+                  'Uttarakhand',
+                  'West Bengal',
+                  'Andaman and Nicobar Islands',
+                  'Chandigarh',
+                  'Dadra and Nagar Haveli and Daman and Diu',
+                  'Delhi',
+                  'Jammu and Kashmir',
+                  'Ladakh',
+                  'Lakshadweep',
+                  'Puducherry',
+                ].map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            ) : (
+              <input value={stateName} onChange={(e) => setStateName(e.target.value)} placeholder="Enter state / province" className={inputCls} />
+            )}
           </div>
           <div>
             <label className="text-[11px] font-semibold">District</label>
-            <input value={district} onChange={(e) => setDistrict(e.target.value)} className={inputCls} />
+            <input value={district} onChange={(e) => setDistrict(e.target.value)} placeholder="e.g. Bengaluru Urban" className={inputCls} />
           </div>
           <div>
             <label className="text-[11px] font-semibold">City *</label>
-            <input value={city} onChange={(e) => setCity(e.target.value)} className={inputCls} />
+            <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="e.g. Bengaluru" className={inputCls} />
           </div>
           <div>
             <label className="text-[11px] font-semibold">Pincode *</label>
@@ -811,7 +896,10 @@ export function EmployerFullRegistrationForm({
           </div>
           <div className="grid gap-2 sm:grid-cols-3 text-[11px]">
             <div className="rounded-xl border border-[#E2E6E3] p-2">
-              <label className="font-semibold">Reg. Certificate *</label>
+              <label className="flex items-center gap-1.5 font-semibold text-[#151515]">
+                <FileText className="h-3.5 w-3.5 shrink-0 text-[#2C4364]" />
+                Reg. Certificate *
+              </label>
               <input
                 type="file"
                 accept=".pdf,image/*"
@@ -828,7 +916,10 @@ export function EmployerFullRegistrationForm({
               {regCertName && <p className="mt-1 flex items-center gap-1 text-[#056B3C]"><FileText className="h-3 w-3" />{regCertName}</p>}
             </div>
             <div className="rounded-xl border border-[#E2E6E3] p-2">
-              <label className="font-semibold">GST Certificate *</label>
+              <label className="flex items-center gap-1.5 font-semibold text-[#151515]">
+                <FileText className="h-3.5 w-3.5 shrink-0 text-[#2C4364]" />
+                GST Certificate *
+              </label>
               <input
                 type="file"
                 accept=".pdf,image/*"
@@ -845,7 +936,10 @@ export function EmployerFullRegistrationForm({
               {gstCertName && <p className="mt-1 flex items-center gap-1 text-[#056B3C]"><FileText className="h-3 w-3" />{gstCertName}</p>}
             </div>
             <div className="rounded-xl border border-[#E2E6E3] p-2">
-              <label className="font-semibold">Other Document</label>
+              <label className="flex items-center gap-1.5 font-semibold text-[#151515]">
+                <FileText className="h-3.5 w-3.5 shrink-0 text-[#2C4364]" />
+                Other Document
+              </label>
               <input
                 type="file"
                 accept=".pdf,image/*"

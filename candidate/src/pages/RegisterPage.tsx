@@ -18,6 +18,7 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(true);
   const [privacyAccepted, setPrivacyAccepted] = useState(true);
   const [communicationConsent, setCommunicationConsent] = useState(false);
@@ -29,6 +30,16 @@ export default function RegisterPage() {
 
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
+    const cleanedName = fullName.trim();
+    if (cleanedName.length < 2 || !/^[A-Za-z][A-Za-z\s.'-]*$/.test(cleanedName)) {
+      setError('Please enter a valid full name (letters and spaces only).');
+      return;
+    }
+    const cleanedPhone = phone.replace(/\D/g, '');
+    if (!/^[6-9]\d{9}$/.test(cleanedPhone)) {
+      setError('Please enter a valid 10-digit Indian mobile number starting with 6–9.');
+      return;
+    }
     if (password !== confirmPassword) {
       setError('Passwords do not match.');
       return;
@@ -38,9 +49,9 @@ export default function RegisterPage() {
     setSuccess(null);
     try {
       const { data } = await candidateApi.post('/auth/register', {
-        fullName,
-        email,
-        phone,
+        fullName: cleanedName,
+        email: email.trim(),
+        phone: cleanedPhone,
         password,
         role: 'candidate',
         termsAccepted,
@@ -224,8 +235,9 @@ export default function RegisterPage() {
               <input
                 type="text"
                 required
+                minLength={2}
                 value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
+                onChange={(e) => setFullName(e.target.value.replace(/[^A-Za-z\s.'-]/g, ''))}
                 placeholder="Aarav Sharma"
                 className="mt-1 w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm focus:border-[#079B55] focus:outline-none"
               />
@@ -245,9 +257,12 @@ export default function RegisterPage() {
               <label className="block text-xs font-medium text-[#151515]">Indian Mobile (+91)</label>
               <input
                 type="tel"
+                inputMode="numeric"
                 required
+                maxLength={10}
+                pattern="[6-9][0-9]{9}"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                 placeholder="9876543210"
                 className="mt-1 w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm focus:border-[#079B55] focus:outline-none"
               />
@@ -275,14 +290,24 @@ export default function RegisterPage() {
             </div>
             <div>
               <label className="block text-xs font-medium text-[#151515]">Confirm Password</label>
-              <input
-                type={showPassword ? 'text' : 'password'}
-                required
-                minLength={8}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[#E2E6E3] px-3 py-2 text-sm focus:border-[#079B55] focus:outline-none"
-              />
+              <div className="relative mt-1">
+                <input
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="w-full rounded-lg border border-[#E2E6E3] px-3 py-2 pr-10 text-sm focus:border-[#079B55] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((prev) => !prev)}
+                  aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-[#5C6460] hover:text-[#151515]"
+                >
+                  {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
             <div className="space-y-2 pt-1 text-xs text-[#5C6460]">
               <label className="flex items-center gap-2">

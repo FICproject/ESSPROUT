@@ -590,59 +590,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 5. Dynamic Premium Plans & Subscriptions */}
-      <section className="bg-[#F7F8F6] py-20">
-        <div className="mx-auto max-w-6xl px-6">
-          <div className="mb-10 text-center">
-            <span className="inline-block rounded-full bg-[#E6F5ED] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#056B3C]">
-              {siteContent?.plansBadge || 'PLANS & PRICING'}
-            </span>
-            <h2 className="mt-3 font-serif text-4xl font-bold text-[#151515]">
-              {siteContent?.plansTitle || 'Premium Plans & Subscriptions'}
-            </h2>
-          </div>
-          <div className="grid items-stretch gap-8 md:grid-cols-2">
-            {(Array.isArray(siteContent?.plansCards) ? siteContent.plansCards : []).map(
-              (
-                card: {
-                  badge?: string;
-                  title?: string;
-                  description?: string;
-                  buttonText?: string;
-                  buttonLink?: string;
-                },
-                idx: number
-              ) => (
-                <div
-                  key={idx}
-                  className="flex h-full flex-col justify-between rounded-3xl border border-[#079B55] bg-[#E6F5ED]/90 p-8 shadow-[0_14px_34px_rgba(21,21,21,0.06)] backdrop-blur-sm"
-                >
-                  <div>
-                    {card.badge && (
-                      <span className="inline-block rounded-full bg-white px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[#056B3C]">
-                        {card.badge}
-                      </span>
-                    )}
-                    <h3 className="mt-5 font-serif text-3xl font-bold leading-tight text-[#151515]">
-                      {card.title || ''}
-                    </h3>
-                    <p className="mt-3 text-sm leading-relaxed text-[#5C6460]">
-                      {card.description || ''}
-                    </p>
-                  </div>
-                  <Link
-                    to={card.buttonLink || '/subscriptions'}
-                    className="mt-6 inline-flex self-start items-center gap-2 rounded-full bg-[#079B55] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#056B3C]"
-                  >
-                    {card.buttonText || 'Get Started'} <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </div>
-              )
-            )}
-          </div>
-        </div>
-      </section>
-
       {/* 6. How It Works */}
       <section className="bg-white py-20">
         <div className="mx-auto max-w-6xl px-6">
@@ -678,7 +625,7 @@ export default function LandingPage() {
       </section>
 
       {/* 7. Browse Job Categories */}
-      <section className="bg-[#F7F8F6] py-20">
+      <section className="bg-white py-20">
         <div className="mx-auto max-w-6xl px-6">
           <div className="text-center">
             <span className="inline-block rounded-full bg-[#FEF3C7] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#92400E]">

@@ -75,8 +75,29 @@ export default function PlanSelectionPage() {
   useEffect(() => {
     const targetAudience = isEmployer ? 'employer' : 'candidate';
     setLoading(true);
+    const freePlan: ApiPlan = {
+      code: 'candidate_free',
+      name: 'Free Plan',
+      audience: 'candidate',
+      category: 'candidate',
+      basePriceINR: 0,
+      gstApplicable: false,
+      gstPercent: 0,
+      gstAmountINR: 0,
+      totalPriceINR: 0,
+      priceMonthlyINR: 0,
+      validityDays: 0,
+      features: [
+        'Unlimited job search & browsing',
+        '100% free job applications',
+        'Candidate profile & resume upload',
+        'Real-time application status tracking',
+        'Basic job alerts & notifications',
+      ],
+    };
+
     candidateApi
-      .get(`/payments/plans?audience=${targetAudience}`)
+      .get(`/payments/plans?audience=${targetAudience}`, { timeout: 8000 })
       .then((res) => {
         const fetched: ApiPlan[] = Array.isArray(res.data?.data) ? res.data.data : [];
         if (!isEmployer) {
@@ -84,31 +105,12 @@ export default function PlanSelectionPage() {
             (p) => Number(p.totalPriceINR ?? p.basePriceINR ?? p.priceMonthlyINR ?? 0) === 0
           );
           if (!hasFreePlan) {
-            fetched.unshift({
-              code: 'candidate_free',
-              name: 'Free Plan',
-              audience: 'candidate',
-              category: 'candidate',
-              basePriceINR: 0,
-              gstApplicable: false,
-              gstPercent: 0,
-              gstAmountINR: 0,
-              totalPriceINR: 0,
-              priceMonthlyINR: 0,
-              validityDays: 0,
-              features: [
-                'Unlimited job search & browsing',
-                '100% free job applications',
-                'Candidate profile & resume upload',
-                'Real-time application status tracking',
-                'Basic job alerts & notifications',
-              ],
-            });
+            fetched.unshift(freePlan);
           }
         }
         setPlans(fetched);
       })
-      .catch(() => setPlans([]))
+      .catch(() => setPlans(isEmployer ? [] : [freePlan]))
       .finally(() => setLoading(false));
   }, [isEmployer]);
 

@@ -67,7 +67,10 @@ interviewsRouter.post(
         }
 
         const existingInterview = await Interview.findOne({
-          applicationId: app._id,
+          $or: [
+            { applicationId: app._id },
+            { candidateId: app.candidateId, jobId: app.jobId },
+          ],
           status: { $in: ['scheduled', 'rescheduled'] },
         }).lean();
         if (existingInterview) {
@@ -146,6 +149,22 @@ interviewsRouter.post(
       const sub = await CandidateSubmission.findById(parsed.submissionId);
       if (!sub) {
         res.status(404).json({ success: false, message: 'Managed submission not found' });
+        return;
+      }
+
+      const existingManagedInterview = await Interview.findOne({
+        $or: [
+          { submissionId: sub._id },
+          { candidateId: sub.candidateId, requirementId: sub.requirementId },
+        ],
+        status: { $in: ['scheduled', 'rescheduled'] },
+      }).lean();
+      if (existingManagedInterview) {
+        res.status(409).json({
+          success: false,
+          message:
+            'An active interview is already scheduled for this candidate. Please reschedule or cancel the existing interview instead.',
+        });
         return;
       }
       const interview = await Interview.create({

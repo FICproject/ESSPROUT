@@ -735,7 +735,10 @@ export function ApplicationsView() {
                     return;
                   }
                   try {
-                    const res = await employerApi.get(rawUrl, { responseType: 'blob' });
+                    const requestUrl = rawUrl.startsWith('/api/v1/')
+                      ? rawUrl.slice('/api/v1'.length)
+                      : rawUrl;
+                    const res = await employerApi.get(requestUrl, { responseType: 'blob' });
                     const blobUrl = URL.createObjectURL(res.data);
                     const a = document.createElement('a');
                     a.href = blobUrl;

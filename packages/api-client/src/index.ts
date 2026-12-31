@@ -27,6 +27,7 @@ export function createApiClient(
   const client = axios.create({
     baseURL: opts.baseURL,
     withCredentials: true,
+    timeout: 15000,
     headers: { 'Content-Type': 'application/json' },
   });
 
