@@ -19,6 +19,15 @@ export default function RegisterPage() {
     validityDays?: number;
   } | null>(null);
 
+  const planName = planDetails?.name || (isPremium ? 'Premium Plan' : 'Free Plan');
+  const planPrice = Number(
+    planDetails?.totalPriceINR ??
+      planDetails?.basePriceINR ??
+      planDetails?.priceMonthlyINR ??
+      (isPremium ? 299 : 0)
+  );
+  const planDays = Number(planDetails?.validityDays ?? (isPremium ? 30 : 0));
+
   useEffect(() => {
     candidateApi
       .get('/payments/plans?audience=candidate', { timeout: 8000 })
@@ -114,7 +123,7 @@ export default function RegisterPage() {
           } catch {
             // User can still retry login/payment
           }
-          setSuccess('OTP verified! Please complete your Premium Plan payment (₹299).');
+          setSuccess(`OTP verified! Please complete your ${planName} payment (₹${planPrice}).`);
           setStep('payment');
         } else {
           setSuccess('Account activated! Redirecting to login...');
@@ -153,14 +162,14 @@ export default function RegisterPage() {
       }
 
       const { data: orderRes } = await candidateApi.post('/payments/razorpay/order', {
-        amountINR: 299,
-        purpose: 'candidate_premium',
-        planCode: 'candidate_premium',
-        planName: 'Candidate Premium',
+        amountINR: planPrice,
+        purpose: selectedPlan,
+        planCode: selectedPlan,
+        planName,
         billingCycle: 'monthly',
-        validityDays: 30,
+        validityDays: planDays,
         receipt: `cand_prem_${Date.now()}`.slice(0, 40),
-        notes: { planCode: 'candidate_premium', email },
+        notes: { planCode: selectedPlan, email },
       });
       const rzpOrder = orderRes?.data;
       if (!rzpOrder?.id) {
@@ -172,8 +181,8 @@ export default function RegisterPage() {
       await openRazorpayCheckout({
         keyId,
         orderId: rzpOrder.id,
-        amountPaise: rzpOrder.amount || 29900,
-        description: 'ESSPROUT Candidate Premium Plan (30 Days)',
+        amountPaise: rzpOrder.amount || Math.round(planPrice * 100),
+        description: `ESSPROUT ${planName}${planDays > 0 ? ` (${planDays} Days)` : ''}`,
         prefill: { name: fullName, email, contact: phone },
         onSuccess: async (resp) => {
           try {
@@ -228,18 +237,9 @@ export default function RegisterPage() {
         </h1>
         {step === 'register' && (
           <div className="mt-2 inline-block rounded-full bg-[#E6F5ED] px-3 py-1 text-xs font-semibold text-[#056B3C]">
-            {(() => {
-              const name = planDetails?.name || (isPremium ? 'Premium Plan' : 'Free Plan');
-              const price = Number(
-                planDetails?.totalPriceINR ??
-                  planDetails?.basePriceINR ??
-                  planDetails?.priceMonthlyINR ??
-                  (isPremium ? 299 : 0)
-              );
-              const days = Number(planDetails?.validityDays ?? (isPremium ? 30 : 0));
-              if (price <= 0) return `Selected Plan: ${name} — ₹0`;
-              return `Selected Plan: ${name} — ₹${price}${days > 0 ? ` (${days} Days)` : ''}`;
-            })()}
+            {planPrice <= 0
+              ? `Selected Plan: ${planName} — ₹0`
+              : `Selected Plan: ${planName} — ₹${planPrice}${planDays > 0 ? ` (${planDays} Days)` : ''}`}
           </div>
         )}
         <p className="mt-1 text-sm text-[#5C6460]">
@@ -413,15 +413,15 @@ export default function RegisterPage() {
             <div className="rounded-xl border border-[#E2E6E3] bg-[#F7F8F6] p-4 text-xs text-[#151515]">
               <div className="flex justify-between">
                 <span className="text-[#5C6460]">Plan</span>
-                <span className="font-semibold">Premium Plan</span>
+                <span className="font-semibold">{planName}</span>
               </div>
               <div className="mt-2 flex justify-between">
                 <span className="text-[#5C6460]">Amount</span>
-                <span className="font-bold text-[#056B3C]">₹299</span>
+                <span className="font-bold text-[#056B3C]">₹{planPrice}</span>
               </div>
               <div className="mt-2 flex justify-between">
                 <span className="text-[#5C6460]">Validity</span>
-                <span className="font-semibold">30 Days</span>
+                <span className="font-semibold">{planDays > 0 ? `${planDays} Days` : 'Lifetime'}</span>
               </div>
             </div>
             <button
@@ -430,21 +430,25 @@ export default function RegisterPage() {
               disabled={loading}
               className="w-full rounded-lg bg-[#079B55] py-2.5 text-sm font-semibold text-white hover:bg-[#056B3C] disabled:opacity-50"
             >
-              {loading ? 'Opening Razorpay...' : error ? 'Retry Payment (₹299)' : 'Pay ₹299 with Razorpay'}
+              {loading
+                ? 'Opening Razorpay...'
+                : error
+                  ? `Retry Payment (₹${planPrice})`
+                  : `Pay ₹${planPrice} with Razorpay`}
             </button>
           </div>
         ) : (
           <div className="mt-6 space-y-4 text-center">
             <CheckCircle2 className="mx-auto h-14 w-14 text-[#079B55]" />
-            <p className="text-sm font-semibold text-[#151515]">Premium Plan Activated</p>
+            <p className="text-sm font-semibold text-[#151515]">{planName} Activated</p>
             <div className="rounded-xl border border-[#079B55]/30 bg-[#E6F5ED] p-4 text-left text-xs text-[#151515]">
               <div className="flex justify-between">
                 <span className="text-[#5C6460]">Amount Paid</span>
-                <span className="font-bold">₹299</span>
+                <span className="font-bold">₹{planPrice}</span>
               </div>
               <div className="mt-1.5 flex justify-between">
                 <span className="text-[#5C6460]">Subscription Validity</span>
-                <span className="font-semibold">30 Days</span>
+                <span className="font-semibold">{planDays > 0 ? `${planDays} Days` : 'Lifetime'}</span>
               </div>
               <div className="mt-1.5 flex justify-between">
                 <span className="text-[#5C6460]">Payment Status</span>

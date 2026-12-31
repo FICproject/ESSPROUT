@@ -558,7 +558,7 @@ export function EmployersView() {
                       await handleDecision(detail.company._id, 'rejected');
                       try {
                         const { data } = await adminApi.post(`/payments/company/${detail.company._id}/refund`, {
-                          reason: note || 'Company verification rejected by Admin',
+                          reason: reason.trim() || 'Company verification rejected by Admin',
                         });
                         setFeedback(data?.message || 'Company rejected and refund initiated.');
                       } catch (err: any) {
