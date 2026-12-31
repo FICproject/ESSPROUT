@@ -239,7 +239,7 @@ authRouter.post('/otp/request', async (req, res, next) => {
 
     const useMockOtp =
       (env.NODE_ENV !== 'production' || process.env.ENABLE_MOCK_OTP === 'true') &&
-      parsed.role === 'candidate';
+      user.role === 'candidate';
     const otpCode = useMockOtp ? '123456' : String(crypto.randomInt(100000, 999999));
     const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
     user.otpCode = hashToken(otpCode);
@@ -334,7 +334,7 @@ authRouter.post('/forgot-password', async (req, res, next) => {
 
     const useMockOtp =
       (env.NODE_ENV !== 'production' || process.env.ENABLE_MOCK_OTP === 'true') &&
-      parsed.role === 'candidate';
+      user.role === 'candidate';
     const otpCode = useMockOtp ? '123456' : String(crypto.randomInt(100000, 999999));
     const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
     user.otpCode = hashToken(otpCode);
