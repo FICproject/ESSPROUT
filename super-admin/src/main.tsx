@@ -98,7 +98,15 @@ function AdminLogin({ onLogin }: { onLogin: (user: AuthUser) => void }) {
         onLogin(user);
       } else if (mode === 'forgot') {
         const { data } = await adminApi.post('/auth/forgot-password', { email });
-        setInfo(data?.message || 'Recovery OTP sent.');
+        const devOtp = data?.data?.devOtp as string | undefined;
+        setInfo(
+          devOtp
+            ? `${data?.message || 'Recovery OTP sent.'} (OTP: ${devOtp})`
+            : data?.message || 'Recovery OTP sent.'
+        );
+        if (devOtp) {
+          setOtp(devOtp);
+        }
         setMode('reset');
       } else {
         const { data } = await adminApi.post('/auth/reset-password', {

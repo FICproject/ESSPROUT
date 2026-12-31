@@ -353,8 +353,13 @@ authRouter.post('/forgot-password', async (req, res, next) => {
 
     res.json({
       success: true,
-      message: 'Password recovery OTP sent.',
-      data: env.NODE_ENV === 'test' ? { devOtp: otpCode } : undefined,
+      message: useMockOtp
+        ? 'Password recovery OTP sent. Use the demo OTP (123456) to reset your password.'
+        : 'Password recovery OTP sent.',
+      data: {
+        expiresInSeconds: 600,
+        ...(useMockOtp || process.env.NODE_ENV !== 'production' ? { devOtp: otpCode } : {}),
+      },
     });
   } catch (err) {
     next(err);
